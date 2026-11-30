@@ -741,10 +741,10 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         herramientas.add(filtros, java.awt.BorderLayout.NORTH);
 
         resumenCola.setToolTipText("Pacientes en espera de atención y actualmente atendidos");
-        btnActualizarConsultas = new javax.swing.JButton("Actualizar");
+        btnActualizarConsultas = new javax.swing.JButton("Actualizar listado");
         btnActualizarConsultas.setFocusable(false);
-        btnActualizarConsultas.setToolTipText("Actualizar consultas");
-        btnActualizarConsultas.getAccessibleContext().setAccessibleName("Actualizar consultas");
+        btnActualizarConsultas.setToolTipText("Volver a consultar el listado y la cola de atención");
+        btnActualizarConsultas.getAccessibleContext().setAccessibleName("Actualizar listado de consultas");
         btnActualizarConsultas.addActionListener(e -> comprobarActualizaciones(true));
         btnQuitarSeleccion.setText("");
         btnQuitarSeleccion.getAccessibleContext().setAccessibleName("Quitar selección");
@@ -763,12 +763,12 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         veterinaria.util.ui.EstiloHibrido.iconosBoton("actualizar.svg", btnActualizarConsultas);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiarBusqueda);
 
-        javax.swing.JPanel acciones = veterinaria.util.ui.EstiloHibrido.filaAcciones();
+        javax.swing.JPanel acciones = filaAccionesConsulta();
         for (javax.swing.JButton boton : new javax.swing.JButton[]{
                 btnActualizarConsultas, btnQuitarSeleccion, btnLlamarSiguiente,
                 btnRetomarAtencion, btnEditar, btnVerInfo, btnEliminar, btnImprimirVisita,
                 btnImprimirListaVisitas}) {
-            acciones.add(boton);
+            acciones.add(boton, "h 34!");
         }
         herramientas.add(acciones, java.awt.BorderLayout.SOUTH);
 
@@ -783,9 +783,16 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
     }
 
+    private javax.swing.JPanel filaAccionesConsulta() {
+        javax.swing.JPanel fila = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 4 0, gap 8, alignx right, hidemode 3"));
+        fila.setOpaque(false);
+        return fila;
+    }
+
     private javax.swing.JPanel campoConsulta(javax.swing.JLabel etiqueta,
             java.awt.Component control) {
-        javax.swing.JPanel campo = new javax.swing.JPanel(new java.awt.BorderLayout(0, 7));
+        javax.swing.JPanel campo = new javax.swing.JPanel(new java.awt.BorderLayout(0, 5));
         campo.setOpaque(false);
         campo.add(etiqueta, java.awt.BorderLayout.NORTH);
         campo.add(control, java.awt.BorderLayout.CENTER);
@@ -821,35 +828,22 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         jpDatos.add(cabecera, java.awt.BorderLayout.NORTH);
 
         javax.swing.JPanel centro = new javax.swing.JPanel();
-        centro.setLayout(new javax.swing.BoxLayout(centro, javax.swing.BoxLayout.Y_AXIS));
+        centro.setLayout(new net.miginfocom.swing.MigLayout(
+                "insets 0, gapy 10, fillx, wrap 1, hidemode 3", "[grow,fill]"));
         centro.setOpaque(false);
 
         javax.swing.JPanel filaUno = new javax.swing.JPanel(new java.awt.GridLayout(1, 3, 18, 0));
         filaUno.setOpaque(false);
         filaUno.add(campoConsultaAlineado(lbPaciente, jcbPaciente));
         filaUno.add(campoConsultaAlineado(lbDueño, txtDueño));
+        filaUno.add(campoConsultaAlineado(lbVeterinarioAsignado, jcbVeterinario));
+        centro.add(filaUno);
         txtOtroMotivo.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
                 "Especifique el motivo");
         txtOtroMotivo.setToolTipText("Especifique el motivo cuando selecciona Otro/s.");
-        javax.swing.JPanel motivoConOtro = comboConOpcionOtro(jcbMotivo, txtOtroMotivo);
-        filaUno.add(campoConsultaAlineado(lbMotivo, motivoConOtro));
-        filaUno.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 82));
-        filaUno.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-        centro.add(filaUno);
-        centro.add(javax.swing.Box.createVerticalStrut(6));
-
-        javax.swing.JPanel filaDos = new javax.swing.JPanel(new java.awt.GridLayout(1, 3, 18, 0));
-        filaDos.setOpaque(false);
-        filaDos.add(campoConsultaAlineado(lbVeterinarioAsignado, jcbVeterinario));
-        filaDos.add(campoConsultaAlineado(lbEstado, jcbEstado));
         txtOtraPatologia.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
                 "Especifique el diagnóstico");
         txtOtraPatologia.setToolTipText("Especifique el diagnóstico cuando selecciona Otro/s.");
-        filaDos.add(campoConsultaAlineado(lbPatologia, comboConOpcionOtro(jcbPatologia, txtOtraPatologia)));
-        filaDos.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 82));
-        filaDos.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-        centro.add(filaDos);
-        centro.add(javax.swing.Box.createVerticalStrut(6));
         // Datos de paciente: la especie y raza se leen desde Mascota; el peso
         // corresponde exclusivamente a esta atención.
         javax.swing.JPanel filaPaciente = new javax.swing.JPanel(new java.awt.GridLayout(1, 3, 18, 0));
@@ -862,10 +856,14 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         filaPaciente.add(campoConsulta(new javax.swing.JLabel("Especie"), txtEspecieConsulta));
         filaPaciente.add(campoConsulta(new javax.swing.JLabel("Raza"), txtRazaConsulta));
         filaPaciente.add(campoConsulta(new javax.swing.JLabel("Peso actual (kg) *"), txtPesoConsulta));
-        filaPaciente.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 56));
-        filaPaciente.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         centro.add(filaPaciente);
-        centro.add(javax.swing.Box.createVerticalStrut(6));
+
+        javax.swing.JPanel filaClinica = new javax.swing.JPanel(new java.awt.GridLayout(1, 3, 18, 0));
+        filaClinica.setOpaque(false);
+        filaClinica.add(campoConsultaAlineado(lbMotivo, comboConOpcionOtro(jcbMotivo, txtOtroMotivo)));
+        filaClinica.add(campoConsultaAlineado(lbPatologia, comboConOpcionOtro(jcbPatologia, txtOtraPatologia)));
+        filaClinica.add(campoConsultaAlineado(lbEstado, jcbEstado));
+        centro.add(filaClinica);
 
         // Una nueva atención puede vincularse a otra consulta finalizada.
         // La fecha de control solo la recomienda el veterinario, no crea turnos.
@@ -896,10 +894,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         javax.swing.JPanel espacioSeguimiento = new javax.swing.JPanel();
         espacioSeguimiento.setOpaque(false);
         filaSeguimiento.add(espacioSeguimiento);
-        filaSeguimiento.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 56));
-        filaSeguimiento.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         centro.add(filaSeguimiento);
-        centro.add(javax.swing.Box.createVerticalStrut(6));
 
         configurarLimiteEvolucion();
         javax.swing.JPanel textoEvolucion = new javax.swing.JPanel(new java.awt.BorderLayout(0, 3));
@@ -908,9 +903,8 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         textoEvolucion.add(contadorTratamiento, java.awt.BorderLayout.SOUTH);
         javax.swing.JPanel evolucion = campoConsulta(lbTratamiento, textoEvolucion);
         panelEvolucionConsulta = evolucion;
-        evolucion.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-        jScrollPane1.setPreferredSize(new java.awt.Dimension(450, 100));
-        evolucion.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 132));
+        jScrollPane1.setPreferredSize(new java.awt.Dimension(450, 142));
+        jScrollPane1.setMinimumSize(new java.awt.Dimension(0, 64));
         centro.add(evolucion);
         jpDatos.add(centro, java.awt.BorderLayout.CENTER);
         jcbMotivo.addActionListener(e -> actualizarCamposOtros());
@@ -920,7 +914,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         // Al registrarse una consulta aún no corresponde completar evolución.
         jScrollPane1.setFocusable(false);
 
-        javax.swing.JPanel botones = veterinaria.util.ui.EstiloHibrido.filaAcciones();
+        javax.swing.JPanel botones = filaAccionesConsulta();
         btnGuardarEnObservacion = new javax.swing.JButton("Dejar en observación");
         btnGuardarEnObservacion.setToolTipText("Guarda el avance, mantiene abierta la consulta y permite atender otro paciente.");
         btnGuardarEnObservacion.addActionListener(e -> guardarAtencion(false, true));
@@ -935,7 +929,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         veterinaria.util.ui.EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar);
         for (javax.swing.JButton boton : new javax.swing.JButton[]{
                 btnLimpiar, btnCancelar, btnGuardarEnObservacion, btnGuardar, btnFinalizarDesdeFicha}) {
-            botones.add(boton);
+            botones.add(boton, "h 34!");
         }
         jpDatos.add(botones, java.awt.BorderLayout.SOUTH);
         jpDatos.revalidate();
@@ -947,16 +941,11 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
     private javax.swing.JPanel comboConOpcionOtro(javax.swing.JComboBox<String> combo,
             javax.swing.JTextField detalle) {
-        // Dos espacios de igual altura, siempre reservados. Solo cambia la
-        // visibilidad del JTextField, nunca el tamaño de los otros componentes.
-        javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.GridLayout(2, 1, 0, 5));
+        javax.swing.JPanel panel = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, wrap 1, fillx, gapy 5, hidemode 3", "[grow,fill]"));
         panel.setOpaque(false);
-        javax.swing.JPanel espacioDetalle = new javax.swing.JPanel(new java.awt.BorderLayout());
-        espacioDetalle.setOpaque(false);
-        espacioDetalle.add(detalle, java.awt.BorderLayout.CENTER);
         panel.add(combo);
-        panel.add(espacioDetalle);
-        panel.setPreferredSize(new java.awt.Dimension(200, 59));
+        panel.add(detalle);
         detalle.setVisible(false);
         return panel;
     }
@@ -1108,6 +1097,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         configurarModoEdicionRestringida();
         lbDatos.setText("Atención veterinaria · Diagnóstico y evolución");
         btnGuardar.setText("Guardar avance");
+        veterinaria.util.ui.EstiloHibrido.botonesSecundarios(btnGuardar);
         btnFinalizarDesdeFicha.setVisible(true);
         btnGuardarEnObservacion.setVisible(true);
         mostrarSoloFormulario();
@@ -2617,6 +2607,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         configurarModoNuevo();
         lbDatos.setText("Registro de llegada · Ticket de consulta");
         btnGuardar.setText("Registrar atención");
+        veterinaria.util.ui.EstiloHibrido.botonesPrimarios(btnGuardar);
         btnFinalizarDesdeFicha.setVisible(false);
         btnGuardarEnObservacion.setVisible(false);
         prioridadConsulta.setSelectedItem("CONTROL");
@@ -2651,8 +2642,9 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
             configurarModoEdicionRestringida();
             lbDatos.setText("Atención veterinaria · Diagnóstico y evolución");
             btnGuardar.setText("Guardar avance");
-        btnFinalizarDesdeFicha.setVisible(true);
-        btnGuardarEnObservacion.setVisible(true);
+            veterinaria.util.ui.EstiloHibrido.botonesSecundarios(btnGuardar);
+            btnFinalizarDesdeFicha.setVisible(true);
+            btnGuardarEnObservacion.setVisible(true);
             mostrarSoloFormulario();
             jpDatos.setVisible(true);
             jpListaVisitas.setVisible(false);
