@@ -13,8 +13,10 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.UIManager;
+import javax.swing.border.LineBorder;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
 
@@ -113,6 +115,17 @@ public final class EstiloHibrido {
                     FlatClientProperties.BUTTON_TYPE_BORDERLESS);
             else boton.putClientProperty(FlatClientProperties.BUTTON_TYPE, null);
         }
+    }
+
+    public static void bordeTablaSeleccion(JScrollPane scroll, boolean seleccionada) {
+        Color borde = UIManager.getColor("Component.borderColor");
+        if (borde == null) borde = new Color(64, 82, 95);
+        Color color = seleccionada ? new Color(238, 153, 45) : borde;
+        if (scroll.getBorder() instanceof LineBorder actual && actual.getLineColor().equals(color)
+                && actual.getThickness() == 1 && actual.getRoundedCorners()) {
+            return;
+        }
+        scroll.setBorder(BorderFactory.createLineBorder(color, 1, true));
     }
 
     /**

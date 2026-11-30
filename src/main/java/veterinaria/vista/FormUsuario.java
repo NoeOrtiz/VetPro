@@ -32,7 +32,6 @@ import veterinaria.reportes.pdf.ReporteSelectorUtil;
 public class FormUsuario extends javax.swing.JPanel {
 
     private boolean ajustandoSeleccionUsuario;
-    private Boolean ultimaSeleccionVisualUsuario;
     private String ultimoEstiloAccionUsuario = "";
     private java.awt.CardLayout vistasUsuario;
     private javax.swing.JPanel panelVistasUsuario;
@@ -1134,15 +1133,7 @@ public class FormUsuario extends javax.swing.JPanel {
         btnCancelarSeleccion.setEnabled(haySeleccion);
         actualizarTextoEstadoSeleccionado();
 
-        // Evitar revalidaciones de FlatLaf al cambiar de registro: solo
-        // ajustar borde o clase si realmente cambiaron los valores.
-        if (!java.util.Objects.equals(ultimaSeleccionVisualUsuario, haySeleccion)) {
-            java.awt.Color borde = javax.swing.UIManager.getColor("Component.borderColor");
-            if (borde == null) borde = new java.awt.Color(64, 82, 95);
-            scroll.setBorder(javax.swing.BorderFactory.createLineBorder(
-                    haySeleccion ? new java.awt.Color(238, 153, 45) : borde, 1, true));
-            ultimaSeleccionVisualUsuario = haySeleccion;
-        }
+        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll, haySeleccion);
         String estilo = "Reactivar".equals(btnEliminar.getText()) ? "reactivar" : "desactivar";
         if (!estilo.equals(ultimoEstiloAccionUsuario)) {
             if ("reactivar".equals(estilo)) {

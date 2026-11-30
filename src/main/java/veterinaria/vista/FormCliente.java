@@ -32,7 +32,6 @@ public class FormCliente extends javax.swing.JPanel {
     private SesionUsuario sesion = Application.getSesionUsuario();
     private ClienteControlador clienteControlador = new ClienteControlador();
     private boolean listenerSeleccionUnicaInstalado = false;
-    private final javax.swing.JButton btnCancelarSeleccion = new javax.swing.JButton("Cancelar");
     private final javax.swing.JButton btnVerInfo = new javax.swing.JButton("Ver ficha");
     private final ClienteDAO clienteDAO = new ClienteDAO();
     private final PersonaDAO personaDAO = new PersonaDAO();
@@ -163,8 +162,6 @@ public class FormCliente extends javax.swing.JPanel {
         btnVerInfo.setToolTipText("Consultar la ficha completa y las mascotas del cliente");
         btnVerInfo.addActionListener(e -> mostrarInfoCliente());
         btnEliminar.setText("Desactivar");
-        btnCancelarSeleccion.setToolTipText("Desmarcar el cliente seleccionado");
-        btnCancelarSeleccion.addActionListener(e -> cancelarSeleccionCliente());
 
         java.awt.GridBagConstraints accion = new java.awt.GridBagConstraints();
         accion.gridy = 0;
@@ -175,7 +172,7 @@ public class FormCliente extends javax.swing.JPanel {
         accion.weightx = 0;
         accion.insets = new java.awt.Insets(0, 8, 0, 0);
         for (javax.swing.JButton boton : new javax.swing.JButton[]{
-                btnEditar, btnEliminar, btnCancelarSeleccion, btnImprimir, btnImprimirLista}) {
+                btnEditar, btnEliminar, btnImprimir, btnImprimirLista}) {
             fila.add(boton, accion);
         }
         contenido.add(fila, java.awt.BorderLayout.SOUTH);
@@ -277,7 +274,7 @@ public class FormCliente extends javax.swing.JPanel {
                 btnEditar, btnImprimir, btnImprimirLista, btnVerInfo, btnCancelar);
         veterinaria.util.ui.EstiloHibrido.botonesPeligro(btnEliminar);
         veterinaria.util.ui.EstiloHibrido.botonesSutiles(
-                btnCancelarSeleccion, btnLimpiar, btnLimpiarBusqueda);
+                btnLimpiar, btnLimpiarBusqueda);
 
         btnNuevo.setText("Nuevo cliente");
         btnImprimirLista.setText("Imprimir listado");
@@ -311,12 +308,12 @@ public class FormCliente extends javax.swing.JPanel {
         btnEditar.setVisible(true);
         btnEliminar.setVisible(puedeCambiarEstadoCliente());
         btnImprimir.setEnabled(seleccion);
-        btnCancelarSeleccion.setVisible(seleccion);
         btnVerInfo.setEnabled(seleccion);
         btnEditar.setEnabled(seleccion);
         btnEliminar.setEnabled(seleccion && puedeCambiarEstadoCliente());
         actualizarTextoAccionCliente();
         btnNuevo.setEnabled(!seleccion);
+        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll, seleccion);
     }
 
     private void actualizarTextoAccionCliente() {
@@ -333,16 +330,6 @@ public class FormCliente extends javax.swing.JPanel {
                 veterinaria.util.ui.EstiloHibrido.botonesSecundarios(btnEliminar);
             }
         }
-    }
-
-    private void cancelarSeleccionCliente() {
-        for (int i = 0; i < tableClientes.getRowCount(); i++) {
-            if (Boolean.TRUE.equals(tableClientes.getValueAt(i, COL_SELECCION))) {
-                tableClientes.setValueAt(false, i, COL_SELECCION);
-            }
-        }
-        tableClientes.clearSelection();
-        actualizarAccionesCliente();
     }
 
     private void initListeners() {
@@ -1196,7 +1183,6 @@ public class FormCliente extends javax.swing.JPanel {
         if (btnEliminar != null) {
             btnEliminar.setEnabled(false);
         }
-        btnCancelarSeleccion.setVisible(false);
         btnVerInfo.setEnabled(false);
 
         instalarDegradadoSeleccionClientes();
@@ -1351,42 +1337,13 @@ public class FormCliente extends javax.swing.JPanel {
                 SwingUtilities.invokeLater(new Runnable() {
                     @Override
                     public void run() {
-                        verificarSeleccionTabla();
+                        actualizarAccionesCliente();
                     }
                 });
             }
         });
 
         listenerSeleccionUnicaInstalado = true;
-    }
-
-    private void verificarSeleccionTabla() {
-        boolean haySeleccion = false;
-        int rowCount = tableClientes.getRowCount();
-
-        for (int i = 0; i < rowCount; i++) {
-            Object valor = tableClientes.getValueAt(i, 0);
-            if (valor instanceof Boolean && (Boolean) valor) {
-                haySeleccion = true;
-                break;
-            }
-        }
-
-        if (btnEditar != null) {
-            btnEditar.setVisible(true);
-            btnEditar.setEnabled(haySeleccion);
-        }
-        if (btnEliminar != null) {
-            btnEliminar.setVisible(puedeCambiarEstadoCliente());
-            btnEliminar.setEnabled(haySeleccion && puedeCambiarEstadoCliente());
-        }
-        if (btnImprimir != null) {
-            btnImprimir.setEnabled(haySeleccion);
-        }
-        btnCancelarSeleccion.setVisible(haySeleccion);
-        btnVerInfo.setEnabled(haySeleccion);
-        actualizarTextoAccionCliente();
-        btnNuevo.setEnabled(!haySeleccion);
     }
 
     private void ocultarColumnaIdCliente() {
@@ -1399,7 +1356,6 @@ public class FormCliente extends javax.swing.JPanel {
 
     // -------------------- Impresión PDF --------------------
     private void actualizarBotonImprimir() {
-        boolean haySeleccion = (operarTablas.comprobarElementoSeleccionado(tableClientes) != -1);
         actualizarAccionesCliente();
     }
 

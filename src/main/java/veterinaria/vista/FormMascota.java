@@ -1001,7 +1001,6 @@ public class FormMascota extends javax.swing.JPanel {
 
     // -------------------- Impresión PDF --------------------
 
-    private javax.swing.JButton cancelarSeleccionMascota;
     private javax.swing.JButton verInfoMascota;
     private javax.swing.JButton cambiarDuenoMascota;
     private javax.swing.JComboBox<String> filtroEstadoMascota;
@@ -1028,11 +1027,18 @@ public class FormMascota extends javax.swing.JPanel {
         txtBusqueda.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
                 "Nombre, especie o dueño");
         javax.swing.JButton limpiarBusqueda = new javax.swing.JButton("Limpiar");
-        limpiarBusqueda.addActionListener(e -> paginacionMascotas.limpiarBusqueda());
         filtroEstadoMascota = new javax.swing.JComboBox<>(new String[]{"Todos", "Activos", "Inactivos"});
         filtroEstadoMascota.setSelectedItem("Activos");
         filtroEstadoMascota.setPreferredSize(new java.awt.Dimension(110, 34));
         filtroEstadoMascota.addActionListener(e -> cargarDatosTablaMascota());
+        limpiarBusqueda.setToolTipText("Restablecer la vista inicial de pacientes activos");
+        limpiarBusqueda.addActionListener(e -> {
+            if (!"Activos".equals(filtroEstadoMascota.getSelectedItem())) {
+                filtroEstadoMascota.setSelectedItem("Activos");
+            }
+            paginacionMascotas.limpiarBusqueda();
+            scroll.getViewport().setViewPosition(new java.awt.Point());
+        });
 
         java.awt.GridBagConstraints filtro = new java.awt.GridBagConstraints();
         filtro.gridy = 0;
@@ -1052,16 +1058,6 @@ public class FormMascota extends javax.swing.JPanel {
         panelBotones.add(superior, java.awt.BorderLayout.NORTH);
 
         javax.swing.JPanel acciones = veterinaria.util.ui.EstiloHibrido.filaAcciones();
-        cancelarSeleccionMascota = new javax.swing.JButton("Cancelar");
-        cancelarSeleccionMascota.addActionListener(e -> {
-            for (int fila = 0; fila < tableMascotas.getRowCount(); fila++) {
-                if (Boolean.TRUE.equals(tableMascotas.getValueAt(fila, 0))) {
-                    tableMascotas.setValueAt(false, fila, 0);
-                }
-            }
-            tableMascotas.clearSelection();
-            actualizarBotonImprimir();
-        });
         verInfoMascota = new javax.swing.JButton("Ver ficha");
         verInfoMascota.addActionListener(e -> mostrarInfoMascota());
         cambiarDuenoMascota = new javax.swing.JButton("Cambiar dueño");
@@ -1073,18 +1069,18 @@ public class FormMascota extends javax.swing.JPanel {
         veterinaria.util.ui.EstiloHibrido.botonesSecundarios(
                 btnEditar, verInfoMascota, cambiarDuenoMascota, btnImprimir, btnImprimirLista, btnCancelar);
         veterinaria.util.ui.EstiloHibrido.botonesPeligro(btnEliminar);
-        veterinaria.util.ui.EstiloHibrido.botonesSutiles(cancelarSeleccionMascota, limpiarBusqueda, btnLimpiar);
+        veterinaria.util.ui.EstiloHibrido.botonesSutiles(limpiarBusqueda, btnLimpiar);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("desactivar_usuario.svg", btnEliminar);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("ver_recibo.svg", verInfoMascota);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimir, btnImprimirLista);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiarBusqueda, btnLimpiar);
-        veterinaria.util.ui.EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar, cancelarSeleccionMascota);
+        veterinaria.util.ui.EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("guardar_usuario.svg", btnGuardar);
         for (javax.swing.JButton boton : new javax.swing.JButton[]{
                 verInfoMascota, btnEditar, btnEliminar, cambiarDuenoMascota,
-                cancelarSeleccionMascota, btnImprimir, btnImprimirLista}) {
+                btnImprimir, btnImprimirLista}) {
             acciones.add(boton);
         }
         panelBotones.add(acciones, java.awt.BorderLayout.SOUTH);
@@ -1100,9 +1096,7 @@ public class FormMascota extends javax.swing.JPanel {
         if (verInfoMascota != null) verInfoMascota.setVisible(haySeleccion && !panelDatos.isVisible());
         if (cambiarDuenoMascota != null) cambiarDuenoMascota.setVisible(haySeleccion && !panelDatos.isVisible()
                 && sesion != null && sesion.puede("FormMascota.EDITAR"));
-        if (cancelarSeleccionMascota != null) {
-            cancelarSeleccionMascota.setVisible(haySeleccion && !panelDatos.isVisible());
-        }
+        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll, haySeleccion);
         if (haySeleccion) {
             int fila = operarTablas.comprobarElementoSeleccionado(tableMascotas);
             boolean activo = "Activo".equals(String.valueOf(tableMascotas.getValueAt(fila, 12)));
