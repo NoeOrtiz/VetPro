@@ -1,19 +1,18 @@
-package veterinaria.reportes.impl;
+package veterinaria.reportes.pdf;
 
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
-import veterinaria.reportes.pdf.PdfDocument;
 
-/** Imagen institucional de la historia clínica, sin deformación ni márgenes transparentes. */
-final class LogoHistoriaClinica {
-    private LogoHistoriaClinica() {}
+/** Imagen institucional de los informes, sin deformación ni márgenes transparentes. */
+final class LogoReporte {
+    private LogoReporte() {}
 
     static void dibujar(PdfDocument pdf, float x, float ySuperior,
             float anchoMaximo, float altoMaximo) throws Exception {
-        try (InputStream entrada = LogoHistoriaClinica.class
+        try (InputStream entrada = LogoReporte.class
                 .getResourceAsStream("/imagenes/logo.png")) {
             if (entrada == null) return;
             BufferedImage original = ImageIO.read(entrada);

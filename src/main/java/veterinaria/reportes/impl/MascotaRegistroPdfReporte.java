@@ -40,21 +40,6 @@ public class MascotaRegistroPdfReporte extends AbstractPdfReporte {
     }
 
     @Override
-    protected void renderHeader(PdfDocument pdf, ReporteRequest request) throws Exception {
-        float ancho = pdf.getPageW();
-        float y = pdf.getY();
-        renderLogo(pdf, (ancho - 150f) / 2f, y - 94f, 150f, 94f);
-        pdf.setY(y - 115f);
-        String titulo = titulo();
-        pdf.text(PDType1Font.HELVETICA_BOLD, 15,
-                (ancho - pdf.textWidth(PDType1Font.HELVETICA_BOLD, 15, titulo)) / 2f,
-                pdf.getY(), titulo);
-        pdf.down(22f);
-        pdf.line();
-        pdf.down(12f);
-    }
-
-    @Override
     protected void renderBody(PdfDocument pdf, ReporteRequest request) throws Exception {
         Mascota m = request.get("mascota", Mascota.class);
         Cliente cliente = m.getCliente();

@@ -35,26 +35,6 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
      * sin modificar la presentación de los demás reportes de VetPRO.
      */
     @Override
-    protected void renderHeader(PdfDocument pdf, ReporteRequest request) throws Exception {
-        float top = pdf.getY();
-        float margen = pdf.getMargin();
-        boolean primeraPagina = pdf.getCurrentPage() == 1;
-        // Encabezado institucional horizontal: logo original sin márgenes
-        // transparentes y sin estirar la imagen.
-        float anchoLogo = primeraPagina ? 115f : 72f;
-        float altoLogo = primeraPagina ? 88f : 53f;
-        LogoHistoriaClinica.dibujar(pdf, margen, top, anchoLogo, altoLogo);
-
-        int tamanioTitulo = primeraPagina ? 14 : 11;
-        float xTitulo = margen + anchoLogo + 17f;
-        float yTitulo = top - (altoLogo / 2f) + 4f;
-        pdf.text(PdfStyle.H2_FONT, tamanioTitulo, xTitulo, yTitulo, titulo());
-        pdf.setY(top - altoLogo - 13f);
-        pdf.line();
-        pdf.down(12f);
-    }
-
-    @Override
     protected void validar(ReporteRequest request) throws Exception {
         Mascota mascota = request.get("mascota", Mascota.class);
         @SuppressWarnings("unchecked")

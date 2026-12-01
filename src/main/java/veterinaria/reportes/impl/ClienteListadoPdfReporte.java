@@ -37,16 +37,6 @@ public class ClienteListadoPdfReporte extends AbstractPdfReporte {
     }
 
     @Override
-    protected void renderHeader(PdfDocument pdf, ReporteRequest request) throws Exception {
-        renderHeaderConLogo(pdf, 100f, 100f, true);
-    }
-
-    @Override
-    protected boolean mostrarFechaEnPie() {
-        return false;
-    }
-
-    @Override
     protected void renderBody(PdfDocument pdf, ReporteRequest request) throws Exception {
         TableModel modelo = request.get("tabla", JTable.class).getModel();
         String estadoFiltro = safe(request.get("estadoFiltro", String.class)).toUpperCase(Locale.ROOT);

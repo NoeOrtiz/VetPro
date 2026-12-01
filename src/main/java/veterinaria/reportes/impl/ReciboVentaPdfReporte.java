@@ -78,25 +78,11 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
         }
         String nroVisual = nroVisual(recibo);
 
-        float pageW = pdf.getPageW();
-        float y = pdf.getY();
-
-        float logoWidth = 140;
-        float logoHeight = 140;
-        float logoX = (pageW - logoWidth) / 2;
-
-        renderLogo(pdf, logoX, y - 90, logoWidth, logoHeight);
-
-        String tituloReporte = titulo();
-        float tituloWidth = pdf.textWidth(PDType1Font.HELVETICA_BOLD, 13, tituloReporte);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 13, (pageW - tituloWidth) / 2, y - 128, tituloReporte);
-
+        super.renderHeader(pdf, request);
         float nroWidth = pdf.textWidth(PDType1Font.HELVETICA_BOLD, 16, nroVisual);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 16, (pageW - nroWidth) / 2, y - 148, nroVisual);
-
-        pdf.setY(y - 175);
-        pdf.line();
-        pdf.down(10f);
+        pdf.text(PDType1Font.HELVETICA_BOLD, 16,
+                (pdf.getPageW() - nroWidth) / 2f, pdf.getY(), nroVisual);
+        pdf.down(22f);
     }
 
     @Override

@@ -42,16 +42,6 @@ public class ClienteRegistroPdfReporte extends AbstractPdfReporte {
     }
 
     @Override
-    protected void renderHeader(PdfDocument pdf, ReporteRequest request) throws Exception {
-        renderHeaderConLogo(pdf, 110f, 110f, true);
-    }
-
-    @Override
-    protected boolean mostrarFechaEnPie() {
-        return false;
-    }
-
-    @Override
     protected void renderBody(PdfDocument pdf, ReporteRequest request) throws Exception {
         Cliente cliente = request.get("cliente", Cliente.class);
         Persona persona = request.get("persona", Persona.class);

@@ -1,14 +1,11 @@
 package veterinaria.reportes.pdf;
 
 import java.io.File;
-import java.io.InputStream;
-import java.text.SimpleDateFormat;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Date;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 
 import veterinaria.reportes.core.Reporte;
 import veterinaria.reportes.core.ReporteRequest;
@@ -16,6 +13,8 @@ import veterinaria.reportes.core.ReporteRequest;
 public abstract class AbstractPdfReporte implements Reporte {
 
     protected static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
+
+    private static final DateTimeFormatter FECHA_EMISION = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     @Override
     public final File generar(ReporteRequest request) throws Exception {
@@ -36,30 +35,6 @@ public abstract class AbstractPdfReporte implements Reporte {
         return out;
     }
 
-    protected void renderLogo(PdfDocument pdf, float x, float y, float width, float height) {
-        try (InputStream logoStream = getClass().getResourceAsStream("/imagenes/logo.png")) {
-            if (logoStream != null) {
-                File tempLogo = File.createTempFile("logo_reporte_", ".png");
-                tempLogo.deleteOnExit();
-
-                java.nio.file.Files.copy(
-                        logoStream,
-                        tempLogo.toPath(),
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING
-                );
-
-                PDImageXObject logo = PDImageXObject.createFromFile(
-                        tempLogo.getAbsolutePath(),
-                        pdf.getDocument()
-                );
-
-                pdf.image(logo, x, y, width, height);
-            }
-        } catch (Exception e) {
-            System.err.println("No se pudo renderizar el logo: " + e.getMessage());
-        }
-    }
-
     protected PDRectangle pageSize() {
         return PDRectangle.A4;
     }
@@ -76,60 +51,40 @@ public abstract class AbstractPdfReporte implements Reporte {
         return veterinaria.reportes.core.ReportePaths.enDescargas(fileName);
     }
 
-    /**
-     * Encabezado uniforme con marca, logo, fecha y acento azul petróleo,
-     * inspirado en el informe compartido por la usuaria.
-     */
+    /** Encabezado institucional compartido por los informes PDF. */
     protected void renderHeader(PdfDocument pdf, ReporteRequest request) throws Exception {
-        renderHeaderConLogo(pdf, 74f, 60f);
-    }
+        float margen = pdf.getMargin();
+        float derecha = pdf.getPageW() - margen;
+        float arriba = pdf.getPageH() - 24f;
+        float altoLogo = 70f;
+        LogoReporte.dibujar(pdf, margen, arriba, 80f, altoLogo);
 
-    protected final void renderHeaderConLogo(PdfDocument pdf, float ancho, float alto) throws Exception {
-        renderHeaderConLogo(pdf, ancho, alto, false);
-    }
-
-    protected final void renderHeaderConLogo(PdfDocument pdf, float ancho, float alto,
-            boolean compacto) throws Exception {
-        float top = pdf.getY();
-        float m = pdf.getMargin();
-        float right = pdf.getPageW() - m;
-        float baseLogo = top - alto + (compacto ? 10f : 0f);
-        renderLogo(pdf, m, baseLogo, ancho, alto);
-        float tx = m + ancho + 15f;
-        float extraAlto = alto - 60f;
-        top -= extraAlto / 2f;
-        pdf.text(PdfStyle.TXT_BOLD_FONT, 7, tx, top - 11f,
+        float xTitulo = margen + 96f;
+        float yTitulo = arriba - 46f;
+        String emision = "Fecha de emisión: " + LocalDate.now().format(FECHA_EMISION);
+        float anchoEmision = pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 10, emision);
+        float xEmision = derecha - anchoEmision;
+        pdf.text(PdfStyle.TXT_BOLD_FONT, 8, xTitulo, yTitulo + 20f,
                 "CLÍNICA VETERINARIA DOGTOR CAT", PdfStyle.ACCENT_DARK);
-        Date emision = new Date();
-        String fechaCompacta = compacto
-                ? "Fecha de emisión: " + new SimpleDateFormat("dd/MM/yyyy").format(emision) : "";
-        float anchoFechaCompacta = pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 9, fechaCompacta);
-        float reservaFecha = compacto ? Math.max(117f, anchoFechaCompacta + 14f) : 117f;
-        int size = 13;
-        while (size > 9 && pdf.textWidth(PdfStyle.H1_FONT, size, titulo()) > right - tx - reservaFecha) {
-            size--;
+
+        int tamanoTitulo = 18;
+        float anchoTitulo = xEmision - xTitulo - 12f;
+        while (tamanoTitulo > 12 && pdf.textWidth(PdfStyle.H1_FONT, tamanoTitulo, titulo()) > anchoTitulo) {
+            tamanoTitulo--;
         }
-        pdf.text(PdfStyle.H1_FONT, size, tx, top - 28f, titulo(), PdfStyle.INK);
-        pdf.text(PdfStyle.TXT_FONT, 8, tx, top - 43f,
+        float yLineaTitulo = yTitulo;
+        for (String linea : pdf.wrapText(PdfStyle.H1_FONT, tamanoTitulo, titulo(), anchoTitulo)) {
+            pdf.text(PdfStyle.H1_FONT, tamanoTitulo, xTitulo, yLineaTitulo, linea, PdfStyle.INK);
+            yLineaTitulo -= tamanoTitulo + 3f;
+        }
+        float ySubtitulo = Math.min(yTitulo - 18f, yLineaTitulo + 3f);
+        pdf.text(PdfStyle.TXT_FONT, 9, xTitulo, ySubtitulo,
                 "Itaembé Guazú - Sistema de gestión VetPRO", PdfStyle.MUTED);
-        if (compacto) {
-            pdf.text(PdfStyle.TXT_BOLD_FONT, 9, right - anchoFechaCompacta,
-                    top - 28f, fechaCompacta, PdfStyle.INK);
-        } else {
-            String ts = new SimpleDateFormat("dd/MM/yyyy HH:mm").format(emision);
-            String label = "FECHA DE EMISIÓN";
-            pdf.text(PdfStyle.TXT_BOLD_FONT, 7,
-                    right - pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 7, label),
-                    top - 14f, label, PdfStyle.MUTED);
-            pdf.text(PdfStyle.TXT_BOLD_FONT, 10,
-                    right - pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 10, ts),
-                    top - 32f, ts, PdfStyle.INK);
-        }
-        // El logo tiene margen transparente inferior. En la ficha, la línea
-        // se acerca a la parte visible y queda debajo del texto.
-        float linea = compacto ? baseLogo + alto * 0.14f : top - 71f - extraAlto / 2f;
-        pdf.hline(m, right, linea, PdfStyle.ACCENT, 1.5f);
-        pdf.setY(linea - 22f);
+        pdf.text(PdfStyle.TXT_BOLD_FONT, 10, xEmision, yTitulo, emision, PdfStyle.INK);
+
+        float separador = Math.min(arriba - altoLogo - 8f, ySubtitulo - 12f);
+        pdf.hline(margen, derecha, separador, PdfStyle.ACCENT, 1.5f);
+        pdf.setY(separador - 20f);
     }
 
     protected void renderTable(
@@ -203,13 +158,8 @@ public abstract class AbstractPdfReporte implements Reporte {
         //pdf.line();
     }
 
-    protected boolean mostrarFechaEnPie() {
-        return true;
-    }
-
     /** Pie de todas las páginas con emisor y numeración. */
     private void renderFooterAllPages(PdfDocument pdf, ReporteRequest request) throws Exception {
-        String fecha = new SimpleDateFormat("dd/MM/yyyy HH:mm").format(new Date());
         String usuario = request.get("emisor", String.class);
         if (usuario == null || usuario.isBlank()) usuario = "SISTEMA";
         int total = pdf.getDocument().getNumberOfPages();
@@ -226,7 +176,6 @@ public abstract class AbstractPdfReporte implements Reporte {
                 pie(cs, PdfStyle.TXT_BOLD_FONT, 7.5f, m, y - 15f,
                         "VetPRO - Dogtor Cat", PdfStyle.ACCENT_DARK);
                 String centro = "Emitido por " + usuario.trim();
-                if (mostrarFechaEnPie()) centro += " - " + fecha;
                 float wm = PdfStyle.TXT_FONT.getStringWidth(centro) / 1000f * 7.5f;
                 pie(cs, PdfStyle.TXT_FONT, 7.5f, (pdf.getPageW() - wm) / 2f,
                         y - 15f, centro, PdfStyle.MUTED);
