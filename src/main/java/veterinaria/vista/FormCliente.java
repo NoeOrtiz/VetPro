@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.vista.application.form.FichaDialog;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.util.Arrays;
@@ -1215,13 +1216,10 @@ public class FormCliente extends javax.swing.JPanel {
         agregarSeccionFicha(ficha, "DATOS PERSONALES", verde);
         javax.swing.JPanel personales = new javax.swing.JPanel(new java.awt.GridLayout(0, 2, 18, 12));
         personales.setOpaque(false);
-        agregarDatoFicha(personales, "Nombre y apellido", p == null ? null
-                : valorFicha(p.getNombre()) + " " + valorFicha(p.getApellido()));
         agregarDatoFicha(personales, "DNI", p == null ? null : String.valueOf(p.getDni()));
         agregarDatoFicha(personales, "Teléfono", p == null ? null : p.getTelefono());
         agregarDatoFicha(personales, "Dirección", p == null ? null : p.getDireccion());
         agregarDatoFicha(personales, "Email", cliente.getEmail());
-        agregarDatoFicha(personales, "Estado", cliente.isActivo() ? "Activo" : "Inactivo");
         personales.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         ficha.add(personales);
 
@@ -1271,11 +1269,12 @@ public class FormCliente extends javax.swing.JPanel {
         } catch (Exception ex) {
             ficha.add(new javax.swing.JLabel("No se pudieron consultar las mascotas asociadas"));
         }
-        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(ficha);
-        scroll.setPreferredSize(new java.awt.Dimension(640, 480));
-        scroll.setBorder(null);
-        JOptionPane.showMessageDialog(this, scroll, "Información del Cliente · Solo lectura",
-                JOptionPane.PLAIN_MESSAGE);
+        String nombre = p == null ? "Cliente" :
+                (java.util.Objects.toString(p.getNombre(), "") + " "
+                + java.util.Objects.toString(p.getApellido(), "")).trim();
+        new FichaDialog(SwingUtilities.getWindowAncestor(this), "Ficha de cliente", nombre,
+                cliente.isActivo() ? "Activo" : "Inactivo", cliente.isActivo() ? "ok" : "error",
+                ficha, 600).setVisible(true);
     }
 
     private void agregarSeccionFicha(javax.swing.JPanel ficha, String titulo, java.awt.Color verde) {

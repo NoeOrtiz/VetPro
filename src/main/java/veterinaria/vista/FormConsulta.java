@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.vista.application.form.FichaDialog;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -675,7 +676,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                     }
                 });
         tableVisitas.getColumnModel().getColumn(1).setHeaderValue("N.º");
-        // Los datos clínicos y la fecha se consultan desde Ver info.
+        // Los datos clínicos y la fecha se consultan desde Ver ficha.
         // Conservar los índices originales para no alterar búsqueda ni selección.
         for (int indice : new int[]{5, 6, 7}) {
             javax.swing.table.TableColumn columna = tableVisitas.getColumnModel().getColumn(indice);
@@ -696,7 +697,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         btnRetomarAtencion.setToolTipText("Volver a atender una consulta que estaba en observación.");
         btnRetomarAtencion.setEnabled(false);
         btnRetomarAtencion.addActionListener(e -> retomarAtencionSeleccionada());
-        btnVerInfo = new javax.swing.JButton("Ver info");
+        btnVerInfo = new javax.swing.JButton("Ver ficha");
         btnVerInfo.addActionListener(e -> mostrarInformacionConsulta());
         btnVerInfo.setEnabled(false);
         btnQuitarSeleccion = new javax.swing.JButton("×");
@@ -1516,8 +1517,6 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         ficha.add(javax.swing.Box.createVerticalStrut(14));
 
         String[][] campos = {
-            {"Ticket", "N.º " + v.getIdVisita()},
-            {"Estado", textoInfo(v.getEstado())},
             {"Paciente", v.getMascota() == null ? "-" : textoInfo(v.getMascota().getNombre())},
             {"Especie", textoInfo(v.getEspecieConsulta() != null
                     ? v.getEspecieConsulta()
@@ -1564,19 +1563,14 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         ficha.add(campoInfoConsulta("Diagnóstico", textoInfo(v.getPatologia())));
         ficha.add(javax.swing.Box.createVerticalStrut(10));
         ficha.add(campoInfoConsulta("Evolución y tratamiento", textoInfo(v.getTratamiento())));
-        // El tamaño fijo anterior recortaba diagnóstico y evolución.
-        // Mantener el cuadro compacto y permitir recorrer la información completa.
-        javax.swing.JScrollPane desplazamientoFicha = new javax.swing.JScrollPane(ficha);
-        desplazamientoFicha.setBorder(javax.swing.BorderFactory.createEmptyBorder());
-        desplazamientoFicha.setHorizontalScrollBarPolicy(
-                javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        desplazamientoFicha.setVerticalScrollBarPolicy(
-                javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
-        desplazamientoFicha.getVerticalScrollBar().setUnitIncrement(16);
-        desplazamientoFicha.setPreferredSize(new java.awt.Dimension(640, 460));
-        JOptionPane.showMessageDialog(javax.swing.SwingUtilities.getWindowAncestor(this),
-                desplazamientoFicha, "Información de la consulta · Solo lectura",
-                JOptionPane.PLAIN_MESSAGE);
+        String estado = estadoParaMostrar(v.getEstado());
+        String estiloEstado = switch (normalizarEstadoBD(v.getEstado())) {
+            case "FINALIZADO" -> "ok";
+            case "CANCELADO" -> "error";
+            default -> "warning";
+        };
+        new FichaDialog(javax.swing.SwingUtilities.getWindowAncestor(this), "Ficha de consulta",
+                "Consulta N.º " + v.getIdVisita(), estado, estiloEstado, ficha, 600).setVisible(true);
     }
 
     private String textoInfo(String valor) {

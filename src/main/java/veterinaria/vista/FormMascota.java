@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.vista.application.form.FichaDialog;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
@@ -1125,20 +1126,8 @@ public class FormMascota extends javax.swing.JPanel {
             dueno = String.valueOf(cliente.getPersona().getNombre()) + " "
                     + String.valueOf(cliente.getPersona().getApellido());
         }
-        java.awt.Color verde = new java.awt.Color(66, 190, 115);
-        javax.swing.JPanel ficha = new javax.swing.JPanel();
-        ficha.setLayout(new javax.swing.BoxLayout(ficha, javax.swing.BoxLayout.Y_AXIS));
-        ficha.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 18, 16, 18));
-        javax.swing.JLabel seccion = new javax.swing.JLabel("DATOS DEL PACIENTE");
-        seccion.setForeground(verde);
-        seccion.setFont(seccion.getFont().deriveFont(java.awt.Font.BOLD, 12f));
-        seccion.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-        ficha.add(seccion);
-        ficha.add(javax.swing.Box.createVerticalStrut(14));
-        javax.swing.JPanel datos = new javax.swing.JPanel(new java.awt.GridLayout(0, 2, 18, 12));
-        datos.setOpaque(false);
+        javax.swing.JPanel ficha = new javax.swing.JPanel(new java.awt.GridBagLayout());
         String[][] campos = {
-            {"Nombre", m.getNombre()}, {"Estado", m.isActivo() ? "Activo" : "Inactivo"},
             {"Motivo de baja", m.isActivo() ? "-" :
                 (m.getMotivoBaja() != null && !m.getMotivoBaja().trim().isEmpty()
                     ? m.getMotivoBaja() : "-")},
@@ -1147,26 +1136,18 @@ public class FormMascota extends javax.swing.JPanel {
             {"Nacimiento", m.getFechaNacimiento() == null ? "-" : m.getFechaNacimiento().toString()},
             {"Castrado", m.getCastrado()}, {"Tamaño", m.getTamano()}, {"Peso (kg)", m.getPeso()}
         };
-        for (String[] campo : campos) {
-            javax.swing.JPanel celda = new javax.swing.JPanel(new java.awt.GridLayout(2, 1, 0, 3));
-            celda.setOpaque(false);
-            javax.swing.JLabel etiqueta = new javax.swing.JLabel(campo[0]);
-            etiqueta.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
-            javax.swing.JLabel valor = new javax.swing.JLabel(campo[1] == null ? "No registrado" : campo[1]);
-            valor.setFont(valor.getFont().deriveFont(java.awt.Font.BOLD));
-            celda.add(etiqueta);
-            celda.add(valor);
-            datos.add(celda);
+        for (int fila = 0; fila < campos.length; fila++) {
+            FichaDialog.agregarCampo(ficha, fila, campos[fila][0], campos[fila][1]);
         }
-        datos.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-        ficha.add(datos);
-        ficha.setPreferredSize(new java.awt.Dimension(600, 340));
-        Object[] opciones = {"Cerrar", "Historial de propietarios"};
-        int opcion = JOptionPane.showOptionDialog(this, ficha,
-                "Información del Paciente · Solo lectura",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null,
-                opciones, opciones[0]);
-        if (opcion == 1) mostrarHistorialPropietarios(m);
+        javax.swing.JButton historial = new javax.swing.JButton("Historial de propietarios");
+        FichaDialog dialogo = new FichaDialog(SwingUtilities.getWindowAncestor(this), "Ficha de mascota",
+                m.getNombre(), m.isActivo() ? "Activo" : "Inactivo", m.isActivo() ? "ok" : "error",
+                ficha, 460, historial);
+        historial.addActionListener(e -> {
+            dialogo.dispose();
+            mostrarHistorialPropietarios(m);
+        });
+        dialogo.setVisible(true);
     }
 
     private void mostrarHistorialPropietarios(Mascota m) {
