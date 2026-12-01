@@ -100,28 +100,31 @@ public abstract class AbstractPdfReporte implements Reporte {
         top -= extraAlto / 2f;
         pdf.text(PdfStyle.TXT_BOLD_FONT, 7, tx, top - 11f,
                 "CLÍNICA VETERINARIA DOGTOR CAT", PdfStyle.ACCENT_DARK);
+        Date emision = new Date();
+        String fechaCompacta = compacto
+                ? "Fecha de emisión: " + new SimpleDateFormat("dd/MM/yyyy").format(emision) : "";
+        float anchoFechaCompacta = pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 9, fechaCompacta);
+        float reservaFecha = compacto ? Math.max(117f, anchoFechaCompacta + 14f) : 117f;
         int size = 13;
-        while (size > 9 && pdf.textWidth(PdfStyle.H1_FONT, size, titulo()) > right - tx - 117f) {
+        while (size > 9 && pdf.textWidth(PdfStyle.H1_FONT, size, titulo()) > right - tx - reservaFecha) {
             size--;
         }
         pdf.text(PdfStyle.H1_FONT, size, tx, top - 28f, titulo(), PdfStyle.INK);
         pdf.text(PdfStyle.TXT_FONT, 8, tx, top - 43f,
                 "Itaembé Guazú - Sistema de gestión VetPRO", PdfStyle.MUTED);
-        String ts = new SimpleDateFormat("dd/MM/yyyy HH:mm").format(new Date());
-        String label = "FECHA DE EMISIÓN";
-        float anchoEtiqueta = pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 7, label);
-        float anchoFecha = pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 10, ts);
-        float anchoBloqueFecha = Math.max(anchoEtiqueta, anchoFecha);
-        float xEtiqueta = right - anchoEtiqueta;
-        float xFecha = right - anchoFecha;
         if (compacto) {
-            xEtiqueta -= (anchoBloqueFecha - anchoEtiqueta) / 2f;
-            xFecha -= (anchoBloqueFecha - anchoFecha) / 2f;
+            pdf.text(PdfStyle.TXT_BOLD_FONT, 9, right - anchoFechaCompacta,
+                    top - 28f, fechaCompacta, PdfStyle.INK);
+        } else {
+            String ts = new SimpleDateFormat("dd/MM/yyyy HH:mm").format(emision);
+            String label = "FECHA DE EMISIÓN";
+            pdf.text(PdfStyle.TXT_BOLD_FONT, 7,
+                    right - pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 7, label),
+                    top - 14f, label, PdfStyle.MUTED);
+            pdf.text(PdfStyle.TXT_BOLD_FONT, 10,
+                    right - pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 10, ts),
+                    top - 32f, ts, PdfStyle.INK);
         }
-        pdf.text(PdfStyle.TXT_BOLD_FONT, 7, xEtiqueta,
-                top - 14f, label, PdfStyle.MUTED);
-        pdf.text(PdfStyle.TXT_BOLD_FONT, 10, xFecha,
-                top - 32f, ts, PdfStyle.INK);
         // El logo tiene margen transparente inferior. En la ficha, la línea
         // se acerca a la parte visible y queda debajo del texto.
         float linea = compacto ? baseLogo + alto * 0.14f : top - 71f - extraAlto / 2f;
