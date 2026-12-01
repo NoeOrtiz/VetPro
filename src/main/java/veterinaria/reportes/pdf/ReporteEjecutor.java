@@ -3,10 +3,11 @@ package veterinaria.reportes.pdf;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
-import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
 import java.nio.file.StandardCopyOption;
 
 import veterinaria.reportes.core.ReporteService;
@@ -20,15 +21,48 @@ public class ReporteEjecutor {
         if (archivo == null || !archivo.isFile() || archivo.length() == 0) {
             throw new IOException("No se encontró un PDF válido para abrir.");
         }
-        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-            throw new IOException("Este equipo no permite abrir archivos PDF automáticamente.");
+        String uri = archivo.toPath().toUri().toASCIIString();
+        if (System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows")) {
+            abrirEnNavegadorWindows(uri);
+        } else if (java.awt.Desktop.isDesktopSupported()
+                && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.OPEN)) {
+            java.awt.Desktop.getDesktop().open(archivo);
+        } else {
+            throw new IOException("No hay un visor disponible para abrir el PDF.");
         }
-        // Abrir el archivo mediante la asociación PDF del sistema.
-        // BROWSE puede aceptar la URI file: sin mostrar el documento en Windows.
-        Desktop.getDesktop().open(archivo);
     }
 
-    static void guardarCopiaPdf(Component padre, File archivo) throws IOException {
+    private static void abrirEnNavegadorWindows(String uri) throws IOException {
+        String[] ubicaciones = {"ProgramFiles(x86)", "ProgramFiles", "ProgramW6432", "LOCALAPPDATA"};
+        String[][] navegadores = {
+            {"Microsoft", "Edge", "msedge.exe"},
+            {"Google", "Chrome", "chrome.exe"}
+        };
+        IOException fallo = null;
+        for (String[] navegador : navegadores) {
+            for (String ubicacion : ubicaciones) {
+                String raiz = System.getenv(ubicacion);
+                if (raiz == null || raiz.isBlank()) continue;
+                Path ejecutable = Path.of(raiz, navegador[0], navegador[1], "Application", navegador[2]);
+                if (!Files.isRegularFile(ejecutable)) continue;
+                try {
+                    new ProcessBuilder(ejecutable.toString(), uri).start();
+                    return;
+                } catch (IOException ex) {
+                    fallo = ex;
+                }
+            }
+        }
+        throw new IOException("No se pudo iniciar Microsoft Edge ni Google Chrome.", fallo);
+    }
+
+    private static void ofrecerGuardarPdf(Component padre, File archivo, IOException error)
+            throws IOException {
+        int respuesta = JOptionPane.showConfirmDialog(padre,
+                "El PDF se generó, pero no se pudo abrir en el navegador.\n"
+                + error.getMessage() + "\n¿Querés guardar una copia?",
+                "No se pudo abrir el PDF", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (respuesta != JOptionPane.YES_OPTION) return;
         JFileChooser selector = new JFileChooser();
         selector.setDialogTitle("Guardar PDF");
         selector.setSelectedFile(new File(archivo.getName()));
@@ -139,7 +173,11 @@ public class ReporteEjecutor {
                         }
 
                     } else {
-                        VistaPreviaPdf.mostrar(componentePadre, archivoTemporal);
+                        try {
+                            abrirVistaPreviaPdf(archivoTemporal);
+                        } catch (IOException ex) {
+                            ofrecerGuardarPdf(componentePadre, archivoTemporal, ex);
+                        }
                     }
 
                 } catch (java.util.concurrent.ExecutionException ee) {

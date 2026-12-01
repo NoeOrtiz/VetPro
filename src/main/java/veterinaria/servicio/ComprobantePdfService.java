@@ -76,7 +76,7 @@ public class ComprobantePdfService {
         if (f == null) {
             return;
         }
-        veterinaria.reportes.pdf.VistaPreviaPdf.mostrar(null, f);
+        veterinaria.reportes.pdf.ReporteEjecutor.abrirVistaPreviaPdf(f);
     }
 
     public void imprimirArchivo(File f) throws IOException {
