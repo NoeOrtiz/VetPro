@@ -53,7 +53,6 @@ public class NotificationBell extends JPanel {
     };
     private final JPopupMenu popup = new JPopupMenu();
     private final Timer actualizador;
-    private final java.util.function.Consumer<ResumenInicioService.Indicadores> actualizarAtenciones;
     private boolean cargando;
     private long cantidad;
     private ResumenInicioService.Indicadores ultimos;
@@ -66,11 +65,6 @@ public class NotificationBell extends JPanel {
 
 
     public NotificationBell() {
-        this(indicadores -> {});
-    }
-
-    NotificationBell(java.util.function.Consumer<ResumenInicioService.Indicadores> actualizarAtenciones) {
-        this.actualizarAtenciones = actualizarAtenciones;
         setOpaque(false);
         setLayout(new BorderLayout());
         setPreferredSize(new Dimension(56, 38));
@@ -107,7 +101,6 @@ public class NotificationBell extends JPanel {
                 cargando = false;
                 try {
                     ultimos = get();
-                    actualizarAtenciones.accept(ultimos);
                     cantidad = ultimos.productosStockCritico
                             + (ultimos.pacientesEnEspera > 0 ? 1 : 0);
                     // La cuenta de solicitudes se consulta al abrir la campanita.

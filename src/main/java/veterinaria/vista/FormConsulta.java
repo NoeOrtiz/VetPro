@@ -70,7 +70,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     private javax.swing.JButton btnFinalizarDesdeFicha;
     private javax.swing.JButton btnGuardarEnObservacion;
     private javax.swing.JButton btnRetomarAtencion;
-    private final javax.swing.JLabel resumenCola = new javax.swing.JLabel("En espera: 0  |  Atendiendo: 0");
+    private final javax.swing.JLabel resumenCola = new javax.swing.JLabel("En espera: 0  |  Atendiendo: 0  |  Observación: 0  |  Finalizadas hoy: 0");
     private javax.swing.JButton btnActualizarConsultas;
     private javax.swing.JLabel contadorTratamiento;
     private final javax.swing.JTextField txtEspecieConsulta = new javax.swing.JTextField();
@@ -744,7 +744,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         filtros.add(btnNuevo, "h 34px!");
         herramientas.add(filtros, java.awt.BorderLayout.NORTH);
 
-        resumenCola.setToolTipText("Pacientes en espera de atención y actualmente atendidos");
+        resumenCola.setToolTipText("Estado de la cola y consultas con fecha de hoy ya finalizadas");
         btnActualizarConsultas = new javax.swing.JButton("Actualizar listado");
         btnActualizarConsultas.setFocusable(false);
         btnActualizarConsultas.setToolTipText("Volver a consultar el listado y la cola de atención");
@@ -1268,8 +1268,11 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                 "OBSERVACION".equals(normalizarEstadoBD(v.getEstado()))).count();
         long atendiendo = visitas.stream().filter(v ->
                 "ATENDIENDO".equals(normalizarEstadoBD(v.getEstado()))).count();
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        long finalizadasHoy = visitas.stream().filter(v -> hoy.equals(v.getFecha())
+                && "FINALIZADO".equals(normalizarEstadoBD(v.getEstado()))).count();
         resumenCola.setText("En espera: " + espera + "  |  Atendiendo: " + atendiendo
-                + "  |  Observación: " + observacion);
+                + "  |  Observación: " + observacion + "  |  Finalizadas hoy: " + finalizadasHoy);
     }
 
     private void iniciarActualizacionCola() {

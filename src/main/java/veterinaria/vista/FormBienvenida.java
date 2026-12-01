@@ -30,6 +30,8 @@ public class FormBienvenida extends JPanel {
     private final Timer reloj;
     private final JLabel consultasHoy = new JLabel("—");
     private final JLabel enEspera = new JLabel("—");
+    private final JLabel atendiendo = new JLabel("—");
+    private final JLabel finalizadasHoy = new JLabel("—");
     private final JLabel turnosHoy = new JLabel("—");
     private boolean cargandoIndicadores;
 
@@ -87,10 +89,12 @@ public class FormBienvenida extends JPanel {
         fechaPanel.add(hora);
         cabeceraResumen.add(fechaPanel, BorderLayout.EAST);
         resumen.add(cabeceraResumen, BorderLayout.NORTH);
-        JPanel metricas = new JPanel(new GridLayout(1, 3, 12, 0));
+        JPanel metricas = new JPanel(new GridLayout(1, 5, 12, 0));
         metricas.setOpaque(false);
         metricas.add(metrica("Consultas de hoy", consultasHoy, false));
         metricas.add(metrica("En espera", enEspera, true));
+        metricas.add(metrica("Atendiendo", atendiendo, false));
+        metricas.add(metrica("Finalizadas hoy", finalizadasHoy, false));
         metricas.add(metrica("Turnos de peluquería", turnosHoy, false));
         resumen.add(metricas, BorderLayout.CENTER);
         resumen.setMaximumSize(new Dimension(Integer.MAX_VALUE, 160));
@@ -141,6 +145,8 @@ public class FormBienvenida extends JPanel {
                     ResumenInicioService.Indicadores datos = get();
                     consultasHoy.setText(Long.toString(datos.consultasHoy));
                     enEspera.setText(Long.toString(datos.pacientesEnEspera));
+                    atendiendo.setText(Long.toString(datos.pacientesAtendiendo));
+                    finalizadasHoy.setText(Long.toString(datos.atencionesFinalizadasHoy));
                     turnosHoy.setText(Long.toString(datos.turnosPeluqueriaHoy));
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -311,7 +317,7 @@ public class FormBienvenida extends JPanel {
     }
 
     private void mostrarIndicadoresNoDisponibles(String motivo) {
-        for (JLabel valor : new JLabel[]{consultasHoy, enEspera, turnosHoy}) {
+        for (JLabel valor : new JLabel[]{consultasHoy, enEspera, atendiendo, finalizadasHoy, turnosHoy}) {
             valor.setText("—");
             valor.setToolTipText(motivo);
         }
