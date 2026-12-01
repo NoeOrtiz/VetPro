@@ -133,7 +133,7 @@ class UsuariosCorreccionesYReportesTest {
             try (PDDocument doc = PDDocument.load(archivo)) {
                 String contenido = new PDFTextStripper().getText(doc);
                 for (String valor : new String[]{"REGISTRO DE USUARIO",
-                        "DATOS PERSONALES", "Carolina Ejemplo", "30000123",
+                        "DATOS PERSONALES", "Carolina Ejemplo", "30.000.123",
                         "Avenida de prueba 1500", "CUENTA DE ACCESO",
                         "qa.usuario", "ejemplo.usuarios@demo.invalid",
                         "Veterinario", "Activo"}) {
