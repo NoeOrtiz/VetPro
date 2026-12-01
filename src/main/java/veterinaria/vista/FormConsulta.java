@@ -644,7 +644,6 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         tableVisitas.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS);
         if (tableVisitas instanceof veterinaria.vista.table.AutoTable)
             ((veterinaria.vista.table.AutoTable) tableVisitas).setAjustarAnchoAutomaticamente(false);
-        tableVisitas.setRowHeight(27);
         tableVisitas.getColumnModel().getColumn(0).setCellRenderer(
                 new veterinaria.vista.table.TableGradientCheckBoxRenderer());
         // Dar prioridad a Cliente y Motivo: Paciente suele ser un nombre corto.
@@ -683,6 +682,9 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
             columna.setPreferredWidth(0);
             columna.setMaxWidth(0);
         }
+        // Las consultas conservan su renderer de estado y comparten el degradado de Clientes.
+        veterinaria.util.ui.EstiloHibrido.tablaClientes(tableVisitas, -1);
+        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll1, false);
         scroll1.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll1.setMinimumSize(new java.awt.Dimension(0, 0));
         jpListaVisitas.setMinimumSize(new java.awt.Dimension(0, 0));
@@ -724,20 +726,20 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         herramientasConsultas = herramientas;
         herramientas.setOpaque(false);
         javax.swing.JPanel filtros = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
-                "insets 0, gap 8, fillx, hidemode 3", "[][grow,fill][][][][]", "[34!]"));
+                "insets 0, gap 8, fillx, hidemode 3", "[][grow,fill][][][][]", "[34px!]"));
         filtros.setOpaque(false);
         lbUsuarioBusqueda.setText("Buscar consulta:");
         filtros.add(lbUsuarioBusqueda);
         txtBusqueda.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
                 "Paciente, cliente o veterinario");
-        filtros.add(txtBusqueda, "h 34!");
+        filtros.add(txtBusqueda, "h 34px!");
         javax.swing.JButton limpiarBusqueda = new javax.swing.JButton("Limpiar");
         limpiarBusqueda.addActionListener(e -> paginacionConsultas.limpiarBusqueda());
-        filtros.add(limpiarBusqueda, "h 34!");
+        filtros.add(limpiarBusqueda, "h 34px!");
         filtros.add(lbEstadoFiltro);
-        filtros.add(jcbEstadoFiltro, "h 34!");
+        filtros.add(jcbEstadoFiltro, "h 34px!");
         btnNuevo.setText("Nueva consulta");
-        filtros.add(btnNuevo, "h 34!");
+        filtros.add(btnNuevo, "h 34px!");
         herramientas.add(filtros, java.awt.BorderLayout.NORTH);
 
         resumenCola.setToolTipText("Pacientes en espera de atención y actualmente atendidos");
@@ -768,7 +770,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                 btnActualizarConsultas, btnQuitarSeleccion, btnLlamarSiguiente,
                 btnRetomarAtencion, btnEditar, btnVerInfo, btnEliminar, btnImprimirVisita,
                 btnImprimirListaVisitas}) {
-            acciones.add(boton, "h 34!");
+            acciones.add(boton, "h 34px!");
         }
         herramientas.add(acciones, java.awt.BorderLayout.SOUTH);
 
@@ -929,7 +931,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         veterinaria.util.ui.EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar);
         for (javax.swing.JButton boton : new javax.swing.JButton[]{
                 btnLimpiar, btnCancelar, btnGuardarEnObservacion, btnGuardar, btnFinalizarDesdeFicha}) {
-            botones.add(boton, "h 34!");
+            botones.add(boton, "h 34px!");
         }
         jpDatos.add(botones, java.awt.BorderLayout.SOUTH);
         jpDatos.revalidate();
@@ -1448,6 +1450,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     private void actualizarAccionesPorSeleccion() {
         int fila = obtenerFilaSeleccionadaPorCheck();
         boolean seleccion = fila >= 0 && fila < tableVisitas.getRowCount();
+        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll1, seleccion);
         String estado = seleccion
                 ? normalizarEstadoBD(String.valueOf(tableVisitas.getValueAt(fila, 8))) : "";
         boolean clinico = usuarioClinico() && !jpDatos.isVisible();
