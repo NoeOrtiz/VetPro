@@ -20,7 +20,7 @@ public class ClienteListadoPdfReporte extends AbstractPdfReporte {
 
     @Override
     protected String titulo() {
-        return "INFORME - LISTA DE CLIENTES";
+        return "LISTADO DE CLIENTES";
     }
 
     @Override
@@ -38,7 +38,7 @@ public class ClienteListadoPdfReporte extends AbstractPdfReporte {
 
     @Override
     protected void renderHeader(PdfDocument pdf, ReporteRequest request) throws Exception {
-        renderHeaderConLogo(pdf, 90f, 90f);
+        renderHeaderConLogo(pdf, 100f, 100f, true);
     }
 
     @Override
