@@ -17,23 +17,37 @@ import com.formdev.flatlaf.FlatClientProperties;
 public class ReporteEjecutor {
 
     public static void abrirVistaPreviaPdf(File archivo) throws IOException {
-        if (!Desktop.isDesktopSupported()) {
-            throw new IOException("Este equipo no permite abrir la vista previa automáticamente.");
+        if (archivo == null || !archivo.isFile() || archivo.length() == 0) {
+            throw new IOException("No se encontró un PDF válido para abrir.");
         }
-        Desktop escritorio = Desktop.getDesktop();
-        if (escritorio.isSupported(Desktop.Action.BROWSE)) {
-            try {
-                escritorio.browse(archivo.toURI());
-                return;
-            } catch (IOException ex) {
-                if (!escritorio.isSupported(Desktop.Action.OPEN)) throw ex;
-            }
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+            throw new IOException("Este equipo no permite abrir archivos PDF automáticamente.");
         }
-        if (escritorio.isSupported(Desktop.Action.OPEN)) {
-            escritorio.open(archivo);
-            return;
+        // Abrir el archivo mediante la asociación PDF del sistema.
+        // BROWSE puede aceptar la URI file: sin mostrar el documento en Windows.
+        Desktop.getDesktop().open(archivo);
+    }
+
+    private static void ofrecerGuardarPdf(Component padre, File archivo, IOException error)
+            throws IOException {
+        int respuesta = JOptionPane.showConfirmDialog(padre,
+                "El PDF se generó, pero no se pudo abrir en el visor predeterminado.\n"
+                + error.getMessage() + "\n¿Querés guardar una copia?",
+                "No se pudo abrir el PDF", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (respuesta != JOptionPane.YES_OPTION) return;
+        JFileChooser selector = new JFileChooser();
+        selector.setDialogTitle("Guardar PDF");
+        selector.setSelectedFile(new File(archivo.getName()));
+        selector.setFileFilter(new FileNameExtensionFilter("Documentos PDF (*.pdf)", "pdf"));
+        if (selector.showSaveDialog(padre) != JFileChooser.APPROVE_OPTION) return;
+        File destino = selector.getSelectedFile();
+        if (!destino.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) {
+            destino = new File(destino.getAbsolutePath() + ".pdf");
         }
-        throw new IOException("No hay un visor disponible para abrir el PDF.");
+        if (destino.exists() && JOptionPane.showConfirmDialog(padre,
+                "Ya existe un archivo con ese nombre. ¿Querés reemplazarlo?",
+                "Guardar PDF", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        Files.copy(archivo.toPath(), destino.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     public static void configurarPdfYEjecutar(Component padre, String titulo,
@@ -131,7 +145,11 @@ public class ReporteEjecutor {
                         }
 
                     } else {
-                        abrirVistaPreviaPdf(archivoTemporal);
+                        try {
+                            abrirVistaPreviaPdf(archivoTemporal);
+                        } catch (IOException ex) {
+                            ofrecerGuardarPdf(componentePadre, archivoTemporal, ex);
+                        }
                     }
 
                 } catch (java.util.concurrent.ExecutionException ee) {
