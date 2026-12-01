@@ -28,13 +28,7 @@ public class ReporteEjecutor {
         Desktop.getDesktop().open(archivo);
     }
 
-    private static void ofrecerGuardarPdf(Component padre, File archivo, IOException error)
-            throws IOException {
-        int respuesta = JOptionPane.showConfirmDialog(padre,
-                "El PDF se generó, pero no se pudo abrir en el visor predeterminado.\n"
-                + error.getMessage() + "\n¿Querés guardar una copia?",
-                "No se pudo abrir el PDF", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (respuesta != JOptionPane.YES_OPTION) return;
+    static void guardarCopiaPdf(Component padre, File archivo) throws IOException {
         JFileChooser selector = new JFileChooser();
         selector.setDialogTitle("Guardar PDF");
         selector.setSelectedFile(new File(archivo.getName()));
@@ -145,11 +139,7 @@ public class ReporteEjecutor {
                         }
 
                     } else {
-                        try {
-                            abrirVistaPreviaPdf(archivoTemporal);
-                        } catch (IOException ex) {
-                            ofrecerGuardarPdf(componentePadre, archivoTemporal, ex);
-                        }
+                        VistaPreviaPdf.mostrar(componentePadre, archivoTemporal);
                     }
 
                 } catch (java.util.concurrent.ExecutionException ee) {

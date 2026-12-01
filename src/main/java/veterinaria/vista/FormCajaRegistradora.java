@@ -680,6 +680,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             }
         } catch (Exception ex) {
             AppLog.warning(FormCajaRegistradora.class, "No se pudo abrir el PDF generado: " + ex.getMessage(), ex);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Vista previa del PDF", JOptionPane.ERROR_MESSAGE);
         }
     }
 
