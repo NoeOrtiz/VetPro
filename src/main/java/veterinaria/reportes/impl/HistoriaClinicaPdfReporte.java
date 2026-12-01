@@ -64,7 +64,7 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
         seccion(pdf, "01  DATOS DEL PROPIETARIO");
         campoPar(pdf, "Nombre", p == null ? "" : safe(p.getNombre()),
                 "Apellido", p == null ? "" : safe(p.getApellido()));
-        campoPar(pdf, "DNI", p == null ? "" : safe(p.getDni()),
+        campoPar(pdf, "DNI", p == null ? "" : formatearDni(safe(p.getDni())),
                 "Teléfono", p == null ? "" : safe(p.getTelefono()));
         campoPar(pdf, "Dirección", p == null ? "" : safe(p.getDireccion()),
                 "Correo electrónico", c == null ? "" : safe(c.getEmail()));

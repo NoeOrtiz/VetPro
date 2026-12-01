@@ -97,7 +97,7 @@ public class ProveedorRegistroPdfReporte extends AbstractPdfReporte {
         pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Contacto: " + safe(contacto));
         pdf.down(14f);
         if (persona != null) {
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "DNI: " + safe(dni));
+            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "DNI: " + formatearDni(safe(dni)));
             pdf.down(14f);
         }
         pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Teléfono: " + safe(telefono));

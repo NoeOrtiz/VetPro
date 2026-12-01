@@ -57,6 +57,7 @@ public class UsuarioListadoPdfReporte extends AbstractPdfReporte {
             for (int c = 0; c < columnas.length; c++) {
                 datos[c] = safe(modelo.getValueAt(r, columnas[c]));
             }
+            datos[2] = formatearDni(datos[2]);
             registros.add(datos);
         }
 

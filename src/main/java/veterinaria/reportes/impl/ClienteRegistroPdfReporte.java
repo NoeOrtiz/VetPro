@@ -57,7 +57,7 @@ public class ClienteRegistroPdfReporte extends AbstractPdfReporte {
         UsuarioPdfPresentacion.seccion(pdf, "Datos personales");
         UsuarioPdfPresentacion.campos(pdf, new String[][]{
                 {"Nombre y apellido", (safe(nombre) + " " + safe(apellido)).trim()},
-                {"DNI", dni},
+                {"DNI", formatearDni(dni)},
                 {"Teléfono", telefono},
                 {"Correo electrónico", cliente.getEmail()},
                 {"Dirección", direccion}

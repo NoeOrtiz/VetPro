@@ -87,6 +87,11 @@ public abstract class AbstractPdfReporte implements Reporte {
         pdf.setY(separador - 20f);
     }
 
+    protected static String formatearDni(String dni) {
+        if (dni == null || !dni.matches("[0-9]{4,8}")) return dni;
+        return dni.replaceAll("(?<=[0-9])(?=(?:[0-9]{3})+$)", ".");
+    }
+
     protected void renderTable(
             PdfDocument pdf,
             String[] headers,

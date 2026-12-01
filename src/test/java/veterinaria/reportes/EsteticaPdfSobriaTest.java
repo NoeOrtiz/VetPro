@@ -43,6 +43,11 @@ class EsteticaPdfSobriaTest {
         ReporteRequest request = new ReporteRequest()
             .put("tabla", table).put("estadoFiltro", "TODOS").put("emisor", "QA VetPRO");
         File generated = new ClienteListadoPdfReporte().generar(request);
+        try (PDDocument pdf = PDDocument.load(generated)) {
+            String texto = new PDFTextStripper().getText(pdf);
+            assertTrue(texto.contains("30.000.001"));
+            assertTrue(texto.contains("20-30000001-0"));
+        }
         validarYGuardarMuestra(generated, "clientes-demo.pdf", "LISTADO DE CLIENTES");
     }
 

@@ -54,6 +54,7 @@ public class ClienteListadoPdfReporte extends AbstractPdfReporte {
             for (int i = 0; i < columnas.length; i++) {
                 datos[i] = safe(modelo.getValueAt(fila, columnas[i]));
             }
+            datos[2] = formatearDni(datos[2]);
             filas.add(datos);
             if ("ACTIVO".equals(estado)) activos++;
             if ("INACTIVO".equals(estado)) inactivos++;
