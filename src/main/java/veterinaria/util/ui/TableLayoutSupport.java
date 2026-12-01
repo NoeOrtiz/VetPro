@@ -40,6 +40,7 @@ public final class TableLayoutSupport {
     }
 
     private static void prepareTable(JTable table) {
+        table.putClientProperty("vetpro.gradienteCompanero", Boolean.TRUE);
         table.setShowHorizontalLines(false);
         table.setShowVerticalLines(false);
         table.setIntercellSpacing(new java.awt.Dimension(0, 0));
@@ -74,7 +75,13 @@ public final class TableLayoutSupport {
             int modelColumn = column.getModelIndex();
             if (modelColumn < 0 || modelColumn >= table.getModel().getColumnCount()) continue;
             Class<?> type = table.getModel().getColumnClass(modelColumn);
-            if (type == Boolean.class || type == boolean.class || Component.class.isAssignableFrom(type)) continue;
+            if (type == Boolean.class || type == boolean.class) {
+                if (modelColumn == veterinaria.util.GestorTablas.columnaSeleccion(table)) {
+                    column.setCellRenderer(new veterinaria.vista.table.TableGradientCheckBoxRenderer());
+                }
+                continue;
+            }
+            if (Component.class.isAssignableFrom(type)) continue;
             column.setCellRenderer(new TableGradientCell());
         }
         table.repaint();

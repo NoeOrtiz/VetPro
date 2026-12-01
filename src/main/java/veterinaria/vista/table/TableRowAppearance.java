@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import javax.swing.JTable;
 import javax.swing.UIManager;
 
@@ -56,13 +57,19 @@ public final class TableRowAppearance {
             Color inicio, Color fin, Color fondo) {
         Graphics2D g2 = (Graphics2D) graphics.create();
         try {
+            // Cada celda tiene su propio clip. Suavizar el fondo en escalas
+            // fraccionarias mezcla los bordes contiguos con el fondo de la tabla.
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
             if (marcada) {
                 g2.setPaint(new GradientPaint(desplazamientoX, 0, inicio,
                         desplazamientoX + Math.max(1, anchoTabla), 0, fin));
             } else {
                 g2.setColor(fondo);
             }
-            g2.fillRect(0, 0, ancho, alto);
+            // El clip limita la celda. Extender el relleno cubre el píxel
+            // del borde que puede redondearse distinto del clip.
+            g2.clipRect(0, 0, ancho, alto);
+            g2.fillRect(-1, -1, ancho + 2, alto + 2);
         } finally {
             g2.dispose();
         }
