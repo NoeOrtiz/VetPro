@@ -198,7 +198,8 @@ public class FormStockProducto extends javax.swing.JPanel {
         }
 
         // 🚀 AL EJECUTOR: Corre en segundo plano y muestra la barra animada de carga
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.STOCK_PRODUCTO_REGISTRO, req);
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de stock de producto", ReporteTipo.STOCK_PRODUCTO_REGISTRO, req);
     }
 
     private void imprimirTablaStock() {
@@ -219,7 +220,8 @@ public class FormStockProducto extends javax.swing.JPanel {
                 .put("emisor", Application.getNombreApellidoUsuarioLogeado());
 
         // 2. 🚀 AL EJECUTOR: Limpio, seguro y asíncrono
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.STOCK_PRODUCTO_LISTADO, req);
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de stock", ReporteTipo.STOCK_PRODUCTO_LISTADO, req);
     }
 
     private void cargarCombos() {

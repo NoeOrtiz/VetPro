@@ -11,7 +11,6 @@ import java.util.AbstractMap;
 import java.util.Map;
 import javax.swing.JOptionPane;
 import veterinaria.reportes.core.ReporteRequest;
-import veterinaria.reportes.core.ReporteService;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.controlador.HistoriaEventoControlador;
 import veterinaria.controlador.MascotaControlador;
@@ -34,7 +33,6 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
     private final MascotaControlador mascotaControlador = new MascotaControlador();
     private final DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     // 🚀 REEMPLAZÁ TU LÍNEA POR ESTA:
-    private final ReporteService reporteService = ReporteService.getInstance();
 
     public FormHistoriaClinica() {
         initComponents();
@@ -1033,7 +1031,8 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                     .put("tabla", tableHistoriaClinica)
                     .put("mascota", mascotaSeleccionada);
 
-            ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.HISTORIA_CLINICA_LISTADO, req);
+            ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de historias clínicas", ReporteTipo.HISTORIA_CLINICA_LISTADO, req);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error al imprimir", JOptionPane.ERROR_MESSAGE);
         }
@@ -1057,7 +1056,8 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                     .put("mascota", mascotaSeleccionada)
                     .put("eventos", eventos);
 
-            ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.HISTORIA_CLINICA, req);
+            ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de historia clínica", ReporteTipo.HISTORIA_CLINICA, req);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error al imprimir", JOptionPane.ERROR_MESSAGE);
         }

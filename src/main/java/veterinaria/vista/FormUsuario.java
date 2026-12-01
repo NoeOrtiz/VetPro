@@ -1239,17 +1239,12 @@ public class FormUsuario extends javax.swing.JPanel {
     private void imprimirListaUsuarios() {
         javax.swing.JComboBox<String> alcance = new javax.swing.JComboBox<>(
                 new String[]{"Todos los usuarios", "Solo activos", "Solo inactivos"});
-        javax.swing.JComboBox<String> formato = new javax.swing.JComboBox<>(new String[]{"PDF", "Excel (XLS)"});
-        javax.swing.JPanel opciones = new javax.swing.JPanel(new java.awt.GridLayout(2, 2, 10, 10));
-        opciones.add(new javax.swing.JLabel("Usuarios a incluir:"));
-        opciones.add(alcance);
-        opciones.add(new javax.swing.JLabel("Formato:"));
-        opciones.add(formato);
-        if (JOptionPane.showConfirmDialog(this, opciones, "Configurar informe de usuarios",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        ReporteSelectorUtil.Configuracion configuracion = ReporteSelectorUtil.configurar(
+                this, "Configurar informe de usuarios", "Usuarios a incluir:", alcance, true);
+        if (configuracion == null) return;
 
-        String estado = alcance.getSelectedIndex() == 1 ? "ACTIVO" :
-                alcance.getSelectedIndex() == 2 ? "INACTIVO" : "TODOS";
+        String estado = configuracion.indiceAlcance() == 1 ? "ACTIVO" :
+                configuracion.indiceAlcance() == 2 ? "INACTIVO" : "TODOS";
         // Modelo independiente: incluye TODOS los registros de la base de datos,
         // no solamente la página actual de la tabla paginada.
         javax.swing.table.DefaultTableModel datos = new javax.swing.table.DefaultTableModel(
@@ -1266,9 +1261,7 @@ public class FormUsuario extends javax.swing.JPanel {
             ReporteRequest req = new ReporteRequest()
                     .put("tabla", new javax.swing.JTable(datos))
                     .put("estadoFiltro", estado)
-                    .put("FORMATO_REPORTE", formato.getSelectedIndex() == 0
-                            ? veterinaria.reportes.pdf.ReporteSelectorUtil.Formato.PDF
-                            : veterinaria.reportes.pdf.ReporteSelectorUtil.Formato.XLS)
+                    .put("FORMATO_REPORTE", configuracion.formato())
                     .put("emisor", Application.getNombreApellidoUsuarioLogeado());
             veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.USUARIO_LISTADO, req);
         } catch (Exception ex) {

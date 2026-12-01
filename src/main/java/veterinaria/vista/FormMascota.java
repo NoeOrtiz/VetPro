@@ -109,9 +109,6 @@ public class FormMascota extends javax.swing.JPanel {
             }
         });
 
-        // Click en tabla: NO marcar automáticamente el checkbox.
-        // Solo se permitirá editar/eliminar/imprimir cuando el checkbox esté seleccionado.
-        // Si se hace click en el checkbox, se asegura selección única.
         tableMascotas.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent evt) {
@@ -126,49 +123,32 @@ public class FormMascota extends javax.swing.JPanel {
         SwingUtilities.invokeLater(this::actualizarBotonImprimir);
     }
 
-    /**
-     * Maneja clicks en la tabla. - Click en columna 0 (checkbox): permite
-     * toggle y asegura selección única. - Click en cualquier otra columna: solo
-     * selecciona visualmente la fila, NO marca checkbox.
-     */
+    /** Selecciona la fila desde cualquier celda y respeta el editor del checkbox. */
     private void manejarClickTablaMascotas(java.awt.event.MouseEvent evt) {
-        if (evt == null) {
-            return;
+        if (!SwingUtilities.isLeftMouseButton(evt)) return;
+        int filaVista = tableMascotas.rowAtPoint(evt.getPoint());
+        int columnaVista = tableMascotas.columnAtPoint(evt.getPoint());
+        if (filaVista < 0 || columnaVista < 0) return;
+
+        int filaModelo = tableMascotas.convertRowIndexToModel(filaVista);
+        if (tableMascotas.convertColumnIndexToModel(columnaVista) == 0) {
+            SwingUtilities.invokeLater(() -> sincronizarSeleccionMascota(filaModelo, false));
+        } else {
+            sincronizarSeleccionMascota(filaModelo, true);
         }
+    }
 
-        int viewRow = tableMascotas.rowAtPoint(evt.getPoint());
-        int viewCol = tableMascotas.columnAtPoint(evt.getPoint());
-
-        if (viewRow < 0) {
-            return;
+    private void sincronizarSeleccionMascota(int filaSeleccionada, boolean marcar) {
+        javax.swing.table.TableModel modelo = tableMascotas.getModel();
+        if (filaSeleccionada >= modelo.getRowCount()) return;
+        for (int fila = 0; fila < modelo.getRowCount(); fila++) {
+            if (fila != filaSeleccionada && Boolean.TRUE.equals(modelo.getValueAt(fila, 0))) {
+                modelo.setValueAt(false, fila, 0);
+            }
         }
-
-        // Selección visual
-        try {
-            tableMascotas.setRowSelectionInterval(viewRow, viewRow);
-        } catch (Exception ex) {
-            veterinaria.util.AppLog.warn(FormMascota.class, "Excepción no fatal en UI", ex);
-        }
-
-        // Si clickea el checkbox, aseguramos selección única (desmarcar resto)
-        if (viewCol == 0) {
-            SwingUtilities.invokeLater(() -> {
-                try {
-                    for (int i = 0; i < tableMascotas.getRowCount(); i++) {
-                        if (i != viewRow && Boolean.TRUE.equals(tableMascotas.getValueAt(i, 0))) {
-                            tableMascotas.setValueAt(false, i, 0);
-                        }
-                    }
-                } catch (Exception ex) {
-                    veterinaria.util.AppLog.warn(FormMascota.class, "Excepción no fatal en UI", ex);
-                }
-                actualizarBotonImprimir();
-            });
-            return;
-        }
-
-        // Click fuera del checkbox: NO tocar checkbox.
-        SwingUtilities.invokeLater(this::actualizarBotonImprimir);
+        if (marcar) modelo.setValueAt(true, filaSeleccionada, 0);
+        tableMascotas.repaint();
+        actualizarBotonImprimir();
     }
 
     private void cargarDatosComboBoxes() {
@@ -1116,7 +1096,6 @@ public class FormMascota extends javax.swing.JPanel {
         btnNuevo.setEnabled(!haySeleccion && !panelDatos.isVisible());
     }
 
-    // seleccionarFilaDesdeClick fue reemplazado por manejarClickTablaMascotas.
     private Mascota obtenerMascotaSeleccionadaDesdeTabla() {
         int row = operarTablas.comprobarElementoSeleccionado(tableMascotas);
         if (row == -1) {
@@ -1356,7 +1335,7 @@ public class FormMascota extends javax.swing.JPanel {
             return;
         }
 
-        ReporteSelectorUtil.Formato formato = ReporteSelectorUtil.solicitarFormato(this);
+        ReporteSelectorUtil.Formato formato = ReporteSelectorUtil.solicitarFormatoCombo(this, "Configurar informe de mascota");
         if (formato == null) return;
         // 1. Armamos los parámetros para el reporte de la mascota
         ReporteRequest req = new ReporteRequest()
@@ -1429,20 +1408,13 @@ public class FormMascota extends javax.swing.JPanel {
     private void imprimirListaMascotas() {
         javax.swing.JComboBox<String> alcance = new javax.swing.JComboBox<>(
                 new String[]{"Todas las mascotas", "Solo activas", "Solo inactivas"});
-        javax.swing.JComboBox<String> formato = new javax.swing.JComboBox<>(
-                new String[]{"PDF", "Excel (XLS)"});
-        javax.swing.JPanel opciones = new javax.swing.JPanel(new java.awt.GridLayout(2, 2, 12, 10));
-        opciones.add(new javax.swing.JLabel("Mascotas a incluir:"));
-        opciones.add(alcance);
-        opciones.add(new javax.swing.JLabel("Formato:"));
-        opciones.add(formato);
-        if (JOptionPane.showConfirmDialog(this, opciones, "Configurar informe de mascotas",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        ReporteSelectorUtil.Configuracion configuracion = ReporteSelectorUtil.configurar(
+                this, "Configurar informe de mascotas", "Mascotas a incluir:", alcance, true);
+        if (configuracion == null) return;
 
-        String filtro = alcance.getSelectedIndex() == 1 ? "ACTIVO"
-                : alcance.getSelectedIndex() == 2 ? "INACTIVO" : "TODOS";
-        ReporteSelectorUtil.Formato elegido = formato.getSelectedIndex() == 0
-                ? ReporteSelectorUtil.Formato.PDF : ReporteSelectorUtil.Formato.XLS;
+        String filtro = configuracion.indiceAlcance() == 1 ? "ACTIVO"
+                : configuracion.indiceAlcance() == 2 ? "INACTIVO" : "TODOS";
+        ReporteSelectorUtil.Formato elegido = configuracion.formato();
         javax.swing.JTable tabla = crearTablaMascotasParaReporte();
         ReporteRequest req = new ReporteRequest()
                 .put("tabla", tabla)

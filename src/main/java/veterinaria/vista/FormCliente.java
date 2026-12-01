@@ -1036,21 +1036,13 @@ public class FormCliente extends javax.swing.JPanel {
     private void btnImprimirListaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnImprimirListaActionPerformed
         javax.swing.JComboBox<String> alcance = new javax.swing.JComboBox<>(
                 new String[]{"Todos los clientes", "Solo activos", "Solo inactivos"});
-        javax.swing.JComboBox<String> formato = new javax.swing.JComboBox<>(
-                new String[]{"PDF", "Excel (XLS)"});
-        javax.swing.JPanel opciones = new javax.swing.JPanel(new java.awt.GridLayout(2, 2, 10, 10));
-        opciones.add(new javax.swing.JLabel("Clientes a incluir:"));
-        opciones.add(alcance);
-        opciones.add(new javax.swing.JLabel("Formato:"));
-        opciones.add(formato);
-        if (JOptionPane.showConfirmDialog(this, opciones, "Configurar informe de clientes",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
-            return;
-        }
-        String estado = alcance.getSelectedIndex() == 1 ? "ACTIVO"
-                : alcance.getSelectedIndex() == 2 ? "INACTIVO" : "TODOS";
-        ReporteSelectorUtil.Formato elegido = formato.getSelectedIndex() == 0
-                ? ReporteSelectorUtil.Formato.PDF : ReporteSelectorUtil.Formato.XLS;
+        ReporteSelectorUtil.Configuracion configuracion = ReporteSelectorUtil.configurar(
+                this, "Configurar informe de clientes", "Clientes a incluir:", alcance, true);
+        if (configuracion == null) return;
+
+        String estado = configuracion.indiceAlcance() == 1 ? "ACTIVO"
+                : configuracion.indiceAlcance() == 2 ? "INACTIVO" : "TODOS";
+        ReporteSelectorUtil.Formato elegido = configuracion.formato();
         imprimirListaClientes(elegido, estado);
     }//GEN-LAST:event_btnImprimirListaActionPerformed
 
@@ -1367,7 +1359,7 @@ public class FormCliente extends javax.swing.JPanel {
             return;
         }
 
-        ReporteSelectorUtil.Formato formato = ReporteSelectorUtil.solicitarFormato(this);
+        ReporteSelectorUtil.Formato formato = ReporteSelectorUtil.solicitarFormatoCombo(this, "Configurar informe de cliente");
         if (formato == null) {
             return;
         }

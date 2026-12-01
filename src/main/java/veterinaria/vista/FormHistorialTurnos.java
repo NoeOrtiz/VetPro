@@ -22,7 +22,6 @@ import veterinaria.entidad.Usuario;
 import veterinaria.entidad.util.MascotaItem;
 import veterinaria.entidad.util.VeterinarioItem;
 import veterinaria.reportes.core.ReporteRequest;
-import veterinaria.reportes.core.ReporteService;
 import veterinaria.reportes.core.ReporteTipo;
 import javax.swing.JOptionPane;
 
@@ -34,7 +33,6 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
     private final MascotaDAO mascotaDAO = new MascotaDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     // 🚀 REEMPLAZÁ TU LÍNEA POR ESTA:
-    private final ReporteService reporteService = ReporteService.getInstance();
     private List<Peluqueria> ultimoListado = new ArrayList<>();
     private boolean actualizandoSeleccionTabla = false;
 
@@ -890,27 +888,16 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
                     .put("tabla", tableTurnos)
                     .put("filtros", filtrosTxt);
 
-            Object[] options = {"Listado (compacto)", "Detallado", "Cancelar"};
-            int choice = JOptionPane.showOptionDialog(
-                    this,
-                    "Seleccioná el formato de impresión:",
-                    "Imprimir Historial de Turnos",
-                    JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.QUESTION_MESSAGE,
-                    null,
-                    options,
-                    options[0]
-            );
+            var configuracion = veterinaria.reportes.pdf.ReporteSelectorUtil.configurar(
+                    this, "Configurar informe de historial de turnos", "Presentación:",
+                    new javax.swing.JComboBox<>(new String[]{"Listado (compacto)", "Detallado"}), false);
+            if (configuracion == null) return;
 
-            if (choice == 2 || choice == JOptionPane.CLOSED_OPTION) {
-                return;
-            }
-
-            ReporteTipo tipo = (choice == 0)
+            ReporteTipo tipo = configuracion.indiceAlcance() == 0
                     ? ReporteTipo.HISTORIAL_TURNOS_LISTADO
                     : ReporteTipo.HISTORIAL_TURNOS;
 
-            reporteService.generar(tipo, req);
+            veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, tipo, req);
 
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error al imprimir", JOptionPane.ERROR_MESSAGE);

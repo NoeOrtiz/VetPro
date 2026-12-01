@@ -28,6 +28,7 @@ import veterinaria.persistencia.UsuarioDAO;
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteService;
 import veterinaria.reportes.core.ReporteTipo;
+import veterinaria.reportes.pdf.ReporteSelectorUtil;
 import veterinaria.util.Constantes;
 import veterinaria.util.ManejoTablas;
 import veterinaria.util.UtilidadesTabla;
@@ -1797,25 +1798,18 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                 .put("emisor", Application.getNombreApellidoUsuarioLogeado());
 
         // 🚀 MANDAMOS AL EJECUTOR: Borra el error rojo y mete el cartel modal
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.VISITA_REGISTRO, req);
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de consulta", ReporteTipo.VISITA_REGISTRO, req);
     }
 
     private void imprimirListaVisitas() {
         javax.swing.JComboBox<String> filtro = new javax.swing.JComboBox<>(
                 new String[]{"En curso", "Finalizadas", "Todas"});
         filtro.setSelectedItem(jcbEstadoFiltro.getSelectedItem());
-        javax.swing.JComboBox<String> formato = new javax.swing.JComboBox<>(
-                new String[]{"PDF", "Excel (XLS)"});
-        javax.swing.JPanel opciones = new javax.swing.JPanel(new java.awt.GridLayout(2, 2, 10, 10));
-        opciones.add(new javax.swing.JLabel("Consultas a incluir:"));
-        opciones.add(filtro);
-        opciones.add(new javax.swing.JLabel("Formato:"));
-        opciones.add(formato);
-        int decision = JOptionPane.showConfirmDialog(
-                javax.swing.SwingUtilities.getWindowAncestor(this), opciones,
-                "Configurar informe de consultas", JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE);
-        if (decision != JOptionPane.OK_OPTION) return;
+        ReporteSelectorUtil.Configuracion configuracion = ReporteSelectorUtil.configurar(
+                this, "Configurar informe de consultas", "Consultas a incluir:", filtro, true);
+        if (configuracion == null) return;
+
         String filtroElegido = String.valueOf(filtro.getSelectedItem());
         javax.swing.table.TableModel modelo = tableVisitas.getModel();
         java.util.List<String[]> filas = new java.util.ArrayList<>();
@@ -1844,9 +1838,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         ReporteRequest req = new ReporteRequest()
                 .put("filas", filas)
                 .put("filtro", filtroElegido)
-                .put("FORMATO_REPORTE", formato.getSelectedIndex() == 0
-                    ? veterinaria.reportes.pdf.ReporteSelectorUtil.Formato.PDF
-                    : veterinaria.reportes.pdf.ReporteSelectorUtil.Formato.XLS)
+                .put("FORMATO_REPORTE", configuracion.formato())
                 .put("emisor", Application.getNombreApellidoUsuarioLogeado());
         veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this,
                 ReporteTipo.VISITA_LISTADO, req);

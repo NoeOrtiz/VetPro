@@ -2,9 +2,7 @@ package veterinaria.vista;
 
 import java.util.Arrays;
 import java.util.List;
-import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
-import javax.swing.JPopupMenu;
 import javax.swing.table.DefaultTableModel;
 import veterinaria.controlador.ProductoControlador;
 import veterinaria.controlador.ProveedorControlador;
@@ -708,32 +706,23 @@ public class FormProducto extends javax.swing.JPanel {
             return;
         }
 
-        // Desplegamos el Pop-up para elegir el filtro de impresión
-        JPopupMenu menuFiltro = new JPopupMenu();
-
-        JMenuItem itemTodos = new JMenuItem("Todos los Productos");
-        itemTodos.addActionListener(e -> solicitarFormatoEImprimir("TODOS"));
-        menuFiltro.add(itemTodos);
-
-        menuFiltro.addSeparator();
-
-        // Cargamos los rubros activos dinámicamente desde el servicio
+        javax.swing.JComboBox<String> rubros = new javax.swing.JComboBox<>();
+        rubros.addItem("Todos los productos");
         try {
             List<String> rubrosDb = rubroService.listarNombresActivos();
             if (rubrosDb != null) {
                 for (String rubro : rubrosDb) {
-                    if (rubro != null && !rubro.trim().isEmpty()) {
-                        JMenuItem itemRubro = new JMenuItem("Rubro: " + rubro.trim());
-                        itemRubro.addActionListener(e -> solicitarFormatoEImprimir(rubro.trim()));
-                        menuFiltro.add(itemRubro);
-                    }
+                    if (rubro != null && !rubro.isBlank()) rubros.addItem(rubro.trim());
                 }
             }
         } catch (Exception ex) {
-            System.err.println("Error al cargar rubros para el menú: " + ex.getMessage());
+            veterinaria.util.AppLog.warn(FormProducto.class, "No se pudieron cargar los rubros del informe", ex);
         }
-
-        menuFiltro.show(btnImprimirLista, 0, btnImprimirLista.getHeight());
+        var configuracion = ReporteSelectorUtil.configurar(
+                this, "Configurar informe de productos", "Rubro a incluir:", rubros, true);
+        if (configuracion == null) return;
+        String rubro = configuracion.indiceAlcance() == 0 ? "TODOS" : (String) rubros.getSelectedItem();
+        imprimirListaProductosConFiltro(configuracion.formato(), rubro);
     }
     private void txtCodigoKeyTyped(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_txtCodigoKeyTyped
         validar.validarSoloNumeros(evt);
@@ -818,15 +807,8 @@ public class FormProducto extends javax.swing.JPanel {
                 .put("emisor", Application.getNombreApellidoUsuarioLogeado());
 
         // 2. 🚀 AL EJECUTOR: Sin "new", usa el Singleton en segundo plano con barra de progreso
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.PRODUCTO_REGISTRO, req);
-    }
-
-    private void solicitarFormatoEImprimir(String rubroFiltro) {
-        ReporteSelectorUtil.Formato formato = ReporteSelectorUtil.solicitarFormato(this);
-        if (formato == null) {
-            return;
-        }
-        imprimirListaProductosConFiltro(formato, rubroFiltro);
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de producto", ReporteTipo.PRODUCTO_REGISTRO, req);
     }
 
     private void imprimirListaProductosConFiltro(ReporteSelectorUtil.Formato formato, String rubroFiltro) {

@@ -957,7 +957,8 @@ public class FormProveedores extends javax.swing.JPanel {
                     .put("emisor", Application.getNombreApellidoUsuarioLogeado());
 
             // 2. 🚀 AL EJECUTOR: Corre en segundo plano y nos evita errores de constructor
-            veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.PROVEEDOR_REGISTRO, req);
+            veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de proveedor", ReporteTipo.PROVEEDOR_REGISTRO, req);
 
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this,
@@ -974,7 +975,8 @@ public class FormProveedores extends javax.swing.JPanel {
                 .put("emisor", Application.getNombreApellidoUsuarioLogeado());
 
         // 2. 🚀 AL EJECUTOR: Limpio, asíncrono y alineado al Singleton
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.PROVEEDOR_LISTADO, req);
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de proveedores", ReporteTipo.PROVEEDOR_LISTADO, req);
     }
 
     private boolean editarProveedorSeleccionado() {

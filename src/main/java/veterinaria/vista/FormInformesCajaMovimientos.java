@@ -913,9 +913,9 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
             JOptionPane.showMessageDialog(this, "Esta venta es informativa. Consulte el recibo o los movimientos de Cuenta Corriente para imprimir su comprobante.", "Cuenta Corriente", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        ReporteRequest req = new ReporteRequest().put("movimiento", mov)
-                .put("FORMATO_REPORTE", veterinaria.reportes.pdf.ReporteSelectorUtil.Formato.PDF);
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.CAJA_MOVIMIENTO, req);
+        ReporteRequest req = new ReporteRequest().put("movimiento", mov);
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de movimiento de caja", ReporteTipo.CAJA_MOVIMIENTO, req);
     }
 
     private void imprimirListaMovimientos() {
@@ -924,22 +924,14 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
                     "Imprimir", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
         String[] etiquetas = {"Todos los movimientos", "Solo créditos", "Solo débitos", "Aperturas", "Cierres"};
         String[] filtros = {"TODOS", "CREDITO", "DEBITO", "APERTURA", "CIERRE"};
-        for (int i = 0; i < etiquetas.length; i++) {
-            final String filtro = filtros[i];
-            javax.swing.JMenuItem item = new javax.swing.JMenuItem(etiquetas[i]);
-            item.addActionListener(e -> solicitarFormatoEImprimirMovimientos(filtro));
-            menu.add(item);
-        }
-        menu.show(btnImprimirLista, 0, btnImprimirLista.getHeight());
-    }
-
-    private void solicitarFormatoEImprimirMovimientos(String filtro) {
-        veterinaria.reportes.pdf.ReporteSelectorUtil.Formato formato =
-                veterinaria.reportes.pdf.ReporteSelectorUtil.solicitarFormato(this);
-        if (formato == null) return;
+        var configuracion = veterinaria.reportes.pdf.ReporteSelectorUtil.configurar(
+                this, "Configurar informe de movimientos de caja", "Movimientos a incluir:",
+                new javax.swing.JComboBox<>(etiquetas), true);
+        if (configuracion == null) return;
+        String filtro = filtros[configuracion.indiceAlcance()];
+        var formato = configuracion.formato();
         javax.swing.table.DefaultTableModel copia = new javax.swing.table.DefaultTableModel(
                 new String[]{"ID", "Fecha", "Tipo", "Monto", "Usuario", "Método", "Recibo", "Descripción"}, 0);
         javax.swing.table.TableModel original = tableCajaMovimientos.getModel();

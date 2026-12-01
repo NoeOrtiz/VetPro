@@ -355,7 +355,8 @@ public class AuditoriaFormBinder {
                 .put("emisor", Application.getNombreApellidoUsuarioLogeado());
 
         // 2. 🚀 MANDAMOS AL EJECUTOR: Corre en segundo plano y muestra la barra animada
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(parent, ReporteTipo.AUDITORIA_EVENTO, req);
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(parent,
+                "Configurar informe de evento de auditoría", ReporteTipo.AUDITORIA_EVENTO, req);
 
         // 3. Registramos la acción (esto corre rápido en el hilo principal sin congelar nada)
         try {
@@ -380,7 +381,8 @@ public class AuditoriaFormBinder {
                 .put("filtros", filtros);
 
         // 2. 🚀 MANDAMOS AL EJECUTOR: Sin "new", con Singleton de fondo y barra de progreso
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(parent, ReporteTipo.AUDITORIA_LISTADO, req);
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(parent,
+                "Configurar informe de auditoría", ReporteTipo.AUDITORIA_LISTADO, req);
 
         // 3. Registramos la acción en el log local
         try {

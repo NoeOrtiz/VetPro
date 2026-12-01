@@ -24,7 +24,6 @@ import javax.swing.JTable;
 import javax.swing.table.DefaultTableCellRenderer;
 import java.util.Date;
 import veterinaria.reportes.core.ReporteRequest;
-import veterinaria.reportes.core.ReporteService;
 import veterinaria.reportes.core.ReporteTipo;
 
 public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
@@ -37,7 +36,6 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
     // --- Reportes (PDF por código) ---
     // 🚀 REEMPLAZÁ TU LÍNEA POR ESTA:
-    private final ReporteService reporteService = ReporteService.getInstance();
 
     // --- Control de alertas de límite (evita spam) ---
     private Integer ultimaCuentaAlertada = null;
@@ -798,7 +796,8 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                     .put("usuario", (sesion != null && sesion.getUsuario() != null) ? sesion.getUsuario().getPersona().getNombre() + " " + sesion.getUsuario().getPersona().getApellido() : "")
                     .put("rol", (sesion != null && sesion.getUsuario() != null && sesion.getUsuario().getRol() != null) ? sesion.getUsuario().getRol().getNombreRol() : "");
 
-            reporteService.generar(ReporteTipo.CC_LISTA_CUENTAS, req);
+            veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                    "Configurar informe de cuentas corrientes", ReporteTipo.CC_LISTA_CUENTAS, req);
 
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -847,7 +846,8 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                     .put("usuario", (sesion != null && sesion.getUsuario() != null) ? sesion.getUsuario().getPersona().getNombre() + " " + sesion.getUsuario().getPersona().getApellido() : "")
                     .put("rol", (sesion != null && sesion.getUsuario() != null && sesion.getUsuario().getRol() != null) ? sesion.getUsuario().getRol().getNombreRol() : "");
 
-            reporteService.generar(ReporteTipo.CC_MOVIMIENTOS, req);
+            veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                    "Configurar informe de movimientos de cuenta corriente", ReporteTipo.CC_MOVIMIENTOS, req);
 
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);

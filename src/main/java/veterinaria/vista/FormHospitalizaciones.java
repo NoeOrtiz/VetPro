@@ -2447,7 +2447,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                 .put("usuario", Application.getNombreApellidoUsuarioLogeado());
 
         // 2. 🚀 AL EJECUTOR: Limpio de "new", usa el Singleton del profesor y corre con cartel de carga
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.HOSPITALIZACION_REGISTRO, req);
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
+                "Configurar informe de hospitalización", ReporteTipo.HOSPITALIZACION_REGISTRO, req);
     }
 
     private String construirResumenConfirmacionHospitalizacion(Mascota mascota, Usuario vet, LocalDate fechaIngreso, AgendaSlot slotSel) {

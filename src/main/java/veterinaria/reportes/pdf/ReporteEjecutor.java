@@ -15,6 +15,16 @@ import com.formdev.flatlaf.FlatClientProperties;
 
 public class ReporteEjecutor {
 
+    public static void configurarPdfYEjecutar(Component padre, String titulo,
+            ReporteTipo tipo, ReporteRequest request) {
+        ReporteSelectorUtil.Configuracion configuracion =
+                ReporteSelectorUtil.configurar(padre, titulo, null, null, false);
+        if (configuracion != null) {
+            request.put("FORMATO_REPORTE", configuracion.formato());
+            ejecutarConAviso(padre, tipo, request);
+        }
+    }
+
     public static void ejecutarConAviso(Component componentePadre, ReporteTipo tipo, ReporteRequest request) {
         Window ventanaAnfitriona = SwingUtilities.getWindowAncestor(componentePadre);
 
