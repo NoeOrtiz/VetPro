@@ -417,9 +417,10 @@ public class MainForm extends JLayeredPane {
         panelBody.removeAll(); // Limpiar el contenido anterior
         TableLayoutSupport.prepare(component);
 
-        // Informes de Caja gestiona sus propias pestañas, tabla y paginación.
+        // Estos formularios gestionan su propio desplazamiento interno.
         // Evitar un scroll externo que desplaza los controles fuera de pantalla.
         if (component instanceof FormInformesCajaMovimientos
+                || component instanceof FormHistoriaClinica
                 || component instanceof FormBienvenida
                 || component instanceof FormAuditoria
                 || component instanceof FormCajaRegistradora) {

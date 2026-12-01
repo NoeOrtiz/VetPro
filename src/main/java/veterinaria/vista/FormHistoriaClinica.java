@@ -29,6 +29,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
     private final javax.swing.JTextField buscarRegistros = new javax.swing.JTextField(22);
     private final javax.swing.JButton btnCancelarHistoria = new javax.swing.JButton("Cancelar");
     private boolean marcandoFila;
+    private javax.swing.JPanel resumenPaciente;
     private final HistoriaEventoControlador historiaEventoControlador = new HistoriaEventoControlador();
     private final MascotaControlador mascotaControlador = new MascotaControlador();
     private final DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -43,7 +44,8 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         configurarCabeceraHistoria();
         configurarListaHistoria();
         configurarEstructuraHistoria();
-        btnVerRegistros.setText("Ver detalle");
+        btnVerRegistros.setText("Ver ficha");
+        btnImprimirListaHistorias.setText("Imprimir listado");
         btnVerRegistros.setToolTipText("Consultar el evento sin modificar el registro original.");
         btnCancelarHistoria.setText("Limpiar");
         cargarComboMascotas();
@@ -152,59 +154,44 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         panel.setOpaque(false);
         panel.add(etiqueta, java.awt.BorderLayout.NORTH);
         panel.add(control, java.awt.BorderLayout.CENTER);
-        panel.setMinimumSize(new java.awt.Dimension(70, 55));
+        panel.setMinimumSize(new java.awt.Dimension(70, 0));
         return panel;
     }
 
     /** Encabezado compacto, independiente del diseño generado por NetBeans. */
     private void configurarCabeceraHistoria() {
         jPanel1.removeAll();
-        jPanel1.setLayout(new java.awt.BorderLayout(0, 13));
-        jPanel1.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 16, 16, 16));
-        javax.swing.JPanel titulo = new javax.swing.JPanel(new java.awt.BorderLayout());
-        titulo.setOpaque(false);
-        titulo.add(lbConsumos, java.awt.BorderLayout.WEST);
-        javax.swing.JPanel acciones = new javax.swing.JPanel(
-                new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
-        acciones.setOpaque(false);
-        btnImprimirHistoria.setText("Imprimir historia clínica");
-        acciones.add(btnImprimirHistoria);
-        titulo.add(acciones, java.awt.BorderLayout.EAST);
-        jPanel1.add(titulo, java.awt.BorderLayout.NORTH);
+        jPanel1.setLayout(new java.awt.BorderLayout(0, 8));
+        jPanel1.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 16, 10, 16));
+        jPanel1.add(lbConsumos, java.awt.BorderLayout.NORTH);
 
-        // Selección del paciente como en el diseño original: mantiene la búsqueda del combo
-        // y la carga automática de eventos, sin copiar el buscador del compañero.
-        javax.swing.JPanel campos = new javax.swing.JPanel();
-        campos.setOpaque(false);
-        campos.setLayout(new javax.swing.BoxLayout(campos, javax.swing.BoxLayout.Y_AXIS));
-
-        javax.swing.JPanel selector = new javax.swing.JPanel(new java.awt.GridLayout(1, 1));
+        javax.swing.JPanel selector = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
         selector.setOpaque(false);
-        selector.add(campoFicha(lbPaciente, jcbPaciente));
-        selector.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 57));
-        campos.add(selector);
-        campos.add(javax.swing.Box.createVerticalStrut(11));
+        lbPaciente.setText("Paciente:");
+        jcbPaciente.setMinimumSize(new java.awt.Dimension(0, 0));
+        btnImprimirHistoria.setText("Imprimir historia clínica");
+        selector.add(lbPaciente, java.awt.BorderLayout.WEST);
+        selector.add(jcbPaciente, java.awt.BorderLayout.CENTER);
+        selector.add(btnImprimirHistoria, java.awt.BorderLayout.EAST);
+        jPanel1.add(selector, java.awt.BorderLayout.CENTER);
 
-        // Presentación del compañero: ficha clínica de seis datos en dos columnas.
-        // No modifica los componentes, sus eventos ni sus reglas de lectura.
-        javax.swing.JPanel ficha = new javax.swing.JPanel(new java.awt.GridLayout(3, 2, 13, 8));
+        javax.swing.JPanel ficha = new javax.swing.JPanel(new java.awt.GridLayout(2, 3, 12, 6));
+        resumenPaciente = ficha;
+        ficha.setVisible(false);
         java.awt.Color fondoFicha = javax.swing.UIManager.getColor("App.surface.background");
         if (fondoFicha != null) ficha.setBackground(fondoFicha);
         java.awt.Color bordeFicha = javax.swing.UIManager.getColor("Component.borderColor");
         if (bordeFicha == null) bordeFicha = new java.awt.Color(80, 99, 112);
         ficha.setBorder(javax.swing.BorderFactory.createCompoundBorder(
                 javax.swing.BorderFactory.createLineBorder(bordeFicha, 1, true),
-                javax.swing.BorderFactory.createEmptyBorder(11, 13, 11, 13)));
+                javax.swing.BorderFactory.createEmptyBorder(6, 10, 6, 10)));
         ficha.add(campoFicha(lbDueño, txtDueño));
         ficha.add(campoFicha(lbEspecie, txtEspecie));
         ficha.add(campoFicha(lbRaza, txtRaza));
         ficha.add(campoFicha(lbRaza1, txtSexo));
         ficha.add(campoFicha(lbEdad, txtEdad));
         ficha.add(campoFicha(lbPeso, txtPeso));
-        ficha.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 217));
-        campos.add(ficha);
-        jPanel1.add(campos, java.awt.BorderLayout.CENTER);
-        jPanel1.add(jSeparator1, java.awt.BorderLayout.SOUTH);
+        jPanel1.add(ficha, java.awt.BorderLayout.SOUTH);
     }
 
     private void configurarEstructuraHistoria() {
@@ -219,6 +206,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         jPanel2.setMinimumSize(new java.awt.Dimension(0, 0));
         scroll1.setMinimumSize(new java.awt.Dimension(0, 0));
         tableHistoriaClinica.setMinimumSize(new java.awt.Dimension(0, 0));
+        tableHistoriaClinica.setPreferredSize(null);
         tableHistoriaClinica.setPreferredScrollableViewportSize(new java.awt.Dimension(780, 300));
         revalidate();
         repaint();
@@ -230,31 +218,28 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         jPanel2.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 16, 0, 16));
         javax.swing.JPanel cabecera = new javax.swing.JPanel(new java.awt.BorderLayout(12, 0));
         cabecera.setOpaque(false);
-        cabecera.add(lbListaServicios, java.awt.BorderLayout.WEST);
         javax.swing.JPanel botones = new javax.swing.JPanel(
                 new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
         botones.setOpaque(false);
         botones.add(btnVerRegistros);
         botones.add(btnImprimirListaHistorias);
         cabecera.add(botones, java.awt.BorderLayout.EAST);
-        jPanel2.add(cabecera, java.awt.BorderLayout.NORTH);
+
+        javax.swing.JPanel buscador = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
+        buscador.setOpaque(false);
+        buscador.add(new javax.swing.JLabel("Buscar registros:"), java.awt.BorderLayout.WEST);
+        buscarRegistros.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
+                "Tipo, profesional o contenido");
+        buscador.add(buscarRegistros, java.awt.BorderLayout.CENTER);
+        cabecera.add(buscador, java.awt.BorderLayout.CENTER);
 
         javax.swing.JPanel contenido = new javax.swing.JPanel(new java.awt.BorderLayout(0, 6));
         contenido.setOpaque(false);
-        javax.swing.JPanel buscador = new javax.swing.JPanel(
-                new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 1));
-        buscador.setOpaque(false);
-        javax.swing.JLabel etiquetaBuscar = new javax.swing.JLabel("BUSCAR");
-        buscador.add(etiquetaBuscar);
-        javax.swing.JLabel lupa = new javax.swing.JLabel();
-        lupa.setIcon(new javax.swing.ImageIcon(getClass().getResource("/veterinaria/icon/png/search.png")));
-        lupa.setToolTipText("Buscar registros");
-        buscador.add(lupa);
-        buscarRegistros.setColumns(22);
-        buscarRegistros.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
-                "Buscar registros...");
-        buscador.add(buscarRegistros);
-        contenido.add(buscador, java.awt.BorderLayout.NORTH);
+        javax.swing.JPanel encabezadoLista = new javax.swing.JPanel(new java.awt.BorderLayout(0, 6));
+        encabezadoLista.setOpaque(false);
+        encabezadoLista.add(lbListaServicios, java.awt.BorderLayout.NORTH);
+        encabezadoLista.add(cabecera, java.awt.BorderLayout.CENTER);
+        jPanel2.add(encabezadoLista, java.awt.BorderLayout.NORTH);
         javax.swing.JPanel paginada = new javax.swing.JPanel(new java.awt.BorderLayout());
         paginada.add(scroll1, java.awt.BorderLayout.CENTER);
         paginacionHistoria = new veterinaria.util.PaginacionTablas(
@@ -449,9 +434,11 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         txtSexo.setText(nullToEmpty(mascotaSeleccionada.getSexo()));
         txtPeso.setText(nullToEmpty(mascotaSeleccionada.getPeso()));
         txtEdad.setText(calcularEdadTexto(mascotaSeleccionada.getFechaNacimiento()));
+        resumenPaciente.setVisible(true);
     }
 
     private void limpiarDetalleMascota() {
+        resumenPaciente.setVisible(false);
         mascotaSeleccionada = null;
         txtDueño.setText("");
         txtEspecie.setText("");
