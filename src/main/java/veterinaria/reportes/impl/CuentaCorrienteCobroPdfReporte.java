@@ -44,12 +44,12 @@ public class CuentaCorrienteCobroPdfReporte extends AbstractPdfReporte {
     }
 
     @Override
-    protected File buildOutputFile(ReporteRequest request) {
+    protected File buildOutputFile(ReporteRequest request) throws java.io.IOException {
         Integer idMovimiento = resolveIdMovimiento(request);
         if (idMovimiento == null || idMovimiento <= 0) {
-            return ReportePaths.enDescargas("CC_COBRO_" + LocalDateTime.now().format(TS_LOCAL) + ".pdf");
+            return ReportePaths.temporal("CC_COBRO_" + LocalDateTime.now().format(TS_LOCAL) + ".pdf");
         }
-        return ReportePaths.enDescargas("Comprobante_Cobro_CC_" + idMovimiento + ".pdf");
+        return ReportePaths.temporal("Comprobante_Cobro_CC_" + idMovimiento + ".pdf");
     }
 
     @Override

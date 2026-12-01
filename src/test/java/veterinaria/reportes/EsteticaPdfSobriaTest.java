@@ -65,6 +65,9 @@ class EsteticaPdfSobriaTest {
     private static void validarYGuardarMuestra(File generated, String name,
             String titulo) throws Exception {
         assertTrue(generated.exists(), "El reporte PDF debe existir");
+        Path directorioTemporal = Path.of(System.getProperty("java.io.tmpdir")).toRealPath();
+        assertTrue(generated.toPath().toRealPath().startsWith(directorioTemporal),
+                "El PDF de vista previa debe generarse en el directorio temporal");
         try (PDDocument pdf = PDDocument.load(generated)) {
             assertTrue(pdf.getNumberOfPages() > 0);
             String texto = new PDFTextStripper().getText(pdf);

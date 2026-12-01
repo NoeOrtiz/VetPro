@@ -46,9 +46,9 @@ public abstract class AbstractPdfReporte implements Reporte {
     protected void validar(ReporteRequest request) throws Exception {
     }
 
-    protected File buildOutputFile(ReporteRequest request) {
+    protected File buildOutputFile(ReporteRequest request) throws java.io.IOException {
         String fileName = tipo().name() + "_" + LocalDateTime.now().format(TS) + ".pdf";
-        return veterinaria.reportes.core.ReportePaths.enDescargas(fileName);
+        return veterinaria.reportes.core.ReportePaths.temporal(fileName);
     }
 
     /** Encabezado institucional compartido por los informes PDF. */

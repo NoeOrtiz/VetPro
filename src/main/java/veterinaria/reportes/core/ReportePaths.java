@@ -1,20 +1,18 @@
 package veterinaria.reportes.core;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 
 public class ReportePaths {
 
     private ReportePaths() {}
 
-    public static File enDescargas(String fileName) {
-        String home = System.getProperty("user.home");
-        File downloads = new File(home, "Downloads");
-        if (!downloads.exists()) {
-            downloads = new File(home, "Descargas");
-        }
-        if (!downloads.exists()) {
-            downloads = new File(home);
-        }
-        return new File(downloads, fileName);
+    public static File temporal(String nombreArchivo) throws IOException {
+        File directorio = Files.createTempDirectory("vetpro-reporte-").toFile();
+        directorio.deleteOnExit();
+        File archivo = new File(directorio, nombreArchivo);
+        archivo.deleteOnExit();
+        return archivo;
     }
 }

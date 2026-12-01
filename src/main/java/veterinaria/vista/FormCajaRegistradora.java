@@ -675,8 +675,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
     private void abrirPdf(File pdf) {
         try {
-            if (pdf != null && pdf.exists() && java.awt.Desktop.isDesktopSupported()) {
-                java.awt.Desktop.getDesktop().open(pdf);
+            if (pdf != null && pdf.exists()) {
+                comprobantePdf.abrirArchivo(pdf);
             }
         } catch (Exception ex) {
             AppLog.warning(FormCajaRegistradora.class, "No se pudo abrir el PDF generado: " + ex.getMessage(), ex);

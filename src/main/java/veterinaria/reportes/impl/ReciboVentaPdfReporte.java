@@ -55,13 +55,13 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
     }
 
     @Override
-    protected File buildOutputFile(ReporteRequest request) {
+    protected File buildOutputFile(ReporteRequest request) throws java.io.IOException {
         Long idRecibo = resolveIdRecibo(request);
         if (idRecibo == null || idRecibo <= 0) {
-            return ReportePaths.enDescargas("RECIBO_VENTA_" + LocalDateTime.now().format(TS_LOCAL) + ".pdf");
+            return ReportePaths.temporal("RECIBO_VENTA_" + LocalDateTime.now().format(TS_LOCAL) + ".pdf");
         }
         String nroVisual = "RC-" + String.format("%06d", idRecibo);
-        return ReportePaths.enDescargas("Recibo_Venta_" + nroVisual + ".pdf");
+        return ReportePaths.temporal("Recibo_Venta_" + nroVisual + ".pdf");
     }
 
     @Override

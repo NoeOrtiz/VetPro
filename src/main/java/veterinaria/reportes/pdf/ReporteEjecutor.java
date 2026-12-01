@@ -5,6 +5,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 import java.awt.Desktop;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
@@ -14,6 +15,26 @@ import veterinaria.reportes.core.ReporteTipo;
 import com.formdev.flatlaf.FlatClientProperties;
 
 public class ReporteEjecutor {
+
+    public static void abrirVistaPreviaPdf(File archivo) throws IOException {
+        if (!Desktop.isDesktopSupported()) {
+            throw new IOException("Este equipo no permite abrir la vista previa automáticamente.");
+        }
+        Desktop escritorio = Desktop.getDesktop();
+        if (escritorio.isSupported(Desktop.Action.BROWSE)) {
+            try {
+                escritorio.browse(archivo.toURI());
+                return;
+            } catch (IOException ex) {
+                if (!escritorio.isSupported(Desktop.Action.OPEN)) throw ex;
+            }
+        }
+        if (escritorio.isSupported(Desktop.Action.OPEN)) {
+            escritorio.open(archivo);
+            return;
+        }
+        throw new IOException("No hay un visor disponible para abrir el PDF.");
+    }
 
     public static void configurarPdfYEjecutar(Component padre, String titulo,
             ReporteTipo tipo, ReporteRequest request) {
@@ -110,13 +131,7 @@ public class ReporteEjecutor {
                         }
 
                     } else {
-                        if (Desktop.isDesktopSupported()) {
-                            Desktop.getDesktop().open(archivoTemporal);
-                        } else {
-                            JOptionPane.showMessageDialog(componentePadre,
-                                    "El sistema no soporta la apertura automática de archivos.",
-                                    "Advertencia", JOptionPane.WARNING_MESSAGE);
-                        }
+                        abrirVistaPreviaPdf(archivoTemporal);
                     }
 
                 } catch (java.util.concurrent.ExecutionException ee) {

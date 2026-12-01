@@ -19,7 +19,7 @@ public abstract class AbstractXlsReporte implements Reporte {
     public final File generar(ReporteRequest request) throws Exception {
         // 1. Definimos el archivo físico de salida con extensión .xlsx o .xls
         String fileName = tipo().name() + "_" + LocalDateTime.now().format(TS) + ".xlsx";
-        File out = ReportePaths.enDescargas(fileName);
+        File out = ReportePaths.temporal(fileName);
 
         // 2. Creamos el libro de Excel real con Apache POI
         try (Workbook workbook = new XSSFWorkbook()) {

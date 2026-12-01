@@ -76,9 +76,7 @@ public class ComprobantePdfService {
         if (f == null) {
             return;
         }
-        if (Desktop.isDesktopSupported()) {
-            Desktop.getDesktop().open(f);
-        }
+        veterinaria.reportes.pdf.ReporteEjecutor.abrirVistaPreviaPdf(f);
     }
 
     public void imprimirArchivo(File f) throws IOException {
