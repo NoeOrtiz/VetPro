@@ -43,7 +43,7 @@ class EsteticaPdfSobriaTest {
         ReporteRequest request = new ReporteRequest()
             .put("tabla", table).put("estadoFiltro", "TODOS").put("emisor", "QA VetPRO");
         File generated = new ClienteListadoPdfReporte().generar(request);
-        validarYGuardarMuestra(generated, "clientes-demo.pdf", "LISTA DE CLIENTES");
+        validarYGuardarMuestra(generated, "clientes-demo.pdf", "LISTADO DE CLIENTES");
     }
 
     @Test
