@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.vista.application.form.FichaDialog;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.table.DefaultTableModel;
@@ -596,14 +597,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
 
         javax.swing.JPanel ficha = new javax.swing.JPanel();
         ficha.setLayout(new javax.swing.BoxLayout(ficha, javax.swing.BoxLayout.Y_AXIS));
-        ficha.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 18, 16, 18));
-        javax.swing.JLabel encabezado = new javax.swing.JLabel("DATOS DEL REGISTRO");
-        encabezado.setForeground(new java.awt.Color(66, 190, 115));
-        encabezado.setFont(encabezado.getFont().deriveFont(java.awt.Font.BOLD, 12f));
-        encabezado.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-        ficha.add(encabezado);
-        ficha.add(javax.swing.Box.createVerticalStrut(14));
-        javax.swing.JPanel resumen = new javax.swing.JPanel(new java.awt.GridLayout(0, 2, 18, 14));
+        javax.swing.JPanel resumen = new javax.swing.JPanel(new java.awt.GridBagLayout());
         resumen.setOpaque(false);
         String[][] campos = {
             {"Fecha", ev.getFecha() == null ? "-" : dtf.format(ev.getFecha())},
@@ -611,16 +605,8 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
             {"Profesional", textoDetalle(ev.getProfesional())},
             {"Paciente", mascotaSeleccionada == null ? "-" : textoDetalle(mascotaSeleccionada.getNombre())}
         };
-        for (String[] campo : campos) {
-            javax.swing.JPanel celda = new javax.swing.JPanel(new java.awt.GridLayout(2, 1, 0, 3));
-            celda.setOpaque(false);
-            javax.swing.JLabel etiqueta = new javax.swing.JLabel(campo[0]);
-            etiqueta.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
-            javax.swing.JLabel valor = new javax.swing.JLabel(campo[1]);
-            valor.setFont(valor.getFont().deriveFont(java.awt.Font.BOLD));
-            celda.add(etiqueta);
-            celda.add(valor);
-            resumen.add(celda);
+        for (int fila = 0; fila < campos.length; fila++) {
+            FichaDialog.agregarCampo(resumen, fila, campos[fila][0], campos[fila][1]);
         }
         resumen.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         ficha.add(resumen);
@@ -634,13 +620,9 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         ficha.add(campoDetalle("Resumen", textoDetalle(ev.getResumen())));
         ficha.add(javax.swing.Box.createVerticalStrut(14));
         ficha.add(campoDetalle("Observaciones", textoDetalle(ev.getObservaciones())));
-        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(ficha);
-        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
-        scroll.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        scroll.setPreferredSize(new java.awt.Dimension(640, 460));
-        JOptionPane.showMessageDialog(javax.swing.SwingUtilities.getWindowAncestor(this),
-                scroll, "Información del registro · Solo lectura", JOptionPane.PLAIN_MESSAGE);
+        String nombre = mascotaSeleccionada == null ? "Registro clínico" : textoDetalle(mascotaSeleccionada.getNombre());
+        new FichaDialog(javax.swing.SwingUtilities.getWindowAncestor(this),
+                "Ficha del registro clínico", nombre, null, null, ficha, 580).setVisible(true);
 
     }
 
@@ -655,8 +637,8 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         javax.swing.JLabel label = new javax.swing.JLabel(etiqueta);
         label.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
         panel.add(label, java.awt.BorderLayout.NORTH);
-        javax.swing.JTextArea texto = new javax.swing.JTextArea(valor, Math.max(2,
-                Math.min(12, (valor.length() + 66) / 67)), 42);
+        int renglones = valor.lines().mapToInt(linea -> Math.max(1, (linea.length() + 54) / 55)).sum();
+        javax.swing.JTextArea texto = new javax.swing.JTextArea(valor, Math.max(1, renglones), 42);
         texto.setEditable(false);
         texto.setOpaque(false);
         texto.setFocusable(false);
@@ -664,7 +646,6 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         texto.setWrapStyleWord(true);
         texto.setFont(label.getFont().deriveFont(java.awt.Font.BOLD));
         panel.add(texto, java.awt.BorderLayout.CENTER);
-        panel.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 300));
         return panel;
     }
 
