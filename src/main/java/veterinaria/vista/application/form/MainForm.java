@@ -97,7 +97,15 @@ public class MainForm extends JLayeredPane {
         setLayer(menuButton, JLayeredPane.POPUP_LAYER);
         add(menuButton);
         add(menu);
-        notificationBell = new NotificationBell();
+        JLabel espera = new JLabel("En espera: —");
+        JLabel atendiendo = new JLabel("Atendiendo: —");
+        JLabel finalizadas = new JLabel("Finalizadas hoy: —");
+        finalizadas.setToolTipText("Atenciones con fecha de hoy en estado Finalizado");
+        notificationBell = new NotificationBell(indicadores -> {
+            espera.setText("En espera: " + indicadores.pacientesEnEspera);
+            atendiendo.setText("Atendiendo: " + indicadores.pacientesAtendiendo);
+            finalizadas.setText("Finalizadas hoy: " + indicadores.atencionesFinalizadasHoy);
+        });
         // Cápsula de perfil del compañero con los datos, la foto y la campana
         // de esta versión. El contenido del Home y los permisos no se alteran.
         JPanel header = new JPanel(new BorderLayout());
@@ -140,6 +148,13 @@ public class MainForm extends JLayeredPane {
         flecha.setToolTipText("Opciones de cuenta");
         controles.add(flecha);
         instalarMenuPerfil(controles, avatarPerfil, datos, cuenta, rol, flecha);
+        JPanel atenciones = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING, 12, 12));
+        atenciones.setOpaque(false);
+        atenciones.add(espera);
+        atenciones.add(atendiendo);
+        atenciones.add(finalizadas);
+        atenciones.setVisible(sesion != null && sesion.puede("FormConsulta"));
+        header.add(atenciones, BorderLayout.CENTER);
         header.add(controles, BorderLayout.EAST);
         contenedorPrincipal = new JPanel(new BorderLayout());
         contenedorPrincipal.add(header, BorderLayout.NORTH);
