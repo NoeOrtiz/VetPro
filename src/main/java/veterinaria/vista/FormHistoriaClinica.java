@@ -171,7 +171,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         acciones.add(btnCancelarHistoria, "h 34px!");
         EstiloHibrido.botonesPrimarios(btnBuscarPaciente);
         EstiloHibrido.botonesSutiles(btnCancelarHistoria);
-        EstiloHibrido.iconosBoton("buscar.svg", btnBuscarPaciente);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscarPaciente);
         EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnCancelarHistoria);
         selector.add(lbPaciente, java.awt.BorderLayout.WEST);
         selector.add(buscarPaciente, java.awt.BorderLayout.CENTER);
@@ -294,6 +294,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         tableHistoriaClinica.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS);
         tableHistoriaClinica.setFillsViewportHeight(true);
         tableHistoriaClinica.setRowHeight(34);
+        EstiloHibrido.tablaClientes(tableHistoriaClinica, -1);
         ((veterinaria.vista.table.AutoTable) tableHistoriaClinica)
                 .setAjustarAnchoAutomaticamente(false);
         ((veterinaria.vista.table.AutoTable) tableHistoriaClinica)
@@ -434,6 +435,8 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         tabla.setFillsViewportHeight(true);
         tabla.getTableHeader().setReorderingAllowed(false);
         tabla.setDefaultRenderer(Object.class, new veterinaria.vista.table.TableGradientCell());
+        EstiloHibrido.tablaClientes(tabla, -1);
+        tabla.getColumnModel().getColumn(2).setPreferredWidth(180);
         tabla.setPreferredScrollableViewportSize(new java.awt.Dimension(720, 330));
         contenido.add(new JScrollPane(tabla), BorderLayout.CENTER);
         PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 10,

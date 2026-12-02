@@ -116,6 +116,16 @@ final class UsuarioPdfPresentacion {
 
     static void tabla(PdfDocument pdf, String[] titulos, float[] pesos,
             List<String[]> filas) throws Exception {
+        tabla(pdf, titulos, pesos, filas, null);
+    }
+
+    @FunctionalInterface
+    interface EncabezadoContinuacion {
+        void dibujar() throws Exception;
+    }
+
+    static void tabla(PdfDocument pdf, String[] titulos, float[] pesos,
+            List<String[]> filas, EncabezadoContinuacion continuacion) throws Exception {
         if (titulos == null || pesos == null || titulos.length != pesos.length)
             throw new IllegalArgumentException("Columnas de informe inconsistentes.");
         float[] anchos = new float[pesos.length];
@@ -143,7 +153,8 @@ final class UsuarioPdfPresentacion {
             float alto = Math.max(20f, 8f + cantidadLineas * 11f);
             if (pdf.getY() - alto < pdf.getMargin() + 6f) {
                 pdf.nuevaPagina();
-                pdf.down(8f);
+                if (continuacion == null) pdf.down(8f);
+                else continuacion.dibujar();
                 cabeceraTabla(pdf, titulos, posiciones, anchos);
             }
             float y = pdf.getY();

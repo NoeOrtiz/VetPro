@@ -2,7 +2,6 @@ package veterinaria.reportes.impl;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import veterinaria.entidad.Cliente;
 import veterinaria.entidad.Mascota;
 import veterinaria.entidad.Persona;
@@ -39,86 +38,67 @@ public class VisitaRegistroPdfReporte extends AbstractPdfReporte {
                 : v.getHora().format(DateTimeFormatter.ofPattern("HH:mm"));
 
         float x = pdf.getMargin();
-        pdf.down(14f);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 12, x, pdf.getY(),
-                "CONSULTA N.º " + v.getIdVisita());
-        pdf.down(27f);
-        seccion(pdf, "DATOS DE LA ATENCIÓN");
-        // Dos columnas de información: mejor lectura y menor desperdicio de papel.
-        par(pdf, "Paciente", mascota == null ? "-" : texto(mascota.getNombre()),
-                "Especie", texto(v.getEspecieConsulta() == null
-                        ? (mascota == null ? null : mascota.getEspecie()) : v.getEspecieConsulta()));
-        par(pdf, "Raza", texto(v.getRazaConsulta() == null
-                        ? (mascota == null ? null : mascota.getRaza()) : v.getRazaConsulta()),
-                "Peso de esta consulta", v.getPesoConsulta() == null
-                        ? "No registrado" : v.getPesoConsulta().toPlainString().replace('.', ',') + " kg");
-        par(pdf, "Responsable", responsable, "Fecha y hora", fecha + "  " + hora);
-        par(pdf, "Estado", texto(v.getEstado()), "Prioridad", texto(v.getPrioridadAtencion()));
-        par(pdf, "Motivo de consulta", texto(v.getMotivoVisita()),
-                "Veterinario", texto(v.getUsuarioAtiende()));
-        if (v.getIdConsultaOrigen() != null || v.getProximoControlRecomendado() != null)
-            par(pdf, "Seguimiento de", v.getIdConsultaOrigen() == null
-                            ? "Sin vinculación" : "Consulta N.º " + v.getIdConsultaOrigen(),
-                    "Próximo control recomendado",
-                    v.getProximoControlRecomendado() == null ? "No indicado"
-                            : v.getProximoControlRecomendado().format(
-                                    DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-        pdf.down(15f);
-        seccion(pdf, "INFORMACIÓN CLÍNICA");
-        campo(pdf, "Diagnóstico", texto(v.getPatologia()));
-        campo(pdf, "Evolución y tratamiento", texto(v.getTratamiento()));
+        UsuarioPdfPresentacion.resumen(pdf,
+                new String[]{"Consulta N.º", texto(v.getIdVisita())},
+                new String[]{"Estado", texto(v.getEstado())});
+        UsuarioPdfPresentacion.seccion(pdf, "Datos de la atención");
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{
+            {"Paciente", mascota == null ? "-" : texto(mascota.getNombre())},
+            {"Especie", texto(v.getEspecieConsulta() == null
+                    ? (mascota == null ? null : mascota.getEspecie()) : v.getEspecieConsulta())},
+            {"Raza", texto(v.getRazaConsulta() == null
+                    ? (mascota == null ? null : mascota.getRaza()) : v.getRazaConsulta())},
+            {"Peso de esta consulta", v.getPesoConsulta() == null ? "No registrado"
+                    : v.getPesoConsulta().toPlainString().replace('.', ',') + " kg"},
+            {"Responsable", responsable}, {"Fecha y hora", fecha + "  " + hora},
+            {"Motivo de consulta", texto(v.getMotivoVisita())},
+            {"Veterinario", texto(v.getUsuarioAtiende())},
+            {"Prioridad", texto(v.getPrioridadAtencion())}
+        }, 2);
+        if (v.getIdConsultaOrigen() != null || v.getProximoControlRecomendado() != null) {
+            UsuarioPdfPresentacion.seccion(pdf, "Seguimiento");
+            UsuarioPdfPresentacion.campos(pdf, new String[][]{
+                {"Seguimiento de", v.getIdConsultaOrigen() == null
+                        ? "Sin vinculación" : "Consulta N.º " + v.getIdConsultaOrigen()},
+                {"Próximo control recomendado", v.getProximoControlRecomendado() == null
+                        ? "No indicado" : v.getProximoControlRecomendado().format(
+                                DateTimeFormatter.ofPattern("dd/MM/yyyy"))}
+            }, 2);
+        }
+        UsuarioPdfPresentacion.seccion(pdf, "Información clínica");
+        campo(pdf, request, "Diagnóstico", texto(v.getPatologia()));
+        campo(pdf, request, "Evolución y tratamiento", texto(v.getTratamiento()));
         pdf.down(14f);
         pdf.ensureSpace(28f);
         pdf.text(PdfStyle.TXT_FONT, 9, x, pdf.getY(),
                 "Registrado por: " + texto(v.getUsuarioGestion()));
         pdf.down(15f);
-        // El emisor y la fecha de impresión ya figuran en el pie de cada página.
     }
 
-    /** Dos datos alineados en una fila, con altura calculada según su texto. */
-    private void par(PdfDocument pdf, String etiquetaIzquierda, String valorIzquierda,
-            String etiquetaDerecha, String valorDerecha) throws Exception {
-        float espacio = 28f;
-        float medio = (pdf.getUsableWidth() - espacio) / 2f;
+    private void campo(PdfDocument pdf, ReporteRequest request, String titulo, String valor) throws Exception {
         float x = pdf.getMargin();
-        float xDer = x + medio + espacio;
-        List<String> izquierda = pdf.wrapText(PdfStyle.TXT_FONT, 10, valorIzquierda, medio - 18f);
-        List<String> derecha = pdf.wrapText(PdfStyle.TXT_FONT, 10, valorDerecha, medio - 18f);
-        int renglones = Math.max(izquierda.size(), derecha.size());
-        float altura = 19f + 15f * renglones + 10f;
-        pdf.ensureSpace(altura + 2f);
-        float arriba = pdf.getY();
-        pdf.text(PDType1Font.HELVETICA_BOLD, 9, x, arriba, etiquetaIzquierda);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 9, xDer, arriba, etiquetaDerecha);
-        for (int i = 0; i < izquierda.size(); i++)
-            pdf.text(PdfStyle.TXT_FONT, 10, x + 9f, arriba - 19f - 15f * i, izquierda.get(i));
-        for (int i = 0; i < derecha.size(); i++)
-            pdf.text(PdfStyle.TXT_FONT, 10, xDer + 9f, arriba - 19f - 15f * i, derecha.get(i));
-        pdf.down(altura);
-    }
-
-    private void seccion(PdfDocument pdf, String titulo) throws Exception {
-        pdf.ensureSpace(50f);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 10, pdf.getMargin(), pdf.getY(), titulo);
-        pdf.down(17f);
-        pdf.line();
-        pdf.down(7f);
-    }
-
-    private void campo(PdfDocument pdf, String titulo, String valor) throws Exception {
-        float x = pdf.getMargin();
-        float ancho = pdf.getUsableWidth() - 22f;
-        List<String> lineas = pdf.wrapText(PdfStyle.TXT_FONT, 10, valor, ancho);
-        pdf.ensureSpace(21f + lineas.size() * 17f + 14f);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 9, x, pdf.getY(), titulo);
-        pdf.down(21f);
-        for (int i = 0; i < lineas.size(); i++) {
-            String linea = lineas.get(i);
-            pdf.textJustified(PdfStyle.TXT_FONT, 10, x + 10f, pdf.getY(),
-                    linea, ancho, i < lineas.size() - 1 && !linea.isBlank());
-            pdf.down(17f);
+        List<String> lineas = pdf.wrapText(PdfStyle.TXT_FONT, 10, valor, pdf.getUsableWidth() - 26f);
+        int inicio = 0;
+        while (inicio < lineas.size()) {
+            if (pdf.getY() < pdf.getMargin() + 50f) {
+                pdf.nuevaPagina();
+                renderHeader(pdf, request);
+            }
+            float arriba = pdf.getY();
+            int capacidad = Math.max(1, (int) ((arriba - pdf.getMargin() - 34f) / 14f));
+            int fin = Math.min(lineas.size(), inicio + capacidad);
+            float alto = 25f + (fin - inicio) * 14f;
+            pdf.fillRect(x, arriba - alto, pdf.getUsableWidth(), alto, PdfStyle.PANEL);
+            pdf.fillRect(x, arriba - alto, 3.2f, alto, PdfStyle.ACCENT);
+            pdf.text(PdfStyle.TXT_BOLD_FONT, 8, x + 13f, arriba - 13f,
+                    inicio == 0 ? titulo : titulo + " (continuación)", PdfStyle.MUTED);
+            for (int i = inicio; i < fin; i++) {
+                pdf.text(PdfStyle.TXT_FONT, 10, x + 13f, arriba - 28f - (i - inicio) * 14f,
+                        lineas.get(i), PdfStyle.INK);
+            }
+            pdf.down(alto + 10f);
+            inicio = fin;
         }
-        pdf.down(13f);
     }
 
     private String texto(Object value) {

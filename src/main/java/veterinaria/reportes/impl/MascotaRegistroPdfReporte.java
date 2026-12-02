@@ -1,11 +1,9 @@
 package veterinaria.reportes.impl;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.format.DateTimeFormatter;
 
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 
 import veterinaria.entidad.Cliente;
 import veterinaria.entidad.Mascota;
@@ -14,11 +12,9 @@ import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.pdf.AbstractPdfReporte;
 import veterinaria.reportes.pdf.PdfDocument;
-import veterinaria.reportes.pdf.PdfStyle;
 
 public class MascotaRegistroPdfReporte extends AbstractPdfReporte {
 
-    private static final DateTimeFormatter DTF_EMISION = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final DateTimeFormatter DTF_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     @Override
@@ -46,38 +42,22 @@ public class MascotaRegistroPdfReporte extends AbstractPdfReporte {
         Persona persona = cliente == null ? null : cliente.getPersona();
         String dueno = persona == null ? "Sin especificar"
                 : (safe(persona.getNombre()) + " " + safe(persona.getApellido())).trim();
-        float izquierda = pdf.getMargin() + 12f;
-        float derecha = pdf.getPageW() / 2f + 8f;
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, pdf.getMargin(), pdf.getY(), "DATOS DEL PACIENTE");
-        pdf.down(27f);
-        campo(pdf, izquierda, "Nombre", safe(m.getNombre()));
-        campo(pdf, derecha, "Estado", m.isActivo() ? "Activo" : "Inactivo");
-        pdf.down(51f);
-        campo(pdf, izquierda, "Especie", safe(m.getEspecie()));
-        campo(pdf, derecha, "Raza", safe(m.getRaza()));
-        pdf.down(51f);
-        campo(pdf, izquierda, "Sexo", safe(m.getSexo()));
-        campo(pdf, derecha, "Castrado", safe(m.getCastrado()));
-        pdf.down(51f);
+        String estado = m.isActivo() ? "Activo" : "Inactivo";
         LocalDate nacimiento = m.getFechaNacimiento();
-        campo(pdf, izquierda, "Fecha de nacimiento",
-                nacimiento == null ? "Sin especificar" : nacimiento.format(DTF_FECHA));
-        campo(pdf, derecha, "Edad", calcularEdad(nacimiento));
-        pdf.down(51f);
-        campo(pdf, izquierda, "Tamaño", safe(m.getTamano()));
-        campo(pdf, derecha, "Peso (kg)", safe(m.getPeso()));
-        pdf.down(57f);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, pdf.getMargin(), pdf.getY(), "RESPONSABLE");
-        pdf.down(26f);
-        campo(pdf, izquierda, "Dueño", dueno);
-        pdf.down(52f);
-        pdf.line();
-    }
-
-    private void campo(PdfDocument pdf, float x, String etiqueta, String valor) throws Exception {
-        float y = pdf.getY();
-        pdf.text(PdfStyle.TXT_FONT, 9, x, y, etiqueta);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, x, y - 20f, valor);
+        UsuarioPdfPresentacion.resumen(pdf,
+                new String[]{"Mascota N.º", safe(m.getIdMascota())},
+                new String[]{"Estado", estado});
+        UsuarioPdfPresentacion.seccion(pdf, "Datos del paciente");
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{
+            {"Nombre", safe(m.getNombre())}, {"Estado", estado},
+            {"Especie", safe(m.getEspecie())}, {"Raza", safe(m.getRaza())},
+            {"Sexo", safe(m.getSexo())}, {"Castrado", safe(m.getCastrado())},
+            {"Fecha de nacimiento", nacimiento == null ? "Sin especificar" : nacimiento.format(DTF_FECHA)},
+            {"Edad", calcularEdad(nacimiento)}, {"Tamaño", safe(m.getTamano())},
+            {"Peso (kg)", safe(m.getPeso())}
+        }, 2);
+        UsuarioPdfPresentacion.seccion(pdf, "Responsable");
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{{"Dueño", dueno}}, 1);
     }
 
     private String calcularEdad(LocalDate fechaNacimiento) {

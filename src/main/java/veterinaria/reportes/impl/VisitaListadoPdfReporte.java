@@ -2,12 +2,10 @@ package veterinaria.reportes.impl;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.pdf.AbstractPdfReporte;
 import veterinaria.reportes.pdf.PdfDocument;
-import veterinaria.reportes.pdf.PdfStyle;
 
 /** Reporte legible para impresión A4 apaisada, independiente de la página visible de la tabla. */
 public class VisitaListadoPdfReporte extends AbstractPdfReporte {
@@ -26,83 +24,22 @@ public class VisitaListadoPdfReporte extends AbstractPdfReporte {
     @Override
     protected void renderBody(PdfDocument pdf, ReporteRequest request) throws Exception {
         List<?> fuente = request.get("filas", List.class);
-        String filtro = request.get("filtro", String.class);
-        pdf.down(10f);
-        pdf.text(PdfStyle.TXT_FONT, 10, pdf.getMargin(), pdf.getY(),
-                "Consultas incluidas: " + (filtro == null ? "Todas" : filtro)
-                + "    |    Total: " + fuente.size());
-        pdf.down(28f);
-
-        String[] titulos = {"N.º", "PACIENTE", "RESPONSABLE", "MOTIVO",
-                "ESTADO", "VETERINARIO", "PRIORIDAD", "FECHA"};
-        float[] pesos = {5f, 11f, 16f, 20f, 11f, 16f, 10f, 11f};
-        float total = 0;
-        for (float peso : pesos) total += peso;
-        float[] ancho = new float[pesos.length];
-        float[] x = new float[pesos.length];
-        float cursor = pdf.getMargin();
-        for (int i = 0; i < pesos.length; i++) {
-            ancho[i] = (pesos[i] / total) * pdf.getUsableWidth();
-            x[i] = cursor;
-            cursor += ancho[i];
-        }
-        encabezadoColumnas(pdf, titulos, x);
-
+        List<String[]> filas = new ArrayList<>();
         for (Object entrada : fuente) {
-            if (!(entrada instanceof String[])) continue;
-            String[] original = (String[]) entrada;
-            // Entrada: ID, Paciente, Cliente, Motivo, Estado, Veterinario, Prioridad, Fecha.
-            List<List<String>> celdas = new ArrayList<>();
-            int maxLineas = 1;
-            for (int i = 0; i < ancho.length; i++) {
-                String valor = i < original.length && original[i] != null ? original[i].trim() : "";
-                if (i == 7) valor = fechaLegible(valor);
-                List<String> lineas = pdf.wrapText(PdfStyle.TXT_FONT, 9, valor,
-                        Math.max(8f, ancho[i] - 11f));
-                celdas.add(lineas);
-                maxLineas = Math.max(maxLineas, lineas.size());
-            }
-            float alto = maxLineas * 14f + 15f;
-            int paginaAnterior = pdf.getCurrentPage();
-            // Reservar espacio para repetir el título y las columnas si esta fila salta de página.
-            if (pdf.getY() - alto - 5f < pdf.getMargin()) {
-                pdf.nuevaPagina();
-            }
-            if (pdf.getCurrentPage() != paginaAnterior) {
-                encabezadoContinuacion(pdf, request, filtro, fuente.size(), titulos, x);
-            }
-            float arriba = pdf.getY();
-            for (int col = 0; col < ancho.length; col++) {
-                List<String> lineas = celdas.get(col);
-                for (int l = 0; l < lineas.size(); l++) {
-                    pdf.text(PdfStyle.TXT_FONT, 9, x[col] + 3f, arriba - l * 14f, lineas.get(l));
-                }
-            }
-            pdf.down(alto);
-            pdf.line();
-            pdf.down(1f);
+            if (!(entrada instanceof String[] fila)) continue;
+            String[] copia = java.util.Arrays.copyOf(fila, 8);
+            copia[7] = fechaLegible(copia[7]);
+            filas.add(copia);
         }
-    }
-    private void encabezadoColumnas(PdfDocument pdf, String[] titulos, float[] x) throws Exception {
-        pdf.ensureSpace(40f);
-        for (int i = 0; i < titulos.length; i++) {
-            pdf.text(PDType1Font.HELVETICA_BOLD, 8, x[i] + 3f, pdf.getY(), titulos[i]);
-        }
-        pdf.down(16f);
-        pdf.line();
-        pdf.down(8f);
-    }
-
-    private void encabezadoContinuacion(PdfDocument pdf, ReporteRequest request, String filtro,
-            int total, String[] titulos, float[] x) throws Exception {
-        // Repetir exactamente el encabezado institucional y logo de la primera hoja.
-        renderHeader(pdf, request);
-        pdf.down(10f);
-        pdf.text(PdfStyle.TXT_FONT, 9, pdf.getMargin(), pdf.getY(),
-                "Consultas incluidas: " + (filtro == null ? "Todas" : filtro)
-                        + "    |    Total: " + total);
-        pdf.down(26f);
-        encabezadoColumnas(pdf, titulos, x);
+        String filtro = request.get("filtro", String.class);
+        UsuarioPdfPresentacion.resumen(pdf,
+                new String[]{"Consultas", String.valueOf(filas.size())},
+                new String[]{"Filtro", filtro == null ? "Todas" : filtro});
+        UsuarioPdfPresentacion.tabla(pdf,
+                new String[]{"N.º", "Paciente", "Responsable", "Motivo",
+                    "Estado", "Veterinario", "Prioridad", "Fecha"},
+                new float[]{5, 11, 16, 20, 11, 16, 10, 11}, filas,
+                () -> renderHeader(pdf, request));
     }
 
     private String fechaLegible(String fecha) {
