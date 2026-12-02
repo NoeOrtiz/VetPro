@@ -736,7 +736,11 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                 "Paciente, cliente o veterinario");
         filtros.add(txtBusqueda, "h 34px!");
         javax.swing.JButton limpiarBusqueda = new javax.swing.JButton("Limpiar");
-        limpiarBusqueda.addActionListener(e -> paginacionConsultas.limpiarBusqueda());
+        limpiarBusqueda.setToolTipText("Restablecer la vista inicial de consultas en curso");
+        limpiarBusqueda.addActionListener(e -> {
+            jcbEstadoFiltro.setSelectedItem("En curso");
+            paginacionConsultas.limpiarBusqueda();
+        });
         filtros.add(limpiarBusqueda, "h 34px!");
         filtros.add(lbEstadoFiltro);
         filtros.add(jcbEstadoFiltro, "h 34px!");

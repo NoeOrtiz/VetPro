@@ -8,8 +8,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.format.DateTimeFormatter;
-import java.util.AbstractMap;
-import java.util.Map;
 import javax.swing.JOptionPane;
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
@@ -23,8 +21,9 @@ import veterinaria.reportes.pdf.ReporteEjecutor;
 
 public class FormHistoriaClinica extends javax.swing.JPanel {
 
-    // Mapeo simple para el combo (index -> idMascota)
-    private final List<Map.Entry<Integer, String>> listaMascotas = new ArrayList<>();
+    private final List<Mascota> listaMascotas = new ArrayList<>();
+    private final javax.swing.JLabel estadoHistoria = new javax.swing.JLabel();
+    private javax.swing.SwingWorker<List<HistoriaEvento>, Void> cargaHistoria;
     private Mascota mascotaSeleccionada;
     private veterinaria.util.PaginacionTablas paginacionHistoria;
     private final javax.swing.JTextField buscarRegistros = new javax.swing.JTextField(22);
@@ -63,19 +62,8 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
 
             int idx = jcbPaciente.getSelectedIndex();
 
-            if (idx <= 0) {
-                limpiarDetalleMascota();
-                limpiarTabla();
-                return;
-            }
-
-            Integer idMascota = listaMascotas.get(idx - 1).getKey();
-
-            mascotaSeleccionada = mascotaControlador.buscarMascotaPorId(idMascota);
-
+            mascotaSeleccionada = idx > 0 ? listaMascotas.get(idx - 1) : null;
             mostrarDetalleMascota();
-
-            // Al seleccionar un paciente, su historia se consulta automáticamente.
             cargarHistoria();
 
         });
@@ -265,6 +253,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         contador.setOpaque(false);
         contador.add(lblCantidadReg);
         contador.add(lblCantidad);
+        contador.add(estadoHistoria);
         jPanel3.add(contador, java.awt.BorderLayout.WEST);
         javax.swing.JPanel navegacion = new javax.swing.JPanel(
                 new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 2));
@@ -408,10 +397,11 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
             return;
         }
 
+        jcbPaciente.setMaximumRowCount(10);
         for (Mascota m : mascotas) {
             String label = veterinaria.util.ui.MascotaComboSupport.label(m);
-            listaMascotas.add(new AbstractMap.SimpleEntry<>(m.getIdMascota(), label));
-            jcbPaciente.addItem(label);
+            listaMascotas.add(m);
+            jcbPaciente.addItem(m.isActivo() ? label : label + " · Inactivo");
         }
     }
 
@@ -469,31 +459,64 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
 
     private void cargarHistoria() {
 
+        if (cargaHistoria != null) {
+            cargaHistoria.cancel(true);
+            cargaHistoria = null;
+        }
+        estadoHistoria.setText("");
         limpiarTabla();
 
         if (mascotaSeleccionada == null || mascotaSeleccionada.getIdMascota() == null) {
             return;
         }
 
-        List<HistoriaEvento> eventos
-                = historiaEventoControlador.listarPorMascota(
-                        mascotaSeleccionada.getIdMascota());
+        Integer idMascota = mascotaSeleccionada.getIdMascota();
+        estadoHistoria.setText("Cargando registros…");
+        cargaHistoria = new javax.swing.SwingWorker<>() {
+            private boolean tieneRegistros;
 
-        eventos = veterinaria.servicio.HistoriaClinicaPreferencias.filtrar(eventos);
+            @Override
+            protected List<HistoriaEvento> doInBackground() {
+                List<HistoriaEvento> registros = historiaEventoControlador.listarPorMascota(idMascota);
+                if (registros == null) return null;
+                tieneRegistros = !registros.isEmpty();
+                return tieneRegistros
+                        ? veterinaria.servicio.HistoriaClinicaPreferencias.filtrar(registros)
+                        : registros;
+            }
 
-        if (eventos == null || eventos.isEmpty()) {
+            @Override
+            protected void done() {
+                if (cargaHistoria != this) return;
+                cargaHistoria = null;
+                try {
+                    List<HistoriaEvento> visibles = get();
+                    if (visibles == null) {
+                        estadoHistoria.setText("No se pudieron cargar los registros.");
+                    } else if (visibles.isEmpty()) {
+                        estadoHistoria.setText(tieneRegistros
+                                ? "La configuración actual no muestra estos registros."
+                                : "Este paciente no tiene registros clínicos.");
+                    } else {
+                        estadoHistoria.setText("");
+                        mostrarEventos(visibles);
+                    }
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    estadoHistoria.setText("Se interrumpió la carga de los registros.");
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    veterinaria.util.AppLog.warn(FormHistoriaClinica.class,
+                            "No se pudieron cargar los registros clínicos", ex);
+                    estadoHistoria.setText("No se pudieron cargar los registros.");
+                }
+                actualizarEstadoBotones();
+            }
+        };
+        cargaHistoria.execute();
+        actualizarEstadoBotones();
+    }
 
-            actualizarCantidadRegistros(0);
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "No hay eventos clínicos visibles según la configuración actual.",
-                    "Historia Clínica",
-                    JOptionPane.INFORMATION_MESSAGE);
-
-            return;
-        }
-
+    private void mostrarEventos(List<HistoriaEvento> eventos) {
         actualizarCantidadRegistros(eventos.size());
 
         DefaultTableModel model = (DefaultTableModel) tableHistoriaClinica.getModel();
@@ -660,7 +683,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         btnVerHistoria.setEnabled(hayMascota);
 
         // La historia completa se imprime por paciente, sin seleccionar una fila.
-        btnImprimirHistoria.setEnabled(hayMascota);
+        btnImprimirHistoria.setEnabled(hayMascota && cargaHistoria == null && tableHistoriaClinica.getModel().getRowCount() > 0);
 
         btnImprimirListaHistorias.setEnabled(hayRegistros);
 
