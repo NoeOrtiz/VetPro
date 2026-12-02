@@ -729,6 +729,26 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                         }
                     }
                 });
+        // Mostrar prioridades con capitalización natural sin modificar el modelo.
+        tableVisitas.getColumnModel().getColumn(10).setCellRenderer(
+                new veterinaria.vista.table.TableGradientCell() {
+                    @Override
+                    public java.awt.Component getTableCellRendererComponent(
+                            javax.swing.JTable tabla, Object valor, boolean seleccionado,
+                            boolean foco, int fila, int columna) {
+                        super.getTableCellRendererComponent(tabla, valor, seleccionado,
+                                foco, fila, columna);
+                        String prioridad = valor == null ? "" : valor.toString().trim();
+                        String texto = prioridad.toLowerCase(java.util.Locale.ROOT);
+                        if (!texto.isEmpty()) {
+                            texto = texto.substring(0, 1).toUpperCase(java.util.Locale.ROOT)
+                                    + texto.substring(1);
+                        }
+                        setText(texto);
+                        setToolTipText(texto);
+                        return this;
+                    }
+                });
         tableVisitas.getColumnModel().getColumn(1).setHeaderValue("N.º");
         // Los datos clínicos y la fecha se consultan desde Ver ficha.
         // Conservar los índices originales para no alterar búsqueda ni selección.
