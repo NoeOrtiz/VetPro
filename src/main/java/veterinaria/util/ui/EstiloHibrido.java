@@ -203,8 +203,8 @@ public final class EstiloHibrido {
         public Component getTableCellRendererComponent(JTable tabla, Object value,
                 boolean isSelected, boolean hasFocus, int row, int column) {
             String estado = value == null ? "" : String.valueOf(value).trim();
-            boolean activo = estado.equalsIgnoreCase("Activo");
-            boolean inactivo = estado.equalsIgnoreCase("Inactivo");
+            boolean activo = estado.equalsIgnoreCase("Activo") || estado.equalsIgnoreCase("Activa");
+            boolean inactivo = estado.equalsIgnoreCase("Inactivo") || estado.equalsIgnoreCase("Inactiva");
             etiqueta.setText(estado);
             etiqueta.setFont(tabla.getFont().deriveFont(
                     Math.max(11f, tabla.getFont().getSize2D() - 1f)));

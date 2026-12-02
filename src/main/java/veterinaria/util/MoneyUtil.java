@@ -82,6 +82,11 @@ public final class MoneyUtil {
         return nf.format(v);
     }
 
+    public static String formatPesos(BigDecimal valor) {
+        BigDecimal importe = valor == null ? BigDecimal.ZERO : valor;
+        return (importe.signum() < 0 ? "-$ " : "$ ") + format(importe.abs());
+    }
+
     public static String formatStandard(BigDecimal value) {
         BigDecimal v = (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP);
         return DF_STD.format(v);

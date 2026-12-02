@@ -2,8 +2,6 @@ package veterinaria.vista;
 
 import java.awt.Color;
 import java.math.BigDecimal;
-import java.text.NumberFormat;
-import java.util.Locale;
 import java.util.List;
 import javax.swing.JOptionPane;
 import javax.swing.SwingWorker;
@@ -54,6 +52,8 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         tableMovimientosCC.setFillsViewportHeight(true);
         configurarRendererMonto();
         configurarRendererSaldoCuentas();
+        veterinaria.util.ui.EstiloHibrido.tablaClientes(tableCCClientes, 6);
+        veterinaria.util.ui.EstiloHibrido.tablaClientes(tableMovimientosCC, -1);
         PermisoUI.aplicar(this);
         configurarCampoSaldo();
         configurarCampoLimite();
@@ -235,7 +235,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
     private void configurarRendererSaldoCuentas() {
         javax.swing.table.DefaultTableCellRenderer renderer =
-                new javax.swing.table.DefaultTableCellRenderer() {
+                new veterinaria.vista.table.TableGradientCell() {
             @Override
             public java.awt.Component getTableCellRendererComponent(
                     javax.swing.JTable tabla, Object valor, boolean seleccionada,
@@ -257,10 +257,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
     }
 
     private String formatearMoneda(BigDecimal valor) {
-        NumberFormat nf = NumberFormat.getNumberInstance(new Locale("es", "AR"));
-        nf.setMinimumFractionDigits(2);
-        nf.setMaximumFractionDigits(2);
-        return (valor.signum() < 0 ? "-$ " : "$ ") + nf.format(valor.abs());
+        return veterinaria.util.MoneyUtil.formatPesos(valor);
     }
 
     /**
@@ -328,7 +325,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
      * Débito: rojo y con signo "-" - Crédito: verde, en negrita y con signo "+"
      * Además formatea el valor como moneda AR.
      */
-    private class MontoCCRenderer extends DefaultTableCellRenderer {
+    private class MontoCCRenderer extends veterinaria.vista.table.TableGradientCell {
 
         private final int columnaTipoMovimiento;
 
@@ -343,48 +340,13 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
             super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 
-            // Restaurar estilo base
-            setFont(table.getFont());
-
-            String tipo = "";
-            try {
-                Object v = table.getValueAt(row, columnaTipoMovimiento);
-                tipo = (v != null) ? v.toString().trim().toUpperCase() : "";
-            } catch (Exception ignored) {
+            if (value instanceof BigDecimal monto) {
+                setText(formatearMoneda(monto.abs()));
             }
-
-            BigDecimal monto = BigDecimal.ZERO;
-            try {
-                if (value instanceof BigDecimal) {
-                    monto = (BigDecimal) value;
-                } else if (value != null) {
-                    monto = new BigDecimal(value.toString());
-                }
-            } catch (Exception ignored) {
-                monto = BigDecimal.ZERO;
+            Object tipo = table.getValueAt(row, columnaTipoMovimiento);
+            if (tipo != null && tipo.toString().toUpperCase(java.util.Locale.ROOT).contains("CREDIT")) {
+                setFont(table.getFont().deriveFont(Font.BOLD));
             }
-
-            boolean esDebito = tipo.contains("DEBIT");
-            boolean esCredito = tipo.contains("CREDIT");
-
-            setText(formatearMoneda(monto.abs()));
-
-            if (isSelected) {
-                // Mantener colores del Look&Feel cuando está seleccionado
-                setForeground(table.getSelectionForeground());
-                setBackground(table.getSelectionBackground());
-            } else {
-                setBackground(table.getBackground());
-                if (esDebito) {
-                    setForeground(table.getForeground());
-                } else if (esCredito) {
-                    setForeground(table.getForeground());
-                    setFont(table.getFont().deriveFont(Font.BOLD));
-                } else {
-                    setForeground(table.getForeground());
-                }
-            }
-
             return this;
         }
     }

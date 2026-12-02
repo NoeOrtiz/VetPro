@@ -1,13 +1,25 @@
 
 package veterinaria.vista;
 
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
+import java.awt.Dialog;
+import veterinaria.util.PaginacionTablas;
+import veterinaria.util.MoneyUtil;
+import veterinaria.util.ui.EstiloHibrido;
+import veterinaria.vista.table.TableGradientCell;
+import net.miginfocom.swing.MigLayout;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.AbstractMap;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JOptionPane;
@@ -27,16 +39,17 @@ import veterinaria.servicio.MoraCuentaCorrienteService;
 public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     private SesionUsuario sesion = Application.getSesionUsuario();
 
-    private List<Map.Entry<Integer, String>> listaClientes = new ArrayList<>();
     private final ClienteControlador operarClientes = new ClienteControlador();
     private final CuentaCorrienteControlador operarCuentaCorriente = new CuentaCorrienteControlador();
     private final ManejoTablas operarTabla = new ManejoTablas();
     private CuentaCorriente cuentaCorriente = new CuentaCorriente();
     private Cliente cliente = new Cliente();
-    private ManejoTablas operarTablas = new ManejoTablas();
     private final javax.swing.JComboBox<String> filtroEstado = new javax.swing.JComboBox<>(
             new String[]{"Todas", "Activas", "Inactivas", "Suspendidas"});
-    private boolean listenerClienteInstalado = false;
+    private final JTextField titular = new JTextField();
+    private final JButton buscarCliente = new JButton("Buscar cliente");
+    private PaginacionTablas paginasCuentas;
+    private boolean permitirCambiarEstado;
     private boolean permitirRecalculoMasivo = false;
     
     public FormGestionCuentasCorrientes() {
@@ -48,7 +61,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         jpDatosCuentaCorriente.setVisible(false);
         configurarPresentacionSaldos();
         configurarFiltroEstado();
-        initListeners();
+        configurarFormulario();
         cargarInicialAsync();
     }
 
@@ -83,6 +96,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         });
         tableCCClientes.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
+                actualizarAcciones();
                 int fila = tableCCClientes.getSelectedRow();
                 if (fila >= 0) {
                     Object estado = tableCCClientes.getValueAt(fila, 7);
@@ -91,62 +105,80 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                             || "INACTIVA".equalsIgnoreCase(estado.toString())
                             || MoraCuentaCorrienteService.SUSPENDIDA.equals(estado));
                     btnEliminar.setText(inactiva ? "Reactivar" : "Desactivar");
+                } else {
+                    btnEliminar.setText("Desactivar");
                 }
             }
         });
-        // Ubicar el selector junto al buscador existente, sin editar el bloque generado.
-        // GroupLayout admite reemplazar el layout en tiempo de ejecución.
         panelHeader.removeAll();
-        javax.swing.JPanel busqueda = new javax.swing.JPanel(new java.awt.BorderLayout(6, 3));
-        busqueda.setOpaque(false);
-        javax.swing.JLabel tituloBusqueda = new javax.swing.JLabel("BUSCAR CUENTA");
-        tituloBusqueda.setFont(lbUsuarioBusqueda.getFont());
-        busqueda.add(tituloBusqueda, java.awt.BorderLayout.NORTH);
-        javax.swing.JPanel campo = new javax.swing.JPanel(new java.awt.BorderLayout(6, 0));
-        campo.setOpaque(false);
-        campo.add(lbBuscar, java.awt.BorderLayout.WEST);
-        campo.add(txtBusqueda, java.awt.BorderLayout.CENTER);
-        busqueda.add(campo, java.awt.BorderLayout.CENTER);
+        panelHeader.setLayout(new MigLayout("insets 8 4 8 4, fillx, wrap", "[grow,fill]"));
+        jLabel1.setText("Gestión de cuentas corrientes");
+        EstiloHibrido.titulos(jLabel1);
+        panelHeader.add(jLabel1, "gapbottom 7");
+        txtBusqueda.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
+                "Número de cuenta o datos del titular");
+        JButton limpiar = new JButton("Limpiar");
+        EstiloHibrido.botonesSutiles(limpiar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiar);
+        limpiar.addActionListener(e -> {
+            filtroEstado.setSelectedIndex(0);
+            paginasCuentas.limpiarBusqueda();
+            tableCCClientes.clearSelection();
+            actualizarAcciones();
+        });
 
-        javax.swing.JPanel estado = new javax.swing.JPanel(new java.awt.BorderLayout(0, 3));
-        estado.setOpaque(false);
-        javax.swing.JLabel tituloEstado = new javax.swing.JLabel("Estado:");
-        tituloEstado.setFont(tituloBusqueda.getFont());
-        estado.add(tituloEstado, java.awt.BorderLayout.NORTH);
-        estado.add(filtroEstado, java.awt.BorderLayout.CENTER);
-
-        javax.swing.JPanel controles = new javax.swing.JPanel(
-                new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
-        controles.setOpaque(false);
-        controles.add(btnNuevo);
-        controles.add(btnEditar);
-        controles.add(btnEliminar);
-
-        javax.swing.JPanel filtros = new javax.swing.JPanel(new java.awt.FlowLayout(
-                java.awt.FlowLayout.LEFT, 10, 4));
+        btnNuevo.setText("Nueva cuenta");
+        btnEditar.setText("Editar límite");
+        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
+        EstiloHibrido.botonesSecundarios(btnEditar, btnCancelar, buscarCliente);
+        EstiloHibrido.botonesPeligro(btnEliminar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo, btnGuardar);
+        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar, btnEliminar);
+        EstiloHibrido.iconosBoton("buscar.svg", buscarCliente);
+        JPanel filtros = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][][][]"));
         filtros.setOpaque(false);
-        busqueda.setPreferredSize(new java.awt.Dimension(300, 53));
-        estado.setPreferredSize(new java.awt.Dimension(145, 53));
-        filtros.add(busqueda);
-        filtros.add(estado);
+        filtros.add(new JLabel("Buscar cuenta:"));
+        filtros.add(txtBusqueda, "h 34px!");
+        filtros.add(limpiar, "h 34px!");
+        filtros.add(new JLabel("Estado:"));
+        filtros.add(filtroEstado, "w 135!, h 34px!");
+        filtros.add(btnNuevo, "h 34px!");
+        panelHeader.add(filtros);
+        JPanel acciones = new JPanel(new MigLayout("insets 0", "[][]"));
+        acciones.setOpaque(false);
+        acciones.add(btnEditar, "h 34px!");
+        acciones.add(btnEliminar, "h 34px!");
+        panelHeader.add(acciones, "alignx right");
 
-        panelHeader.setLayout(new java.awt.BorderLayout(8, 7));
-        panelHeader.add(jLabel1, java.awt.BorderLayout.NORTH);
-        javax.swing.JPanel centro = new javax.swing.JPanel(new java.awt.BorderLayout());
-        centro.setOpaque(false);
-        centro.add(jSeparator1, java.awt.BorderLayout.NORTH);
-        centro.add(filtros, java.awt.BorderLayout.CENTER);
-        centro.add(controles, java.awt.BorderLayout.EAST);
-        panelHeader.add(centro, java.awt.BorderLayout.CENTER);
+        EstiloHibrido.tablaClientes(tableCCClientes, 7);
+        tableCCClientes.getColumnModel().getColumn(0).setMinWidth(0);
+        tableCCClientes.getColumnModel().getColumn(0).setMaxWidth(0);
+        tableCCClientes.getColumnModel().getColumn(1).setHeaderValue("N.º de cuenta");
+        tableCCClientes.getColumnModel().getColumn(4).setHeaderValue("Límite");
+        tableCCClientes.getColumnModel().getColumn(5).setHeaderValue("Fecha de creación");
+        tableCCClientes.getColumnModel().getColumn(6).setHeaderValue("Última edición");
+        panelLista.removeAll();
+        panelLista.setLayout(new BorderLayout(0, 8));
+        JPanel resumen = new JPanel(new BorderLayout());
+        resumen.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        resumen.add(jLabel2, BorderLayout.CENTER);
+        EstiloHibrido.superficies(resumen);
+        panelLista.add(resumen, BorderLayout.NORTH);
+        panelLista.add(scroll, BorderLayout.CENTER);
+        paginasCuentas = new PaginacionTablas(tableCCClientes, txtBusqueda, 15, 1, 2);
+        paginasCuentas.preservarRenderizadoresPersonalizados();
+        panelLista.add(paginasCuentas.getControles(), BorderLayout.SOUTH);
+        SwingUtilities.invokeLater(paginasCuentas::activarTamanoAdaptable);
         // La opción debe estar disponible para el Administrador, incluso si
         // el mapeo heredado de ELIMINAR fue ocultado por PermisoUI.
-        boolean puedeCambiarEstado = sesion != null
+        permitirCambiarEstado = sesion != null
                 && sesion.getUsuario() != null
                 && sesion.getUsuario().getRol() != null
                 && ("Administrador".equalsIgnoreCase(sesion.getUsuario().getRol().getNombreRol())
                 || Integer.valueOf(1).equals(sesion.getUsuario().getRol().getIdRol()));
-        btnEliminar.setVisible(puedeCambiarEstado);
-        btnEliminar.setEnabled(puedeCambiarEstado);
+        btnEliminar.setVisible(permitirCambiarEstado);
+        actualizarAcciones();
         panelHeader.revalidate();
         panelHeader.repaint();
     }
@@ -156,9 +188,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         tableCCClientes.getColumnModel().getColumn(3).setHeaderValue("Saldo");
         tableCCClientes.getColumnModel().getColumn(3).setPreferredWidth(135);
         javax.swing.table.DefaultTableCellRenderer monedaRenderer =
-                new javax.swing.table.DefaultTableCellRenderer() {
-            private final java.text.NumberFormat moneda = java.text.NumberFormat.getCurrencyInstance(
-                    new java.util.Locale("es", "AR"));
+                new TableGradientCell() {
             @Override
             public java.awt.Component getTableCellRendererComponent(javax.swing.JTable tabla,
                     Object valor, boolean seleccionado, boolean foco, int fila, int columna) {
@@ -166,30 +196,35 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
                 if (valor instanceof BigDecimal) {
                     BigDecimal importe = (BigDecimal) valor;
-                    setText((importe.signum() > 0 ? "+" : importe.signum() < 0 ? "−" : "")
-                            + moneda.format(importe.abs()));
+                    setText((importe.signum() > 0 ? "+" : "") + MoneyUtil.formatPesos(importe));
                 }
                 return this;
             }
         };
         tableCCClientes.getColumnModel().getColumn(3).setCellRenderer(monedaRenderer);
         javax.swing.table.DefaultTableCellRenderer limiteRenderer =
-                new javax.swing.table.DefaultTableCellRenderer() {
-            private final java.text.NumberFormat moneda = java.text.NumberFormat.getCurrencyInstance(
-                    new java.util.Locale("es", "AR"));
+                new TableGradientCell() {
             @Override
             public java.awt.Component getTableCellRendererComponent(javax.swing.JTable tabla,
                     Object valor, boolean seleccionado, boolean foco, int fila, int columna) {
                 super.getTableCellRendererComponent(tabla, valor, seleccionado, foco, fila, columna);
                 setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
                 if (valor instanceof BigDecimal) {
-                    setText(moneda.format((BigDecimal) valor));
+                    setText(MoneyUtil.formatPesos((BigDecimal) valor));
                 }
                 return this;
             }
         };
         tableCCClientes.getColumnModel().getColumn(4).setCellRenderer(limiteRenderer);
         tableCCClientes.getColumnModel().getColumn(4).setPreferredWidth(130);
+        TableGradientCell fecha = new TableGradientCell() {
+            @Override protected void setValue(Object valor) {
+                super.setValue(valor instanceof LocalDate dia
+                        ? dia.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : valor);
+            }
+        };
+        tableCCClientes.getColumnModel().getColumn(5).setCellRenderer(fecha);
+        tableCCClientes.getColumnModel().getColumn(6).setCellRenderer(fecha);
     }
 
     private void setBusy(boolean busy) {
@@ -214,7 +249,6 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
             @Override
             protected void done() {
                 try {
-                    cargarComboClientesTodosAsync();
                     cargarCuentasCorrientesEnTablaAsync();
                 } finally {
                     setBusy(false);
@@ -522,12 +556,131 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         );
     }// </editor-fold>//GEN-END:initComponents
 
-    private void initListeners(){
-        List<Integer> columnasObjetivo = Arrays.asList(1, 2, 3, 6, 7);
-        operarTablas.aplicarFiltroYResaltado(tableCCClientes, txtBusqueda, columnasObjetivo);   
-
+    private void actualizarAcciones() {
+        boolean seleccionada = tableCCClientes.getSelectedRow() >= 0 && !jpDatosCuentaCorriente.isVisible();
+        btnEditar.setEnabled(seleccionada);
+        btnEliminar.setEnabled(seleccionada && permitirCambiarEstado);
     }
-    
+
+    private void configurarFormulario() {
+        jpDatosCuentaCorriente.removeAll();
+        jpDatosCuentaCorriente.setLayout(new MigLayout("insets 8 10 0 10, fillx, wrap", "[grow,fill]"));
+        EstiloHibrido.titulos(lbDatosCuenta);
+        jpDatosCuentaCorriente.add(lbDatosCuenta, "gapbottom 10");
+        JPanel clientePanel = new JPanel(new MigLayout("insets 14, fillx", "[grow,fill][]"));
+        clientePanel.add(new JLabel("Titular"), "span, wrap");
+        clientePanel.add(new JLabel("Cliente: *"), "span, wrap");
+        titular.setEditable(false);
+        clientePanel.add(titular, "h 34px!");
+        clientePanel.add(buscarCliente, "h 34px!");
+        buscarCliente.addActionListener(e -> abrirSelectorCliente());
+        jpDatosCuentaCorriente.add(clientePanel, "gapbottom 8");
+
+        JPanel condiciones = new JPanel(new MigLayout("insets 14, fillx",
+                "[grow,fill][grow,fill][grow,fill]"));
+        condiciones.add(new JLabel("Condiciones de la cuenta"), "span, wrap");
+        condiciones.add(new JLabel("Saldo inicial: *"));
+        condiciones.add(new JLabel("Límite de crédito: *"));
+        condiciones.add(new JLabel("Estado: *"), "wrap");
+        condiciones.add(txtSaldoInicial, "h 34px!");
+        condiciones.add(txtLimiteDeCredito, "h 34px!");
+        condiciones.add(jcbEstado, "h 34px!");
+        jpDatosCuentaCorriente.add(condiciones);
+        EstiloHibrido.superficies(clientePanel, condiciones);
+
+        JPanel acciones = new JPanel(new MigLayout("insets 0", "[][]"));
+        acciones.setOpaque(false);
+        acciones.add(btnCancelar, "h 34px!");
+        acciones.add(btnGuardar, "h 34px!");
+        jpDatosCuentaCorriente.add(acciones, "alignx right");
+    }
+
+    private void abrirSelectorCliente() {
+        JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this),
+                "Buscar cliente", Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        JPanel contenido = new JPanel(new MigLayout("insets 14, fill, wrap", "[grow,fill]", "[][grow][]"));
+        JTextField filtro = new JTextField();
+        filtro.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT, "Nombre, apellido o DNI");
+        contenido.add(filtro, "h 34px!");
+        DefaultTableModel modelo = new DefaultTableModel(new Object[]{"Nombre", "Apellido", "DNI", "Teléfono"}, 0) {
+            @Override public boolean isCellEditable(int fila, int columna) { return false; }
+        };
+        JTable tabla = new JTable(modelo);
+        tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tabla.setDefaultRenderer(Object.class, new TableGradientCell(-1));
+        EstiloHibrido.tablaClientes(tabla, -1);
+        contenido.add(new JScrollPane(tabla), "w 700:700:850, h 310:310:420, grow");
+        PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 8, 0, 1, 2);
+        paginas.activarBusquedaPorPrefijo();
+        paginas.preservarRenderizadoresPersonalizados();
+        filtro.setLayout(new BorderLayout());
+        filtro.add(paginas.getBotonLimpiar(), BorderLayout.EAST);
+
+        JLabel estado = new JLabel("Cargando clientes…");
+        JPanel pie = new JPanel(new MigLayout("insets 0, fillx", "[grow][][grow][][]"));
+        JButton cancelar = new JButton("Cancelar");
+        JButton seleccionar = new JButton("Seleccionar");
+        EstiloHibrido.botonesSecundarios(cancelar);
+        EstiloHibrido.botonesPrimarios(seleccionar);
+        seleccionar.setEnabled(false);
+        pie.add(estado);
+        pie.add(paginas.getControles());
+        pie.add(new JLabel());
+        pie.add(cancelar, "h 34px!");
+        pie.add(seleccionar, "h 34px!");
+        contenido.add(pie);
+
+        List<Cliente> resultados = new ArrayList<>();
+        tabla.getSelectionModel().addListSelectionListener(e -> seleccionar.setEnabled(tabla.getSelectedRow() >= 0));
+        cancelar.addActionListener(e -> dialogo.dispose());
+        seleccionar.addActionListener(e -> {
+            int fila = tabla.getSelectedRow();
+            if (fila < 0) return;
+            cliente = resultados.get(tabla.convertRowIndexToModel(fila));
+            titular.setText(cliente.getPersona().getNombre() + " " + cliente.getPersona().getApellido());
+            dialogo.dispose();
+        });
+        tabla.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && tabla.rowAtPoint(e.getPoint()) >= 0) seleccionar.doClick();
+            }
+        });
+        dialogo.setContentPane(contenido);
+        dialogo.getRootPane().setDefaultButton(seleccionar);
+        dialogo.pack();
+        dialogo.setLocationRelativeTo(this);
+        new SwingWorker<List<Cliente>, Void>() {
+            @Override protected List<Cliente> doInBackground() {
+                return operarClientes.buscarClientesSinCuentaCorriente();
+            }
+            @Override protected void done() {
+                if (!dialogo.isDisplayable()) return;
+                try {
+                    List<Cliente> clientes = get();
+                    if (clientes == null) {
+                        estado.setText("No se pudieron cargar los clientes.");
+                        return;
+                    }
+                    for (Cliente candidato : clientes) {
+                        if (!candidato.isActivo()) continue;
+                        var persona = candidato.getPersona();
+                        resultados.add(candidato);
+                        modelo.addRow(new Object[]{persona.getNombre(), persona.getApellido(),
+                            persona.getDni(), persona.getTelefono()});
+                    }
+                    estado.setText(resultados.isEmpty() ? "No hay clientes disponibles." : "");
+                    paginas.actualizar();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    estado.setText("No se pudieron cargar los clientes.");
+                }
+            }
+        }.execute();
+        dialogo.setVisible(true);
+    }
+
     private void btnEliminarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEliminarActionPerformed
         // Desactivar/reactivar es una operación administrativa, no ELIMINAR.
         // No depender de la clave heredada ELIMINAR del mapa de permisos.
@@ -561,6 +714,10 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         if (sesion != null && sesion.puede(perm)) {
             if (editarCuentaCorrienteSeleccionada()){
                 Application.actualizarEstadoUsuario("EditandoCuentaCorriente");
+                lbDatosCuenta.setText("Editar límite de crédito");
+                btnGuardar.setText("Guardar cambios");
+                buscarCliente.setEnabled(false);
+                panelHeader.setVisible(false);
                 jpDatosCuentaCorriente.setVisible(true);
                 panelLista.setVisible(false);
                 btnNuevo.setEnabled(false);
@@ -579,13 +736,20 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
 
     private void btnNuevoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNuevoActionPerformed
         Application.actualizarEstadoUsuario("CreandoCuentaCorriente");
+        lbDatosCuenta.setText("Nueva cuenta corriente");
+        btnGuardar.setText("Crear cuenta");
+        panelHeader.setVisible(false);
+        buscarCliente.setEnabled(true);
+        titular.setText("");
+        cliente = new Cliente();
+        txtSaldoInicial.setEnabled(true);
+        jcbEstado.setSelectedIndex(0);
         jpDatosCuentaCorriente.setVisible(true);
         panelLista.setVisible(false);
-        txtSaldoInicial.setText("0");
+        txtSaldoInicial.setText("$ 0,00");
         txtLimiteDeCredito.setEnabled(true);
         jcbEstado.setEnabled(true);
-        txtLimiteDeCredito.setText("100000");
-        cargarComboClientesParaCrearCC();
+        txtLimiteDeCredito.setText("$ 100.000,00");
         
         btnNuevo.setEnabled(false);
         btnEditar.setEnabled(false);
@@ -596,7 +760,6 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         if(validarDatosCuentaCorriente()){
             // Confirmación explícita (Sí/No) + resumen antes de crear/editar
             if (!confirmarGuardarCuentaCorriente()) {
-                Application.actualizarEstadoUsuario("Operación cancelada");
                 return;
             }
 
@@ -610,64 +773,29 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
             limpiarCamposFormulario();
             jpDatosCuentaCorriente.setVisible(false);
             panelLista.setVisible(true);
+            panelHeader.setVisible(true);
             btnNuevo.setEnabled(true);
-            btnEditar.setEnabled(true);
-            btnEliminar.setEnabled(true);
-            cargarComboClientesTodosAsync();
+            actualizarAcciones();
             cargarCuentasCorrientesEnTablaAsync();
         }
     }//GEN-LAST:event_btnGuardarActionPerformed
 
     private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
         limpiarCamposFormulario();
-        cargarComboClientesTodosAsync();
         cargarCuentasCorrientesEnTablaAsync();
         jpDatosCuentaCorriente.setVisible(false);
         panelLista.setVisible(true);
+        panelHeader.setVisible(true);
         btnNuevo.setEnabled(true);
-        btnEditar.setEnabled(true);
-        btnEliminar.setEnabled(true);
+        actualizarAcciones();
     }//GEN-LAST:event_btnCancelarActionPerformed
 
-    private void cargarCombosBoxs(){
-        List<Cliente> clientes = operarClientes.buscarTodosLosClientes();
-        if(jcbEstado.getSelectedIndex() == -1 ){
-            jcbEstado.addItem("Seleccione un estado:");
-            jcbEstado.addItem("Activa");
-            jcbEstado.addItem("Inactiva");
-        }
-        for (Cliente clienteBucle : clientes) {
-            Integer idCliente = clienteBucle.getIdCliente();
-            String nombreCliente = clienteBucle.getPersona().getNombre() + " " + clienteBucle.getPersona().getApellido();
-            listaClientes.add(new AbstractMap.SimpleEntry<>(idCliente, nombreCliente));
-        }
-        for (Map.Entry<Integer, String> entry : listaClientes) {
-            jcbCliente.addItem(entry.getValue());
-        }
-        jcbCliente.addActionListener(e -> enClienteSeleccionado());
-    }
-
-    private void enClienteSeleccionado(){
-        String pacienteSelec = (String) jcbCliente.getSelectedItem();
+    private void limpiarCamposFormulario() {
+        titular.setText("");
         cliente = new Cliente();
-        
-        if (pacienteSelec != null && pacienteSelec != "Seleccionar Cliente:" ) {
-            for (Map.Entry<Integer, String> entry : listaClientes) {
-                if (entry.getValue().equals(pacienteSelec)) {
-                    cliente = operarClientes.buscarPorId(entry.getKey());
-                    break;
-                }
-            }
-        }
-    }
-    
-    private void limpiarCamposFormulario(){
         txtSaldoInicial.setText("");
         txtLimiteDeCredito.setText("");
-        jcbEstado.removeAllItems();
-        jcbCliente.removeAllItems();
-        txtBusqueda.setText("");
-        cargarCombosBoxs();        
+        jcbEstado.setSelectedIndex(0);
     }
 
     private void cambiarEstadoCuentaSeleccionada() {
@@ -842,7 +970,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     }
 
     private boolean validarDatosCuentaCorriente(){
-        if (jcbCliente.getSelectedIndex() == 0) {
+        if (cliente == null || cliente.getIdCliente() == null) {
             JOptionPane.showMessageDialog(this, "Debe seleccionar un cliente!");
             return false;
         }
@@ -883,7 +1011,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     }
 
     private BigDecimal parsearMonto(String valor, String nombreCampo) {
-        String normalizado = valor != null ? valor.trim().replace(" ", "").replace(",", ".") : "";
+        String normalizado = valor == null ? "" : valor.replace("$", "").replaceAll("[\\s\\p{Z}]", "");
+        if (normalizado.contains(",")) normalizado = normalizado.replace(".", "").replace(',', '.');
         if (normalizado.isEmpty()) {
             throw new NumberFormatException("El campo " + nombreCampo + " no puede estar vacío.");
         }
@@ -919,15 +1048,10 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
 
         // En edición NO tocar saldoActual ni fechaCreacion (se preservan)
         if (creando) {
-            try {
-                if (operarCuentaCorriente.crearCuentaCorriente(cuentaCorriente)) {
-                    JOptionPane.showMessageDialog(this, "Cuenta Corriente creada exitosamente.");
-                } else {
-                    JOptionPane.showMessageDialog(this, "Error al guardar una Cuenta Corriente!");
-                }
-            } catch (Exception ex) {
-                Logger.getLogger(FormGestionCuentasCorrientes.class.getName()).log(Level.SEVERE, null, ex);
+            if (!operarCuentaCorriente.crearCuentaCorriente(cuentaCorriente)) {
+                throw new IllegalStateException("Verificá que el cliente siga activo y no tenga una cuenta corriente.");
             }
+            JOptionPane.showMessageDialog(this, "Cuenta corriente creada correctamente.");
         }
 
         if (editando) {
@@ -953,9 +1077,9 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         String accion = creando ? "CREAR" : (editando ? "EDITAR" : "GUARDAR");
         String titulo = creando ? "Confirmar creación" : (editando ? "Confirmar edición" : "Confirmar");
 
-        String clienteTxt = (String) jcbCliente.getSelectedItem();
-        String saldoInicialTxt = txtSaldoInicial.getText() != null ? txtSaldoInicial.getText().trim() : "";
-        String limiteTxt = txtLimiteDeCredito.getText() != null ? txtLimiteDeCredito.getText().trim() : "";
+        String clienteTxt = titular.getText();
+        String saldoInicialTxt = MoneyUtil.formatPesos(parsearMonto(txtSaldoInicial.getText(), "saldo inicial"));
+        String limiteTxt = MoneyUtil.formatPesos(parsearMonto(txtLimiteDeCredito.getText(), "límite de crédito"));
         String estadoTxt = (jcbEstado.getSelectedItem() != null) ? jcbEstado.getSelectedItem().toString() : "";
 
         StringBuilder sb = new StringBuilder();
@@ -1022,28 +1146,10 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 return false;
             }
 
-            Integer idCliente = cuentaCorriente.getCliente().getIdCliente();
-
-            // Seleccionar el cliente en el combo por ID (no por texto)
-            int idx = -1;
-            for (int i = 0; i < listaClientes.size(); i++) {
-                if (listaClientes.get(i).getKey().equals(idCliente)) {
-                    idx = i;
-                    break;
-                }
-            }
-
-            if (idx >= 0) {
-                jcbCliente.setSelectedIndex(idx + 1); // +1 por "Seleccionar Cliente:"
-            } else {
-                jcbCliente.setSelectedIndex(0);
-            }
-
-            // En edición, conviene bloquear el cliente (no debería cambiarse)
-            jcbCliente.setEnabled(false);
-
-            txtSaldoInicial.setText(String.valueOf(cuentaCorriente.getSaldoInicial()));
-            txtLimiteDeCredito.setText(String.valueOf(cuentaCorriente.getLimiteCredito()));
+            cliente = operarClientes.buscarPorId(cuentaCorriente.getCliente().getIdCliente());
+            titular.setText(cliente.getPersona().getNombre() + " " + cliente.getPersona().getApellido());
+            txtSaldoInicial.setText(MoneyUtil.formatPesos(cuentaCorriente.getSaldoInicial()));
+            txtLimiteDeCredito.setText(MoneyUtil.formatPesos(cuentaCorriente.getLimiteCredito()));
             jcbEstado.setSelectedItem(estadoVisibleCuenta(cuentaCorriente.getEstado()));
 
             bRetorno = true;
@@ -1052,57 +1158,6 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     }
 
 
-    private void cargarComboClientesParaCrearCC() {
-        // SOLO clientes sin CC
-        List<Cliente> clientes = operarClientes.buscarClientesSinCuentaCorriente();
-        recargarComboClientes(clientes);
-    }
-
-    private void cargarComboClientesTodos() {
-        // Para edición/listado (si lo necesitás)
-        List<Cliente> clientes = operarClientes.buscarTodosLosClientes();
-        recargarComboClientes(clientes);
-    }
-
-    private void cargarComboClientesTodosAsync() {
-        setBusy(true);
-        new SwingWorker<List<Cliente>, Void>() {
-            @Override
-            protected List<Cliente> doInBackground() {
-                return operarClientes.buscarTodosLosClientes();
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    recargarComboClientes(get());
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(FormGestionCuentasCorrientes.this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                } finally {
-                    setBusy(false);
-                }
-            }
-        }.execute();
-    }
-
-    private void recargarComboClientes(List<Cliente> clientes) {
-        listaClientes.clear();
-        jcbCliente.removeAllItems();
-        jcbCliente.addItem("Seleccionar Cliente:");
-
-        for (Cliente c : clientes) {
-            Integer id = c.getIdCliente();
-            String nombre = c.getPersona().getNombre() + " " + c.getPersona().getApellido();
-            listaClientes.add(new AbstractMap.SimpleEntry<>(id, nombre));
-            jcbCliente.addItem(nombre);
-        }
-
-        if (!listenerClienteInstalado) {
-            jcbCliente.addActionListener(e -> enClienteSeleccionado());
-            listenerClienteInstalado = true;
-        }
-    }
-    
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnCancelar;
     private javax.swing.JButton btnEditar;
