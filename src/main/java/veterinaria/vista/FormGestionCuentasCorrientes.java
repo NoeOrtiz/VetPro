@@ -149,7 +149,10 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         acciones.setOpaque(false);
         acciones.add(btnEditar, "h 34px!");
         acciones.add(btnEliminar, "h 34px!");
-        panelHeader.add(acciones, "alignx right");
+        JPanel filaAcciones = new JPanel(new BorderLayout());
+        filaAcciones.setOpaque(false);
+        filaAcciones.add(acciones, BorderLayout.EAST);
+        panelHeader.add(filaAcciones);
 
         EstiloHibrido.tablaClientes(tableCCClientes, 7);
         tableCCClientes.getColumnModel().getColumn(0).setMinWidth(0);
