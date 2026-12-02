@@ -664,15 +664,69 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         // Presentación amigable sin alterar los códigos de estado en el modelo/BD.
         tableVisitas.getColumnModel().getColumn(8).setCellRenderer(
                 new veterinaria.vista.table.TableGradientCell() {
+                    private String etiqueta = "";
+                    private java.awt.Color fondoEtiqueta;
+                    private java.awt.Color textoEtiqueta;
+
                     @Override
                     public java.awt.Component getTableCellRendererComponent(
                             javax.swing.JTable tabla, Object valor, boolean seleccionado,
                             boolean foco, int fila, int columna) {
                         super.getTableCellRendererComponent(tabla, valor, seleccionado,
                                 foco, fila, columna);
-                        setText(estadoParaMostrar(valor == null ? "" : valor.toString()));
-                        setToolTipText(getText());
+                        String estado = valor == null ? "" : valor.toString();
+                        etiqueta = estadoParaMostrar(estado);
+                        boolean oscuro = veterinaria.vista.table.TableRowAppearance.temaOscuro();
+                        int[] colores = switch (normalizarEstadoBD(estado)) {
+                            case "FINALIZADO" -> new int[]{0x234C3E, 0x91D5AF, 0xDCEFE3, 0x28764C};
+                            case "EN_ESPERA" -> new int[]{0x48452E, 0xE1D49A, 0xF3EFD9, 0x85722D};
+                            case "ATENDIENDO" -> new int[]{0x263F54, 0xA3CBED, 0xDEEBF7, 0x32638E};
+                            case "OBSERVACION" -> new int[]{0x41364E, 0xCFB5E7, 0xECE3F5, 0x79549E};
+                            case "CANCELADO" -> new int[]{0x50363D, 0xE5B6BD, 0xF3E1E4, 0x914A58};
+                            default -> new int[]{0x3B434B, 0xD2D8DE, 0xE5E9ED, 0x505B65};
+                        };
+                        fondoEtiqueta = new java.awt.Color(colores[oscuro ? 0 : 2]);
+                        textoEtiqueta = new java.awt.Color(colores[oscuro ? 1 : 3]);
+                        setText("");
+                        setToolTipText(etiqueta);
+                        getAccessibleContext().setAccessibleName(etiqueta);
                         return this;
+                    }
+
+                    @Override
+                    protected void paintComponent(java.awt.Graphics g) {
+                        // El renderer base conserva el fondo alternado y el degradado continuo.
+                        super.paintComponent(g);
+                        if (etiqueta.isEmpty() || getWidth() < 8 || getHeight() < 8) return;
+                        java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                        try {
+                            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                            g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                                    java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                            g2.setFont(getFont());
+                            java.awt.FontMetrics fm = g2.getFontMetrics();
+                            String visible = etiqueta;
+                            int disponible = Math.max(0, getWidth() - 16);
+                            if (fm.stringWidth(visible) > disponible) {
+                                while (!visible.isEmpty()
+                                        && fm.stringWidth(visible + "…") > disponible) {
+                                    visible = visible.substring(0, visible.length() - 1);
+                                }
+                                visible += "…";
+                            }
+                            int ancho = Math.min(getWidth() - 8, fm.stringWidth(visible) + 16);
+                            int alto = Math.min(getHeight() - 6, fm.getHeight() + 6);
+                            int x = (getWidth() - ancho) / 2;
+                            int y = (getHeight() - alto) / 2;
+                            g2.setColor(fondoEtiqueta);
+                            g2.fillRoundRect(x, y, ancho, alto, alto, alto);
+                            g2.setColor(textoEtiqueta);
+                            g2.drawString(visible, (getWidth() - fm.stringWidth(visible)) / 2,
+                                    y + (alto - fm.getHeight()) / 2 + fm.getAscent());
+                        } finally {
+                            g2.dispose();
+                        }
                     }
                 });
         tableVisitas.getColumnModel().getColumn(1).setHeaderValue("N.º");
