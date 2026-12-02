@@ -26,6 +26,17 @@ public class CuentaCorrienteMovimiento {
     @Column(name = "fechaMovimiento")
     private LocalDate fechaMovimiento;
 
+    @Column(name = "fechaVencimiento")
+    private LocalDate fechaVencimiento;
+
+    @Column(name = "capitalFinanciado", precision = 10, scale = 2)
+    private BigDecimal capitalFinanciado;
+
+    public LocalDate getFechaVencimiento() { return fechaVencimiento; }
+    public void setFechaVencimiento(LocalDate fechaVencimiento) { this.fechaVencimiento = fechaVencimiento; }
+    public BigDecimal getCapitalFinanciado() { return capitalFinanciado; }
+    public void setCapitalFinanciado(BigDecimal capitalFinanciado) { this.capitalFinanciado = capitalFinanciado; }
+
     @Column(name = "descripcion", length = 255)
     private String descripcion;
 

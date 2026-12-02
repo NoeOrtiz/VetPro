@@ -68,6 +68,8 @@ import veterinaria.entidad.CompraProveedorPago;
 import veterinaria.entidad.CompraProveedorEstado;
 import veterinaria.util.Constantes;
 
+import veterinaria.servicio.MoraCuentaCorrienteService;
+
 public class FormCajaRegistradora extends javax.swing.JPanel {
     private SesionUsuario sesion = Application.getSesionUsuario();
     private final ManejoTablas operarTabla = new ManejoTablas();
@@ -2271,8 +2273,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             return;
         }
         CuentaCorriente cuenta = new CuentaCorrienteControlador().buscarCuentaCorrientePorIdCliente(clienteSeleccionado.getIdCliente());
-        if (cuenta == null || "INACTIVO".equalsIgnoreCase(cuenta.getEstado())) {
-            JOptionPane.showMessageDialog(this, "El cliente no posee una Cuenta Corriente activa.");
+        if (!MoraCuentaCorrienteService.admiteCobro(cuenta)) {
+            JOptionPane.showMessageDialog(this, "El cliente no posee una Cuenta Corriente habilitada para cobros.");
             return;
         }
         BigDecimal monto;
@@ -3388,8 +3390,18 @@ private void generarReporte(Integer idRecibo) {
             return;
         }
 
-        if (cuentaCorriente.getEstado() != null
-                && "INACTIVO".equalsIgnoreCase(cuentaCorriente.getEstado().trim())) {
+        try {
+            cuentaCorriente = new MoraCuentaCorrienteService()
+                    .revisarCuenta(cuentaCorriente.getIdCuentaCorriente(), java.time.LocalDate.now());
+        } catch (RuntimeException ex) {
+            txtSaldoCuentaCorriente.setText("");
+            ((DefaultTableModel) tableCuentaCorriente.getModel()).setRowCount(0);
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "No se pudo consultar la cuenta",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        if (!MoraCuentaCorrienteService.admiteCobro(cuentaCorriente)) {
             txtSaldoCuentaCorriente.setText("");
             ((DefaultTableModel) tableCuentaCorriente.getModel()).setRowCount(0);
             JOptionPane.showMessageDialog(this, "Cuenta Inactiva!");

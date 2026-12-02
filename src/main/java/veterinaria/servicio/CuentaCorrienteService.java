@@ -151,7 +151,7 @@ public class CuentaCorrienteService {
             throw new SecurityException("Solo el Administrador puede rehabilitar una Cuenta Corriente.");
         }
         return tx.runInTx(em -> {
-            CuentaCorriente cc = em.find(CuentaCorriente.class, idCuentaCorriente);
+            CuentaCorriente cc = em.find(CuentaCorriente.class, idCuentaCorriente, LockModeType.PESSIMISTIC_WRITE);
             if (cc == null) return false;
             veterinaria.entidad.Cliente cliente = em.find(veterinaria.entidad.Cliente.class,
                     cc.getCliente().getIdCliente());
@@ -160,6 +160,10 @@ public class CuentaCorrienteService {
             }
             String estadoAnterior = cc.getEstado();
             if ("ACTIVO".equalsIgnoreCase(estadoAnterior) || "ACTIVA".equalsIgnoreCase(estadoAnterior)) return true;
+            if (MoraCuentaCorrienteService.suspendida(cc)
+                    && recalcularSaldoDesdeMovimientos(em, idCuentaCorriente).signum() < 0) {
+                throw new IllegalStateException("Debe regularizar la deuda antes de rehabilitar la cuenta.");
+            }
             cc.setEstado("Activa");
             cc.setFechaRehabilitacion(LocalDate.now());
             cc.setMotivoRehabilitacion("Rehabilitación autorizada por Administrador");
@@ -200,6 +204,10 @@ public class CuentaCorrienteService {
             movimiento.setSaldoResultante(saldoResultante);
 
             em.persist(movimiento);
+            if (tipo == CuentaCorrienteMovimiento.TipoMovimiento.CREDITO) {
+                em.flush();
+                MoraCuentaCorrienteService.imputar(em, cc, movimiento);
+            }
 
             cc.setSaldoActual(saldoResultante);
             cc.setUltimaEdicion(LocalDate.now());
@@ -227,10 +235,11 @@ public class CuentaCorrienteService {
         }
 
         return tx.runInTx(em -> {
-            CuentaCorrienteMovimiento original = em.find(
-                    CuentaCorrienteMovimiento.class, idMovimiento, LockModeType.PESSIMISTIC_WRITE);
-            if (original == null) {
-                return false;
+            CuentaCorrienteMovimiento original = em.find(CuentaCorrienteMovimiento.class, idMovimiento);
+            if (original == null) return false;
+            CuentaCorriente cc = resolveCuentaCorrienteManaged(em, original);
+            if (MoraCuentaCorrienteService.tieneDependencias(em, idMovimiento)) {
+                throw new IllegalStateException("El movimiento tiene imputaciones o cargos de mora vinculados.");
             }
 
             Long reversiones = em.createQuery(
@@ -243,8 +252,7 @@ public class CuentaCorrienteService {
                 throw new IllegalStateException("El movimiento ya fue revertido.");
             }
 
-            CuentaCorriente cc = resolveCuentaCorrienteManaged(em, original);
-            validarCuentaActiva(cc);
+            if (!MoraCuentaCorrienteService.admiteCobro(cc)) validarCuentaActiva(cc);
 
             CuentaCorrienteMovimiento reversion = new CuentaCorrienteMovimiento();
             reversion.setCuentaCorriente(cc);

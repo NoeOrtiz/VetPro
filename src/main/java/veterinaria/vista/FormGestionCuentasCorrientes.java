@@ -22,6 +22,8 @@ import veterinaria.util.SesionUsuario;
 import veterinaria.vista.application.Application;
 import veterinaria.util.PermisoUI;
 
+import veterinaria.servicio.MoraCuentaCorrienteService;
+
 public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     private SesionUsuario sesion = Application.getSesionUsuario();
 
@@ -33,7 +35,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     private Cliente cliente = new Cliente();
     private ManejoTablas operarTablas = new ManejoTablas();
     private final javax.swing.JComboBox<String> filtroEstado = new javax.swing.JComboBox<>(
-            new String[]{"Todas", "Activas", "Inactivas"});
+            new String[]{"Todas", "Activas", "Inactivas", "Suspendidas"});
     private boolean listenerClienteInstalado = false;
     private boolean permitirRecalculoMasivo = false;
     
@@ -86,7 +88,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                     Object estado = tableCCClientes.getValueAt(fila, 7);
                     boolean inactiva = estado != null
                             && ("INACTIVO".equalsIgnoreCase(estado.toString())
-                            || "INACTIVA".equalsIgnoreCase(estado.toString()));
+                            || "INACTIVA".equalsIgnoreCase(estado.toString())
+                            || MoraCuentaCorrienteService.SUSPENDIDA.equals(estado));
                     btnEliminar.setText(inactiva ? "Reactivar" : "Desactivar");
                 }
             }
@@ -685,7 +688,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         Integer id = (Integer) tableCCClientes.getValueAt(fila, 1);
         CuentaCorriente cc = operarCuentaCorriente.buscarCuentaCorrientePorId(id);
         boolean inactiva = "INACTIVO".equalsIgnoreCase(cc.getEstado())
-                || "INACTIVA".equalsIgnoreCase(cc.getEstado());
+                || "INACTIVA".equalsIgnoreCase(cc.getEstado())
+                || MoraCuentaCorrienteService.SUSPENDIDA.equalsIgnoreCase(cc.getEstado());
         if (!inactiva) {
             try {
                 BigDecimal saldoReal = new veterinaria.servicio.CuentaCorrienteService()
@@ -764,10 +768,15 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 List<CuentaCorriente> cuentasCorrientes = operarCuentaCorriente.buscarTodasLasCuentasCorrientes();
                 ArrayList<Object[]> filas = new ArrayList<>();
                 String filtro = (String) filtroEstado.getSelectedItem();
-                for (CuentaCorriente cc : cuentasCorrientes) {
+                MoraCuentaCorrienteService mora = new MoraCuentaCorrienteService();
+                for (CuentaCorriente listada : cuentasCorrientes) {
+                    CuentaCorriente cc = mora.revisarCuenta(listada.getIdCuentaCorriente(), java.time.LocalDate.now());
+                    if (cc == null) continue;
+                    boolean suspendida = MoraCuentaCorrienteService.SUSPENDIDA.equalsIgnoreCase(cc.getEstado());
                     boolean inactiva = "INACTIVO".equalsIgnoreCase(cc.getEstado())
                             || "INACTIVA".equalsIgnoreCase(cc.getEstado());
-                    if (("Activas".equals(filtro) && inactiva)
+                    if (("Activas".equals(filtro) && (inactiva || suspendida))
+                            || ("Suspendidas".equals(filtro) && !suspendida)
                             || ("Inactivas".equals(filtro) && !inactiva)) {
                         continue;
                     }

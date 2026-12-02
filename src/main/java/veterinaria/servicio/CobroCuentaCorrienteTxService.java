@@ -73,19 +73,21 @@ public class CobroCuentaCorrienteTxService {
             throw new IllegalArgumentException("El monto del cobro debe ser mayor a 0.");
         }
 
+        CuentaCorriente cc = obtenerCuentaParaCobro(em, idCliente);
+        if (cc == null) {
+            throw new IllegalStateException("El cliente no tiene una Cuenta Corriente habilitada para cobros.");
+        }
+
         Cliente cliente = em.find(Cliente.class, idCliente);
         if (cliente == null) {
             throw new IllegalStateException("No se encontró el cliente seleccionado.");
         }
 
-        CuentaCorriente cc = obtenerCuentaCorrienteActiva(em, idCliente);
-        if (cc == null) {
-            throw new IllegalStateException("El cliente no tiene Cuenta Corriente ACTIVA.");
+        MoraCuentaCorrienteService.revisar(em, cc, LocalDate.now());
+        BigDecimal saldoActual = MoraCuentaCorrienteService.saldo(cc);
+        if (monto.compareTo(saldoActual.negate()) > 0) {
+            throw new IllegalStateException("El pago supera el saldo adeudado actual.");
         }
-
-        BigDecimal saldoActual = (cc.getSaldoActual() != null)
-                ? cc.getSaldoActual()
-                : ((cc.getSaldoInicial() != null) ? cc.getSaldoInicial() : BigDecimal.ZERO);
 
         BigDecimal saldoResultante = saldoActual.add(monto);
 
@@ -97,6 +99,8 @@ public class CobroCuentaCorrienteTxService {
         movCC.setSaldoResultante(saldoResultante);
         movCC.setDescripcion((descripcion != null && !descripcion.trim().isEmpty()) ? descripcion.trim() : "Pago Cuenta Corriente");
         em.persist(movCC);
+        em.flush();
+        MoraCuentaCorrienteService.imputar(em, cc, movCC);
 
         cc.setSaldoActual(saldoResultante);
         cc.setUltimaEdicion(LocalDate.now());
@@ -168,14 +172,14 @@ public class CobroCuentaCorrienteTxService {
         return mp;
     }
 
-    private CuentaCorriente obtenerCuentaCorrienteActiva(EntityManager em, Integer idCliente) {
+    private CuentaCorriente obtenerCuentaParaCobro(EntityManager em, Integer idCliente) {
         try {
             TypedQuery<CuentaCorriente> query = em.createQuery(
-                    "SELECT c FROM CuentaCorriente c WHERE c.cliente.idCliente = :idCliente AND UPPER(c.estado) IN ('ACTIVO','ACTIVA')",
+                    "SELECT c FROM CuentaCorriente c WHERE c.cliente.idCliente = :idCliente AND UPPER(c.estado) IN ('ACTIVO','ACTIVA','SUSPENDIDA POR MORA')",
                     CuentaCorriente.class
             );
             query.setParameter("idCliente", idCliente);
-            return query.getSingleResult();
+            return query.setLockMode(javax.persistence.LockModeType.PESSIMISTIC_WRITE).getSingleResult();
         } catch (NoResultException e) {
             return null;
         }

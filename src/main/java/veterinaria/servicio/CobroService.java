@@ -39,6 +39,8 @@ public class CobroService {
         String claveBase = normalizarClaveOperacion(claveOperacion);
 
         return tx.runInTx(em -> {
+            CuentaCorriente cuentaBloqueada = idCuentaCorriente == null ? null
+                    : em.find(CuentaCorriente.class, idCuentaCorriente, LockModeType.PESSIMISTIC_WRITE);
             Recibo recibo = em.find(Recibo.class, idRecibo, LockModeType.PESSIMISTIC_WRITE);
             if (recibo == null) throw new IllegalStateException("El recibo no existe.");
 
@@ -127,8 +129,8 @@ public class CobroService {
 
             if (aplicado.compareTo(BigDecimal.ZERO) > 0) {
                 if (idCuentaCorriente == null) throw new IllegalArgumentException("Debe indicar la cuenta corriente.");
-                CuentaCorriente cc = em.find(CuentaCorriente.class, idCuentaCorriente, LockModeType.PESSIMISTIC_WRITE);
-                if (cc == null || "INACTIVO".equalsIgnoreCase(cc.getEstado())) {
+                CuentaCorriente cc = cuentaBloqueada;
+                if (!MoraCuentaCorrienteService.admiteCobro(cc)) {
                     throw new IllegalStateException("La cuenta corriente no está disponible.");
                 }
 
@@ -137,7 +139,8 @@ public class CobroService {
                     throw new IllegalStateException("La cuenta corriente no corresponde al cliente del recibo.");
                 }
 
-                BigDecimal saldo = cc.getSaldoActual() == null ? BigDecimal.ZERO : cc.getSaldoActual();
+                MoraCuentaCorrienteService.revisar(em, cc, LocalDate.now());
+                BigDecimal saldo = MoraCuentaCorrienteService.saldo(cc);
                 BigDecimal deudaActual = saldo.signum() < 0 ? saldo.abs() : BigDecimal.ZERO;
                 if (aplicado.compareTo(deudaActual) > 0) {
                     throw new IllegalStateException("El pago supera el saldo adeudado actual.");
@@ -152,6 +155,8 @@ public class CobroService {
                 movCC.setSaldoResultante(saldo.add(aplicado));
                 movCC.setRecibo(recibo);
                 em.persist(movCC);
+                em.flush();
+                MoraCuentaCorrienteService.imputar(em, cc, movCC);
 
                 cc.setSaldoActual(saldo.add(aplicado));
                 cc.setUltimaEdicion(LocalDate.now());
@@ -172,6 +177,10 @@ public class CobroService {
         String clave = normalizarClaveOperacion(claveOperacion);
 
         Object[] resultado = tx.runInTx(em -> {
+            CuentaCorriente cc = em.find(CuentaCorriente.class, idCuentaCorriente, LockModeType.PESSIMISTIC_WRITE);
+            if (!MoraCuentaCorrienteService.admiteCobro(cc)) {
+                throw new IllegalStateException("La cuenta corriente no está disponible.");
+            }
             if (clave != null) {
                 Long repetida = em.createQuery("SELECT COUNT(m) FROM CajaMovimiento m WHERE m.claveOperacion = :clave", Long.class)
                         .setParameter("clave", clave).getSingleResult();
@@ -185,9 +194,8 @@ public class CobroService {
             MetodoPago metodo = em.find(MetodoPago.class, idMetodoPago);
             if (metodo == null || !metodo.isActivo()) throw new IllegalStateException("El medio de pago no está activo.");
             if (esCuentaCorriente(metodo.getNombre())) throw new IllegalArgumentException("Cuenta Corriente no es un medio de pago.");
-            CuentaCorriente cc = em.find(CuentaCorriente.class, idCuentaCorriente, LockModeType.PESSIMISTIC_WRITE);
-            if (cc == null || "INACTIVO".equalsIgnoreCase(cc.getEstado())) throw new IllegalStateException("La cuenta corriente no está disponible.");
-            BigDecimal saldo = cc.getSaldoActual() == null ? BigDecimal.ZERO : cc.getSaldoActual();
+            MoraCuentaCorrienteService.revisar(em, cc, LocalDate.now());
+            BigDecimal saldo = MoraCuentaCorrienteService.saldo(cc);
             BigDecimal deuda = saldo.signum() < 0 ? saldo.abs() : BigDecimal.ZERO;
             if (deuda.signum() == 0) throw new IllegalStateException("La cuenta corriente no registra deuda.");
             if (monto.compareTo(deuda) > 0) throw new IllegalStateException("El pago supera el saldo adeudado actual.");
@@ -196,6 +204,7 @@ public class CobroService {
             movCC.setCuentaCorriente(cc); movCC.setFechaMovimiento(LocalDate.now());
             movCC.setDescripcion("Pago de cuenta corriente"); movCC.setTipoMovimiento(CuentaCorrienteMovimiento.TipoMovimiento.CREDITO);
             movCC.setMonto(monto); movCC.setSaldoResultante(saldo.add(monto)); em.persist(movCC); em.flush();
+            MoraCuentaCorrienteService.imputar(em, cc, movCC);
 
             CajaMovimiento movCaja = new CajaMovimiento();
             movCaja.setCajaSesion(sesion); movCaja.setMonto(monto); movCaja.setTipoMovimiento(CajaMovimiento.TipoMovimiento.CREDITO);

@@ -26,6 +26,8 @@ import java.util.Date;
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 
+import veterinaria.servicio.MoraCuentaCorrienteService;
+
 public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
     private final CuentaCorrienteControlador operarCuentaCorriente = new CuentaCorrienteControlador();
@@ -104,7 +106,10 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
             protected List<Object[]> doInBackground() {
                 List<CuentaCorriente> cuentasDeClientes = operarCuentaCorriente.buscarTodasLasCuentasCorrientes();
                 java.util.ArrayList<Object[]> filas = new java.util.ArrayList<>();
-                for (CuentaCorriente cc : cuentasDeClientes) {
+                MoraCuentaCorrienteService mora = new MoraCuentaCorrienteService();
+                for (CuentaCorriente listada : cuentasDeClientes) {
+                    CuentaCorriente cc = mora.revisarCuenta(listada.getIdCuentaCorriente(), java.time.LocalDate.now());
+                    if (cc == null) continue;
                     Cliente cliente = operarClientes.buscarPorId(cc.getCliente().getIdCliente());
                     Object nombreCliente = (cliente != null && cliente.getPersona() != null)
                             ? (cliente.getPersona().getNombre() + " " + cliente.getPersona().getApellido())
@@ -200,6 +205,13 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
     }
 
     /** Historial descendente: primero el movimiento más reciente. */
+    private String descripcionConVencimiento(CuentaCorrienteMovimiento movimiento) {
+        String descripcion = java.util.Objects.toString(movimiento.getDescripcion(), "");
+        return movimiento.getFechaVencimiento() == null ? descripcion
+                : descripcion + " · Vence: " + movimiento.getFechaVencimiento()
+                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+    }
+
     private void ordenarMovimientosRecientesPrimero(List<CuentaCorrienteMovimiento> movimientos) {
         movimientos.sort(java.util.Comparator
                 .comparing(CuentaCorrienteMovimiento::getFechaMovimiento,
@@ -969,7 +981,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                 Object[] fila = new Object[]{
                     false,
                     movimiento.getIdMovimiento(),
-                    movimiento.getDescripcion(),
+                    descripcionConVencimiento(movimiento),
                     movimiento.getFechaMovimiento(),
                     movimiento.getTipoMovimiento(),
                     movimiento.getMonto(),
@@ -1022,9 +1034,10 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         new SwingWorker<Object[], Void>() {
             @Override
             protected Object[] doInBackground() {
+                CuentaCorriente cuentaActual = new MoraCuentaCorrienteService()
+                        .revisarCuenta(idCuentaCorriente, java.time.LocalDate.now());
                 List<CuentaCorrienteMovimiento> movimientos = operarCCMovimientos.obtenerMovimientosEnRango(idCuentaCorriente, sqlFechaDesde, sqlFechaHasta, tipo);
                 ordenarMovimientosRecientesPrimero(movimientos);
-                CuentaCorriente cuentaActual = operarCuentaCorriente.buscarCuentaCorrientePorId(idCuentaCorriente);
                 BigDecimal saldoTotal = cuentaActual != null ? cuentaActual.getSaldoActual() : BigDecimal.ZERO;
                 BigDecimal limite = obtenerLimiteCredito(idCuentaCorriente);
                 return new Object[]{movimientos, saldoTotal, limite};
@@ -1051,7 +1064,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                         Object[] fila = new Object[]{
                             false,
                             movimiento.getIdMovimiento(),
-                            movimiento.getDescripcion(),
+                            descripcionConVencimiento(movimiento),
                             movimiento.getFechaMovimiento(),
                             movimiento.getTipoMovimiento(),
                             movimiento.getMonto(),

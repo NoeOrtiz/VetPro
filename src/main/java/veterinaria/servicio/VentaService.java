@@ -51,6 +51,10 @@ public class VentaService {
         final BigDecimal montoACuentaTx = montoACuenta == null ? BigDecimal.ZERO : montoACuenta;
         validarEntrada(recibo, items, pagosTx, montoACuentaTx);
         final String claveBase = normalizarClaveOperacion(claveOperacion);
+        if (montoACuentaTx.signum() > 0 && recibo.getCliente() != null
+                && recibo.getCliente().getIdCliente() != null) {
+            new MoraCuentaCorrienteService().revisarPorCliente(recibo.getCliente().getIdCliente(), LocalDate.now());
+        }
 
         return tx.runInTx(em -> {
             if (claveBase != null) {
@@ -176,12 +180,14 @@ public class VentaService {
                         .orElseThrow(() -> new IllegalStateException(
                                 "El cliente no posee una cuenta corriente habilitada."));
 
+                if (MoraCuentaCorrienteService.suspendida(cuenta)) {
+                    throw new IllegalStateException("La cuenta está suspendida por mora. Puede registrar cobros, pero no financiar una venta.");
+                }
                 if (!esCuentaCorrienteActiva(cuenta.getEstado())) {
                     throw new IllegalStateException("La cuenta corriente del cliente no esta activa.");
                 }
 
-                BigDecimal saldoAnterior = cuenta.getSaldoActual() == null
-                        ? BigDecimal.ZERO : cuenta.getSaldoActual();
+                BigDecimal saldoAnterior = MoraCuentaCorrienteService.saldo(cuenta);
                 BigDecimal saldoNuevo = saldoAnterior.subtract(montoACuenta);
                 BigDecimal limite = cuenta.getLimiteCredito() == null
                         ? BigDecimal.ZERO : cuenta.getLimiteCredito();
@@ -206,6 +212,7 @@ public class VentaService {
                 mov.setRecibo(recibo);
                 mov.setMonto(montoACuenta);
                 mov.setSaldoResultante(saldoNuevo);
+                MoraCuentaCorrienteService.fijarVencimiento(mov, saldoAnterior);
                 em.persist(mov);
 
                 cuenta.setSaldoActual(saldoNuevo);
