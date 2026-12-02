@@ -130,8 +130,9 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         btnNuevo.setText("Nueva cuenta");
         btnEditar.setText("Editar límite");
         EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
-        EstiloHibrido.botonesSecundarios(btnEditar, btnCancelar, buscarCliente);
-        EstiloHibrido.botonesPeligro(btnEliminar);
+        for (JButton boton : new JButton[]{btnEditar, btnEliminar, btnCancelar, buscarCliente}) {
+            boton.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE_CLASS, "cuentaSecundario");
+        }
         EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo, btnGuardar);
         EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
         EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar, btnEliminar);
@@ -139,16 +140,16 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         JPanel filtros = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][][][]"));
         filtros.setOpaque(false);
         filtros.add(new JLabel("Buscar cuenta:"));
-        filtros.add(txtBusqueda, "h 34px!");
-        filtros.add(limpiar, "h 34px!");
+        filtros.add(txtBusqueda, "w 0:180, hmin 34");
+        filtros.add(limpiar, "hmin 34");
         filtros.add(new JLabel("Estado:"));
-        filtros.add(filtroEstado, "w 135!, h 34px!");
-        filtros.add(btnNuevo, "h 34px!");
+        filtros.add(filtroEstado, "w 90:135, hmin 34");
+        filtros.add(btnNuevo, "hmin 34");
         panelHeader.add(filtros);
         JPanel acciones = new JPanel(new MigLayout("insets 0", "[][]"));
         acciones.setOpaque(false);
-        acciones.add(btnEditar, "h 34px!");
-        acciones.add(btnEliminar, "h 34px!");
+        acciones.add(btnEditar, "hmin 34");
+        acciones.add(btnEliminar, "hmin 34");
         JPanel filaAcciones = new JPanel(new BorderLayout());
         filaAcciones.setOpaque(false);
         filaAcciones.add(acciones, BorderLayout.EAST);
@@ -571,31 +572,38 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         EstiloHibrido.titulos(lbDatosCuenta);
         jpDatosCuentaCorriente.add(lbDatosCuenta, "gapbottom 10");
         JPanel clientePanel = new JPanel(new MigLayout("insets 14, fillx", "[grow,fill][]"));
-        clientePanel.add(new JLabel("Titular"), "span, wrap");
+        JLabel tituloTitular = new JLabel("Titular");
+        EstiloHibrido.titulos(tituloTitular);
+        clientePanel.add(tituloTitular, "span, wrap");
         clientePanel.add(new JLabel("Cliente: *"), "span, wrap");
         titular.setEditable(false);
-        clientePanel.add(titular, "h 34px!");
-        clientePanel.add(buscarCliente, "h 34px!");
+        clientePanel.add(titular, "w 0:180, hmin 34");
+        clientePanel.add(buscarCliente, "hmin 34");
         buscarCliente.addActionListener(e -> abrirSelectorCliente());
         jpDatosCuentaCorriente.add(clientePanel, "gapbottom 8");
 
         JPanel condiciones = new JPanel(new MigLayout("insets 14, fillx",
                 "[grow,fill][grow,fill][grow,fill]"));
-        condiciones.add(new JLabel("Condiciones de la cuenta"), "span, wrap");
+        JLabel tituloCondiciones = new JLabel("Condiciones de la cuenta");
+        EstiloHibrido.titulos(tituloCondiciones);
+        condiciones.add(tituloCondiciones, "span, wrap");
         condiciones.add(new JLabel("Saldo inicial: *"));
         condiciones.add(new JLabel("Límite de crédito: *"));
         condiciones.add(new JLabel("Estado: *"), "wrap");
-        condiciones.add(txtSaldoInicial, "h 34px!");
-        condiciones.add(txtLimiteDeCredito, "h 34px!");
-        condiciones.add(jcbEstado, "h 34px!");
+        condiciones.add(txtSaldoInicial, "hmin 34");
+        condiciones.add(txtLimiteDeCredito, "hmin 34");
+        condiciones.add(jcbEstado, "hmin 34");
         jpDatosCuentaCorriente.add(condiciones);
         EstiloHibrido.superficies(clientePanel, condiciones);
 
         JPanel acciones = new JPanel(new MigLayout("insets 0", "[][]"));
         acciones.setOpaque(false);
-        acciones.add(btnCancelar, "h 34px!");
-        acciones.add(btnGuardar, "h 34px!");
-        jpDatosCuentaCorriente.add(acciones, "alignx right");
+        acciones.add(btnCancelar, "hmin 34");
+        acciones.add(btnGuardar, "hmin 34");
+        JPanel filaAcciones = new JPanel(new BorderLayout());
+        filaAcciones.setOpaque(false);
+        filaAcciones.add(acciones, BorderLayout.EAST);
+        jpDatosCuentaCorriente.add(filaAcciones);
     }
 
     private void abrirSelectorCliente() {
