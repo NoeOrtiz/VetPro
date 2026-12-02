@@ -53,6 +53,8 @@ public class NotificationBell extends JPanel {
     };
     private final JPopupMenu popup = new JPopupMenu();
     private final Timer actualizador;
+    private final Runnable abrirConsultas;
+    private final Runnable abrirStock;
     private boolean cargando;
     private long cantidad;
     private ResumenInicioService.Indicadores ultimos;
@@ -64,7 +66,9 @@ public class NotificationBell extends JPanel {
     }
 
 
-    public NotificationBell() {
+    public NotificationBell(Runnable abrirConsultas, Runnable abrirStock) {
+        this.abrirConsultas = abrirConsultas;
+        this.abrirStock = abrirStock;
         setOpaque(false);
         setLayout(new BorderLayout());
         setPreferredSize(new Dimension(56, 38));
@@ -144,9 +148,13 @@ public class NotificationBell extends JPanel {
             agregarFila(panel, "Cargando notificaciones...", null);
         } else {
             if (ultimos.productosStockCritico > 0)
-                agregarFila(panel, "Stock crítico", ultimos.productosStockCritico + " producto(s) con stock mínimo o inferior");
+                agregarAlerta(panel, "Stock crítico", ultimos.productosStockCritico == 1
+                        ? "1 producto para revisar existencias"
+                        : ultimos.productosStockCritico + " productos para revisar existencias", abrirStock);
             if (ultimos.pacientesEnEspera > 0)
-                agregarFila(panel, "Pacientes en espera", ultimos.pacientesEnEspera + " pendiente(s) de atención");
+                agregarAlerta(panel, "Consultas en espera", ultimos.pacientesEnEspera == 1
+                        ? "1 consulta pendiente de atención"
+                        : ultimos.pacientesEnEspera + " consultas pendientes de atención", abrirConsultas);
             if (esAdmin() && solicitudesPendientes > 0) {
                 JButton solicitudes = new JButton("Solicitudes de reactivación (" + solicitudesPendientes + ")");
                 solicitudes.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -237,6 +245,28 @@ public class NotificationBell extends JPanel {
             JOptionPane.showMessageDialog(centro, "No se pudo resolver la solicitud:\n" + ex.getMessage(),
                     "Solicitud pendiente", JOptionPane.WARNING_MESSAGE);
         }
+    }
+
+    private void agregarAlerta(JPanel panel, String titulo, String detalle, Runnable abrir) {
+        JButton fila = new JButton();
+        fila.setLayout(new BorderLayout(12, 0));
+        fila.setBorder(new EmptyBorder(0, 0, 0, 0));
+        fila.setContentAreaFilled(false);
+        fila.setAlignmentX(Component.LEFT_ALIGNMENT);
+        fila.getAccessibleContext().setAccessibleName(titulo + ". " + detalle);
+        fila.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        JPanel texto = new JPanel();
+        texto.setOpaque(false);
+        texto.setLayout(new BoxLayout(texto, BoxLayout.Y_AXIS));
+        agregarFila(texto, titulo, detalle);
+        fila.add(texto, BorderLayout.CENTER);
+        fila.add(new JLabel("›"), BorderLayout.EAST);
+        fila.addActionListener(e -> {
+            popup.setVisible(false);
+            abrir.run();
+        });
+        panel.add(fila);
     }
 
     private void agregarFila(JPanel panel, String titulo, String detalle) {

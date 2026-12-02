@@ -97,7 +97,9 @@ public class MainForm extends JLayeredPane {
         setLayer(menuButton, JLayeredPane.POPUP_LAYER);
         add(menuButton);
         add(menu);
-        notificationBell = new NotificationBell();
+        notificationBell = new NotificationBell(
+                () -> showFormConPermiso(new FormConsulta()),
+                () -> showFormConPermiso(new FormStockProducto()));
         // Cápsula de perfil del compañero con los datos, la foto y la campana
         // de esta versión. El contenido del Home y los permisos no se alteran.
         JPanel header = new JPanel(new BorderLayout());
