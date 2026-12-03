@@ -47,7 +47,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     private final javax.swing.JComboBox<String> filtroEstado = new javax.swing.JComboBox<>(
             new String[]{"Todas", "Activas", "Inactivas", "Suspendidas"});
     private final JTextField titular = new JTextField();
-    private final JButton buscarCliente = new JButton("Buscar cliente");
+    private final JButton buscarCliente = new JButton("Buscar");
     private PaginacionTablas paginasCuentas;
     private boolean permitirCambiarEstado;
     private boolean permitirRecalculoMasivo = false;
@@ -62,6 +62,13 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         configurarPresentacionSaldos();
         configurarFiltroEstado();
         configurarFormulario();
+        buscarCliente.getAccessibleContext().setAccessibleName("Buscar cliente");
+        addHierarchyListener(evento -> {
+            if ((evento.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0
+                    && txtBusqueda.isShowing()) {
+                SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
+            }
+        });
         cargarInicialAsync();
     }
 
@@ -600,6 +607,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 });
             }
         });
+        configurarFormatoSaldoInicial();
         condiciones.add(txtSaldoInicial, "h 34px!");
         condiciones.add(txtLimiteDeCredito, "h 34px!");
         condiciones.add(jcbEstado, "h 34px!");
@@ -614,6 +622,70 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         filaAcciones.setOpaque(false);
         filaAcciones.add(acciones, BorderLayout.EAST);
         jpDatosCuentaCorriente.add(filaAcciones);
+    }
+
+    private void configurarFormatoSaldoInicial() {
+        var documento = (javax.swing.text.AbstractDocument) txtSaldoInicial.getDocument();
+        documento.setDocumentFilter(new javax.swing.text.DocumentFilter() {
+            @Override
+            public void insertString(FilterBypass fb, int offset, String texto,
+                    javax.swing.text.AttributeSet atributos) throws javax.swing.text.BadLocationException {
+                replace(fb, offset, 0, texto, atributos);
+            }
+
+            @Override
+            public void remove(FilterBypass fb, int offset, int longitud)
+                    throws javax.swing.text.BadLocationException {
+                replace(fb, offset, longitud, "", null);
+            }
+
+            @Override
+            public void replace(FilterBypass fb, int offset, int longitud, String texto,
+                    javax.swing.text.AttributeSet atributos) throws javax.swing.text.BadLocationException {
+                String actual = fb.getDocument().getText(0, fb.getDocument().getLength());
+                String insercion = texto == null ? "" : texto;
+                if (insercion.equals(".") || insercion.matches("[0-9]+[.][0-9]{1,2}")) {
+                    insercion = insercion.replace('.', ',');
+                }
+                // Al borrar un punto de miles, borrar el dígito contiguo en la dirección de edición.
+                if (insercion.isEmpty() && longitud == 1 && actual.charAt(offset) == '.') {
+                    if (txtSaldoInicial.getCaretPosition() > offset) offset--;
+                    longitud++;
+                }
+                String izquierda = normalizarSaldo(actual.substring(0, offset) + insercion);
+                String importe = izquierda + normalizarSaldo(actual.substring(offset + longitud));
+                if (!importe.matches("[0-9]*(,[0-9]{0,2})?")) return;
+                String formato = "";
+                if (!importe.isEmpty()) {
+                    int coma = importe.indexOf(',');
+                    String entero = coma < 0 ? importe : importe.substring(0, coma);
+                    formato = "$ " + entero.replaceAll("(?<=\\d)(?=(\\d{3})+$)", ".")
+                            + (coma < 0 ? "" : importe.substring(coma));
+                }
+                fb.replace(0, actual.length(), formato, atributos);
+                int cursor = formato.isEmpty() ? 0 : 2;
+                int pendientes = izquierda.length();
+                while (cursor < formato.length() && pendientes > 0) {
+                    if (formato.charAt(cursor++) != '.') pendientes--;
+                }
+                txtSaldoInicial.setCaretPosition(cursor);
+            }
+        });
+        txtSaldoInicial.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent evento) {
+                String importe = normalizarSaldo(txtSaldoInicial.getText());
+                if (importe.equals(",")) {
+                    txtSaldoInicial.setText("");
+                } else if (!importe.isEmpty()) {
+                    txtSaldoInicial.setText(MoneyUtil.formatPesos(leerSaldoInicial()));
+                }
+            }
+        });
+    }
+
+    private String normalizarSaldo(String texto) {
+        return texto.replaceAll("[.$\\s\\p{Z}]", "");
     }
 
     private void abrirSelectorCliente() {
@@ -1029,7 +1101,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
 
     private BigDecimal leerSaldoInicial() {
         String entrada = txtSaldoInicial.getText();
-        return entrada.isBlank() ? BigDecimal.ZERO : parsearMonto(entrada, "saldo inicial");
+        return entrada.isBlank() || normalizarSaldo(entrada).equals(",")
+                ? BigDecimal.ZERO : parsearMonto(entrada, "saldo inicial");
     }
 
     private BigDecimal parsearMonto(String valor, String nombreCampo) {
