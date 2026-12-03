@@ -50,7 +50,10 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
 
     public FormHistoriaClinica() {
         initComponents();
-        veterinaria.util.ui.EstiloHibrido.superficies(jPanel1, jPanel2, jPanel3);
+        EstiloHibrido.superficies(jPanel2, jPanel3);
+        putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE_CLASS, "historiaClinicaFondo");
+        jPanel1.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE_CLASS, "historiaClinicaCabecera");
+        jPanel1.setOpaque(true);
         veterinaria.util.ui.EstiloHibrido.titulos(lbListaServicios);
         PermisoUI.aplicar(this);
         inicializarTabla();
