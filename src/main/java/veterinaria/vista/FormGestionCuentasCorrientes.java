@@ -130,26 +130,27 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         btnNuevo.setText("Nueva cuenta");
         btnEditar.setText("Editar límite");
         EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
-        for (JButton boton : new JButton[]{btnEditar, btnEliminar, btnCancelar, buscarCliente}) {
-            boton.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE_CLASS, "cuentaSecundario");
-        }
-        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo, btnGuardar);
+        EstiloHibrido.botonesSecundarios(btnEditar, btnCancelar, buscarCliente);
+        EstiloHibrido.botonesPeligro(btnEliminar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
+        EstiloHibrido.iconosBoton("guardar_usuario.svg", btnGuardar);
         EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
-        EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar, btnEliminar);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar);
+        EstiloHibrido.iconosBoton("desactivar_usuario.svg", btnEliminar);
         EstiloHibrido.iconosBoton("buscar.svg", buscarCliente);
         JPanel filtros = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][][][]"));
         filtros.setOpaque(false);
         filtros.add(new JLabel("Buscar cuenta:"));
-        filtros.add(txtBusqueda, "w 0:180, hmin 34");
-        filtros.add(limpiar, "hmin 34");
+        filtros.add(txtBusqueda, "w 0:180, h 34px!");
+        filtros.add(limpiar, "h 34px!");
         filtros.add(new JLabel("Estado:"));
-        filtros.add(filtroEstado, "w 90:135, hmin 34");
-        filtros.add(btnNuevo, "hmin 34");
+        filtros.add(filtroEstado, "w 90:135, h 34px!");
+        filtros.add(btnNuevo, "h 34px!");
         panelHeader.add(filtros);
         JPanel acciones = new JPanel(new MigLayout("insets 0", "[][]"));
         acciones.setOpaque(false);
-        acciones.add(btnEditar, "hmin 34");
-        acciones.add(btnEliminar, "hmin 34");
+        acciones.add(btnEditar, "h 34px!");
+        acciones.add(btnEliminar, "h 34px!");
         JPanel filaAcciones = new JPanel(new BorderLayout());
         filaAcciones.setOpaque(false);
         filaAcciones.add(acciones, BorderLayout.EAST);
@@ -577,8 +578,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         clientePanel.add(tituloTitular, "span, wrap");
         clientePanel.add(new JLabel("Cliente: *"), "span, wrap");
         titular.setEditable(false);
-        clientePanel.add(titular, "w 0:180, hmin 34");
-        clientePanel.add(buscarCliente, "hmin 34");
+        clientePanel.add(titular, "w 0:180, h 34px!");
+        clientePanel.add(buscarCliente, "h 34px!");
         buscarCliente.addActionListener(e -> abrirSelectorCliente());
         jpDatosCuentaCorriente.add(clientePanel, "gapbottom 8");
 
@@ -587,19 +588,28 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         JLabel tituloCondiciones = new JLabel("Condiciones de la cuenta");
         EstiloHibrido.titulos(tituloCondiciones);
         condiciones.add(tituloCondiciones, "span, wrap");
-        condiciones.add(new JLabel("Saldo inicial: *"));
+        condiciones.add(new JLabel("Saldo inicial:"));
         condiciones.add(new JLabel("Límite de crédito: *"));
         condiciones.add(new JLabel("Estado: *"), "wrap");
-        condiciones.add(txtSaldoInicial, "hmin 34");
-        condiciones.add(txtLimiteDeCredito, "hmin 34");
-        condiciones.add(jcbEstado, "hmin 34");
+        txtSaldoInicial.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT, "$ 0,00");
+        txtLimiteDeCredito.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusGained(java.awt.event.FocusEvent evento) {
+                SwingUtilities.invokeLater(() -> {
+                    if (txtLimiteDeCredito.hasFocus()) txtLimiteDeCredito.selectAll();
+                });
+            }
+        });
+        condiciones.add(txtSaldoInicial, "h 34px!");
+        condiciones.add(txtLimiteDeCredito, "h 34px!");
+        condiciones.add(jcbEstado, "h 34px!");
         jpDatosCuentaCorriente.add(condiciones);
         EstiloHibrido.superficies(clientePanel, condiciones);
 
         JPanel acciones = new JPanel(new MigLayout("insets 0", "[][]"));
         acciones.setOpaque(false);
-        acciones.add(btnCancelar, "hmin 34");
-        acciones.add(btnGuardar, "hmin 34");
+        acciones.add(btnCancelar, "h 34px!");
+        acciones.add(btnGuardar, "h 34px!");
         JPanel filaAcciones = new JPanel(new BorderLayout());
         filaAcciones.setOpaque(false);
         filaAcciones.add(acciones, BorderLayout.EAST);
@@ -757,7 +767,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         jcbEstado.setSelectedIndex(0);
         jpDatosCuentaCorriente.setVisible(true);
         panelLista.setVisible(false);
-        txtSaldoInicial.setText("$ 0,00");
+        txtSaldoInicial.setText("");
         txtLimiteDeCredito.setEnabled(true);
         jcbEstado.setEnabled(true);
         txtLimiteDeCredito.setText("$ 100.000,00");
@@ -985,10 +995,6 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
             JOptionPane.showMessageDialog(this, "Debe seleccionar un cliente!");
             return false;
         }
-        if (txtSaldoInicial.getText().trim().isEmpty()) {
-            JOptionPane.showMessageDialog(null, "El saldo inicial no puede estar vacío.");
-            return false;
-        }
         if (txtLimiteDeCredito.getText().trim().isEmpty()) {
             JOptionPane.showMessageDialog(null, "Debe ingresar un limite de crédito!");
             return false;
@@ -997,7 +1003,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         BigDecimal saldoInicial;
         BigDecimal limiteCredito;
         try {
-            saldoInicial = parsearMonto(txtSaldoInicial.getText(), "saldo inicial");
+            saldoInicial = leerSaldoInicial();
             limiteCredito = parsearMonto(txtLimiteDeCredito.getText(), "límite de crédito");
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Dato inválido", JOptionPane.WARNING_MESSAGE);
@@ -1021,6 +1027,11 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         return true;          
     }
 
+    private BigDecimal leerSaldoInicial() {
+        String entrada = txtSaldoInicial.getText();
+        return entrada.isBlank() ? BigDecimal.ZERO : parsearMonto(entrada, "saldo inicial");
+    }
+
     private BigDecimal parsearMonto(String valor, String nombreCampo) {
         String normalizado = valor == null ? "" : valor.replace("$", "").replaceAll("[\\s\\p{Z}]", "");
         if (normalizado.contains(",")) normalizado = normalizado.replace(".", "").replace(',', '.');
@@ -1041,11 +1052,9 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         if (creando) {
             cuentaCorriente = new CuentaCorriente();
             cuentaCorriente.setFechaCreacion(LocalDate.now());
-            // Al crear: saldo actual inicia en 0 (según tu lógica actual)
-            cuentaCorriente.setSaldoActual(new BigDecimal(0));
         }
 
-        BigDecimal saldoInicial = parsearMonto(txtSaldoInicial.getText(), "saldo inicial");
+        BigDecimal saldoInicial = leerSaldoInicial();
         BigDecimal limiteCredito = parsearMonto(txtLimiteDeCredito.getText(), "límite de crédito");
 
         // Datos que aplican tanto a crear como a editar
@@ -1054,6 +1063,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         cuentaCorriente.setLimiteCredito(limiteCredito);
         cuentaCorriente.setUltimaEdicion(LocalDate.now());
         if (creando) {
+            cuentaCorriente.setSaldoActual(saldoInicial);
             cuentaCorriente.setEstado(jcbEstado.getSelectedItem().toString());
         } // Al editar el límite, el estado persistido permanece intacto.
 
@@ -1089,7 +1099,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         String titulo = creando ? "Confirmar creación" : (editando ? "Confirmar edición" : "Confirmar");
 
         String clienteTxt = titular.getText();
-        String saldoInicialTxt = MoneyUtil.formatPesos(parsearMonto(txtSaldoInicial.getText(), "saldo inicial"));
+        String saldoInicialTxt = MoneyUtil.formatPesos(leerSaldoInicial());
         String limiteTxt = MoneyUtil.formatPesos(parsearMonto(txtLimiteDeCredito.getText(), "límite de crédito"));
         String estadoTxt = (jcbEstado.getSelectedItem() != null) ? jcbEstado.getSelectedItem().toString() : "";
 
