@@ -129,15 +129,15 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
 
         btnNuevo.setText("Nueva cuenta");
         btnEditar.setText("Editar límite");
-        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
-        EstiloHibrido.botonesSecundarios(btnEditar, btnCancelar, buscarCliente);
+        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar, buscarCliente);
+        EstiloHibrido.botonesSecundarios(btnEditar, btnCancelar);
         EstiloHibrido.botonesPeligro(btnEliminar);
         EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
         EstiloHibrido.iconosBoton("guardar_usuario.svg", btnGuardar);
         EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
         EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar);
         EstiloHibrido.iconosBoton("desactivar_usuario.svg", btnEliminar);
-        EstiloHibrido.iconosBoton("buscar.svg", buscarCliente);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", buscarCliente);
         JPanel filtros = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][][][]"));
         filtros.setOpaque(false);
         filtros.add(new JLabel("Buscar cuenta:"));
