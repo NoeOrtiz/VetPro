@@ -111,7 +111,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
             }
         });
         panelHeader.removeAll();
-        panelHeader.setLayout(new MigLayout("insets 8 4 8 4, fillx, wrap", "[grow,fill]"));
+        panelHeader.setLayout(new MigLayout("insets 8 4 8 14, fillx, wrap", "[grow,fill]"));
         jLabel1.setText("Gestión de cuentas corrientes");
         EstiloHibrido.titulos(jLabel1);
         panelHeader.add(jLabel1, "gapbottom 7");
@@ -144,8 +144,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         filtros.add(txtBusqueda, "w 0:180, h 34px!");
         filtros.add(limpiar, "h 34px!");
         filtros.add(new JLabel("Estado:"));
-        filtros.add(filtroEstado, "w 90:135, h 34px!");
-        filtros.add(btnNuevo, "h 34px!");
+        filtros.add(filtroEstado, "w pref!, h 34px!");
+        filtros.add(btnNuevo, "gapleft 4, w pref!, h 34px!");
         panelHeader.add(filtros);
         JPanel acciones = new JPanel(new MigLayout("insets 0", "[][]"));
         acciones.setOpaque(false);
