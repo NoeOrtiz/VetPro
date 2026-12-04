@@ -166,12 +166,87 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         cabeceraCaja.add(jpInfoCaja);
         this.add(cabeceraCaja, java.awt.BorderLayout.NORTH);
 
-        panelAccesosCaja = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 10, 12));
+        panelAccesosCaja = new javax.swing.JPanel(new java.awt.GridLayout(2, 3, 16, 16));
         panelAccesosCaja.setOpaque(false);
-        for (JButton boton : new JButton[]{btnAbrirCaja, btnCerrarCaja, btnVentas,
-                btnCobros, btnCompras, btnPagosProveedores}) {
-            panelAccesosCaja.add(boton);
-            boton.addActionListener(e -> SwingUtilities.invokeLater(this::sincronizarVistaCaja));
+        panelAccesosCaja.setBorder(javax.swing.BorderFactory.createEmptyBorder(22, 22, 22, 22));
+        javax.swing.JButton[] botones = {btnAbrirCaja, btnCerrarCaja, btnVentas,
+                btnCobros, btnCompras, btnPagosProveedores};
+        String[] recursos = {"caja-abrir.svg", "caja-cerrar.svg", "5.svg", "4.svg", "6.svg", "7.svg"};
+        String[] detalles = {"Iniciar operaciones", "Finalizar jornada",
+                "Registrar una venta", "Registrar un cobro",
+                "Registrar una compra", "Gestionar pagos"};
+        for (int i = 0; i < botones.length; i++) {
+            javax.swing.JButton boton = botones[i];
+            javax.swing.JPanel tarjeta = new javax.swing.JPanel(new java.awt.BorderLayout(0, 10));
+            tarjeta.putClientProperty("vetpro.caja.card", Boolean.TRUE);
+            tarjeta.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                    javax.swing.BorderFactory.createLineBorder(new java.awt.Color(80, 99, 113)),
+                    javax.swing.BorderFactory.createEmptyBorder(24, 8, 20, 8)));
+            javax.swing.JLabel icono = new javax.swing.JLabel("", javax.swing.SwingConstants.CENTER);
+            try {
+                com.formdev.flatlaf.extras.FlatSVGIcon svg =
+                        new com.formdev.flatlaf.extras.FlatSVGIcon(
+                                "veterinaria/menu/icon/" + recursos[i], 2.1f);
+                com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter filtro =
+                        new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter();
+                filtro.add(new java.awt.Color(0x969696), new java.awt.Color(132, 191, 78));
+                svg.setColorFilter(filtro);
+                icono.setIcon(svg);
+            } catch (RuntimeException ex) {
+                icono.setText("●");
+                icono.setForeground(new java.awt.Color(132, 191, 78));
+            }
+            tarjeta.add(icono, java.awt.BorderLayout.CENTER);
+            javax.swing.JPanel pie = new javax.swing.JPanel(new java.awt.GridLayout(2, 1, 0, 4));
+            pie.setOpaque(false);
+            boton.setBorderPainted(false);
+            boton.setContentAreaFilled(false);
+            boton.setFocusPainted(false);
+            boton.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            boton.setFont(boton.getFont().deriveFont(java.awt.Font.BOLD, 14f));
+            pie.add(boton);
+            javax.swing.JLabel detalle = new javax.swing.JLabel(detalles[i],
+                    javax.swing.SwingConstants.CENTER);
+            detalle.putClientProperty("vetpro.caja.detalle", Boolean.TRUE);
+            pie.add(detalle);
+            tarjeta.add(pie, java.awt.BorderLayout.SOUTH);
+            final java.awt.Color verde = new java.awt.Color(132, 191, 78);
+            java.awt.event.MouseAdapter hover = new java.awt.event.MouseAdapter() {
+                @Override public void mouseEntered(java.awt.event.MouseEvent e) {
+                    tarjeta.setBackground(new java.awt.Color(58, 79, 83));
+                    boton.setForeground(verde);
+                    tarjeta.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                            javax.swing.BorderFactory.createLineBorder(verde, 2),
+                            javax.swing.BorderFactory.createEmptyBorder(23, 7, 19, 7)));
+                }
+                @Override public void mouseExited(java.awt.event.MouseEvent e) {
+                    java.awt.Point punto = javax.swing.SwingUtilities.convertPoint(
+                            e.getComponent(), e.getPoint(), tarjeta);
+                    if (tarjeta.contains(punto)) return;
+                    actualizarPaletaAccesosCaja();
+                    tarjeta.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                            javax.swing.BorderFactory.createLineBorder(new java.awt.Color(80, 99, 113)),
+                            javax.swing.BorderFactory.createEmptyBorder(24, 8, 20, 8)));
+                    boton.setForeground(javax.swing.UIManager.getColor("Button.foreground"));
+                }
+            };
+            // Toda la superficie de la tarjeta ejecuta la misma acción del botón original.
+            java.awt.event.MouseAdapter abrirTarjeta = new java.awt.event.MouseAdapter() {
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                    if (javax.swing.SwingUtilities.isLeftMouseButton(e) && boton.isEnabled()) {
+                        boton.doClick();
+                    }
+                }
+            };
+            for (javax.swing.JComponent area : new javax.swing.JComponent[]{tarjeta, icono, detalle, pie}) {
+                area.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+                area.addMouseListener(hover);
+                area.addMouseListener(abrirTarjeta);
+            }
+            boton.addMouseListener(hover);
+            panelAccesosCaja.add(tarjeta);
+            boton.addActionListener(e -> javax.swing.SwingUtilities.invokeLater(
+                    this::sincronizarVistaCaja));
         }
 
         panelOperacionesCaja = new javax.swing.JPanel();
@@ -229,6 +304,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         zonaCaja.add(panelAccesosCaja, "accesos");
         zonaCaja.add(panelOperacionesCaja, "operaciones");
         this.add(zonaCaja, java.awt.BorderLayout.CENTER);
+        actualizarPaletaAccesosCaja();
     }
 
     private void sincronizarVistaCaja() {
@@ -240,6 +316,35 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         if (btnVolverCaja != null) btnVolverCaja.setVisible(jpRegistrarVentas.isVisible());
         zonaCaja.revalidate();
         zonaCaja.repaint();
+    }
+
+    private void actualizarPaletaAccesosCaja() {
+        if (panelAccesosCaja == null) return;
+        java.awt.Color fondo = javax.swing.UIManager.getColor("Panel.background");
+        boolean oscuro = fondo == null || (fondo.getRed() * 299 + fondo.getGreen() * 587
+                + fondo.getBlue() * 114) / 1000 < 135;
+        java.awt.Color colorTarjeta = oscuro ? new java.awt.Color(38, 49, 61)
+                : new java.awt.Color(246, 248, 250);
+        java.awt.Color textoSecundario = oscuro ? new java.awt.Color(185, 195, 205)
+                : new java.awt.Color(83, 96, 110);
+        for (java.awt.Component componente : panelAccesosCaja.getComponents()) {
+            if (componente instanceof javax.swing.JPanel) {
+                componente.setBackground(colorTarjeta);
+                for (java.awt.Component hijo : ((javax.swing.JPanel) componente).getComponents()) {
+                    if (hijo instanceof javax.swing.JPanel) {
+                        for (java.awt.Component pie : ((javax.swing.JPanel) hijo).getComponents()) {
+                            if (pie instanceof javax.swing.JLabel) pie.setForeground(textoSecundario);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        actualizarPaletaAccesosCaja();
     }
 
     private final JCheckBox aplicarAjusteVenta = new JCheckBox();
