@@ -74,7 +74,6 @@ public class PanelMetodosPago extends JPanel {
         acciones.add(btnEliminar);
         acciones.add(btnRefrescar);
 
-        add(top, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(table);
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         // La tabla ocupa el área central y se adapta al tamaño de la ventana.
@@ -82,9 +81,8 @@ public class PanelMetodosPago extends JPanel {
         JPanel contenido = new JPanel(new BorderLayout(0, 8));
         contenido.add(scroll, BorderLayout.CENTER);
         contenido.add(acciones, BorderLayout.SOUTH);
-        JPanel zonaSuperior = new JPanel(new BorderLayout());
-        zonaSuperior.add(contenido, BorderLayout.CENTER);
-        add(zonaSuperior, BorderLayout.NORTH);
+        contenido.add(top, BorderLayout.NORTH);
+        add(contenido, BorderLayout.NORTH);
 
         table.setRowHeight(29);
         table.setFillsViewportHeight(false);
