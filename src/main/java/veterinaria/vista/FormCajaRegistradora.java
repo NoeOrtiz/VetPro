@@ -18,6 +18,19 @@ import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 import javax.swing.JOptionPane;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import net.miginfocom.swing.MigLayout;
+import veterinaria.util.PaginacionTablas;
+import veterinaria.util.ui.EstiloHibrido;
+import veterinaria.vista.table.TableGradientCell;
 import javax.swing.Timer;
 import javax.swing.table.DefaultTableModel;
 import veterinaria.controlador.CajaMovimientoControlador;
@@ -108,6 +121,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     public FormCajaRegistradora() {
         initComponents();
         configurarAccesosCaja();
+        configurarVentaCompacta();
         txtTotalFacturaCompra.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
@@ -152,87 +166,12 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         cabeceraCaja.add(jpInfoCaja);
         this.add(cabeceraCaja, java.awt.BorderLayout.NORTH);
 
-        panelAccesosCaja = new javax.swing.JPanel(new java.awt.GridLayout(2, 3, 16, 16));
+        panelAccesosCaja = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 10, 12));
         panelAccesosCaja.setOpaque(false);
-        panelAccesosCaja.setBorder(javax.swing.BorderFactory.createEmptyBorder(22, 22, 22, 22));
-        javax.swing.JButton[] botones = {btnAbrirCaja, btnCerrarCaja, btnVentas,
-                btnCobros, btnCompras, btnPagosProveedores};
-        String[] recursos = {"caja-abrir.svg", "caja-cerrar.svg", "5.svg", "4.svg", "6.svg", "7.svg"};
-        String[] detalles = {"Iniciar operaciones", "Finalizar jornada",
-                "Registrar una venta", "Registrar un cobro",
-                "Registrar una compra", "Gestionar pagos"};
-        for (int i = 0; i < botones.length; i++) {
-            javax.swing.JButton boton = botones[i];
-            javax.swing.JPanel tarjeta = new javax.swing.JPanel(new java.awt.BorderLayout(0, 10));
-            tarjeta.putClientProperty("vetpro.caja.card", Boolean.TRUE);
-            tarjeta.setBorder(javax.swing.BorderFactory.createCompoundBorder(
-                    javax.swing.BorderFactory.createLineBorder(new java.awt.Color(80, 99, 113)),
-                    javax.swing.BorderFactory.createEmptyBorder(24, 8, 20, 8)));
-            javax.swing.JLabel icono = new javax.swing.JLabel("", javax.swing.SwingConstants.CENTER);
-            try {
-                com.formdev.flatlaf.extras.FlatSVGIcon svg =
-                        new com.formdev.flatlaf.extras.FlatSVGIcon(
-                                "veterinaria/menu/icon/" + recursos[i], 2.1f);
-                com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter filtro =
-                        new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter();
-                filtro.add(new java.awt.Color(0x969696), new java.awt.Color(132, 191, 78));
-                svg.setColorFilter(filtro);
-                icono.setIcon(svg);
-            } catch (RuntimeException ex) {
-                icono.setText("●");
-                icono.setForeground(new java.awt.Color(132, 191, 78));
-            }
-            tarjeta.add(icono, java.awt.BorderLayout.CENTER);
-            javax.swing.JPanel pie = new javax.swing.JPanel(new java.awt.GridLayout(2, 1, 0, 4));
-            pie.setOpaque(false);
-            boton.setBorderPainted(false);
-            boton.setContentAreaFilled(false);
-            boton.setFocusPainted(false);
-            boton.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-            boton.setFont(boton.getFont().deriveFont(java.awt.Font.BOLD, 14f));
-            pie.add(boton);
-            javax.swing.JLabel detalle = new javax.swing.JLabel(detalles[i],
-                    javax.swing.SwingConstants.CENTER);
-            detalle.putClientProperty("vetpro.caja.detalle", Boolean.TRUE);
-            pie.add(detalle);
-            tarjeta.add(pie, java.awt.BorderLayout.SOUTH);
-            final java.awt.Color verde = new java.awt.Color(132, 191, 78);
-            java.awt.event.MouseAdapter hover = new java.awt.event.MouseAdapter() {
-                @Override public void mouseEntered(java.awt.event.MouseEvent e) {
-                    tarjeta.setBackground(new java.awt.Color(58, 79, 83));
-                    boton.setForeground(verde);
-                    tarjeta.setBorder(javax.swing.BorderFactory.createCompoundBorder(
-                            javax.swing.BorderFactory.createLineBorder(verde, 2),
-                            javax.swing.BorderFactory.createEmptyBorder(23, 7, 19, 7)));
-                }
-                @Override public void mouseExited(java.awt.event.MouseEvent e) {
-                    java.awt.Point punto = javax.swing.SwingUtilities.convertPoint(
-                            e.getComponent(), e.getPoint(), tarjeta);
-                    if (tarjeta.contains(punto)) return;
-                    actualizarPaletaAccesosCaja();
-                    tarjeta.setBorder(javax.swing.BorderFactory.createCompoundBorder(
-                            javax.swing.BorderFactory.createLineBorder(new java.awt.Color(80, 99, 113)),
-                            javax.swing.BorderFactory.createEmptyBorder(24, 8, 20, 8)));
-                    boton.setForeground(javax.swing.UIManager.getColor("Button.foreground"));
-                }
-            };
-            // Toda la superficie de la tarjeta ejecuta la misma acción del botón original.
-            java.awt.event.MouseAdapter abrirTarjeta = new java.awt.event.MouseAdapter() {
-                @Override public void mouseClicked(java.awt.event.MouseEvent e) {
-                    if (javax.swing.SwingUtilities.isLeftMouseButton(e) && boton.isEnabled()) {
-                        boton.doClick();
-                    }
-                }
-            };
-            for (javax.swing.JComponent area : new javax.swing.JComponent[]{tarjeta, icono, detalle, pie}) {
-                area.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-                area.addMouseListener(hover);
-                area.addMouseListener(abrirTarjeta);
-            }
-            boton.addMouseListener(hover);
-            panelAccesosCaja.add(tarjeta);
-            boton.addActionListener(e -> javax.swing.SwingUtilities.invokeLater(
-                    this::sincronizarVistaCaja));
+        for (JButton boton : new JButton[]{btnAbrirCaja, btnCerrarCaja, btnVentas,
+                btnCobros, btnCompras, btnPagosProveedores}) {
+            panelAccesosCaja.add(boton);
+            boton.addActionListener(e -> SwingUtilities.invokeLater(this::sincronizarVistaCaja));
         }
 
         panelOperacionesCaja = new javax.swing.JPanel();
@@ -290,7 +229,6 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         zonaCaja.add(panelAccesosCaja, "accesos");
         zonaCaja.add(panelOperacionesCaja, "operaciones");
         this.add(zonaCaja, java.awt.BorderLayout.CENTER);
-        actualizarPaletaAccesosCaja();
     }
 
     private void sincronizarVistaCaja() {
@@ -304,33 +242,290 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         zonaCaja.repaint();
     }
 
-    private void actualizarPaletaAccesosCaja() {
-        if (panelAccesosCaja == null) return;
-        java.awt.Color fondo = javax.swing.UIManager.getColor("Panel.background");
-        boolean oscuro = fondo == null || (fondo.getRed() * 299 + fondo.getGreen() * 587
-                + fondo.getBlue() * 114) / 1000 < 135;
-        java.awt.Color colorTarjeta = oscuro ? new java.awt.Color(38, 49, 61)
-                : new java.awt.Color(246, 248, 250);
-        java.awt.Color textoSecundario = oscuro ? new java.awt.Color(185, 195, 205)
-                : new java.awt.Color(83, 96, 110);
-        for (java.awt.Component componente : panelAccesosCaja.getComponents()) {
-            if (componente instanceof javax.swing.JPanel) {
-                componente.setBackground(colorTarjeta);
-                for (java.awt.Component hijo : ((javax.swing.JPanel) componente).getComponents()) {
-                    if (hijo instanceof javax.swing.JPanel) {
-                        for (java.awt.Component pie : ((javax.swing.JPanel) hijo).getComponents()) {
-                            if (pie instanceof javax.swing.JLabel) pie.setForeground(textoSecundario);
-                        }
-                    }
-                }
+    private final JCheckBox aplicarAjusteVenta = new JCheckBox();
+    private final JCheckBox financiarVenta = new JCheckBox("Cuenta corriente");
+    private final JLabel disponibilidadCuenta = new JLabel();
+    private BigDecimal margenVenta;
+    private BigDecimal saldoCuentaVenta;
+    private final JLabel resumenPago = new JLabel();
+    private JPanel detalleVenta;
+    private java.awt.CardLayout pasosVenta;
+
+    private void configurarVentaCompacta() {
+        pasosVenta = new java.awt.CardLayout();
+        jpRegistrarVentas.removeAll();
+        jpRegistrarVentas.setLayout(pasosVenta);
+
+        detalleVenta = new JPanel(new MigLayout("insets 12, fill, wrap", "[grow,fill]", "[][][grow,fill][][]"));
+        JPanel cliente = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][]"));
+        JButton buscarCliente = new JButton("Buscar");
+        JButton limpiarCliente = new JButton("Limpiar");
+        buscarCliente.addActionListener(e -> buscarClienteVenta());
+        limpiarCliente.addActionListener(e -> jcbClienteVenta.setSelectedIndex(0));
+        EstiloHibrido.botonesPrimarios(buscarCliente);
+        EstiloHibrido.botonesSecundarios(limpiarCliente);
+        cliente.add(lbCliente);
+        cliente.add(jcbClienteVenta, "hmin 34");
+        cliente.add(buscarCliente);
+        cliente.add(limpiarCliente);
+        detalleVenta.add(cliente, "growx");
+
+        JPanel productos = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][][65!,fill][]"));
+        JButton buscarProducto = new JButton("Buscar");
+        EstiloHibrido.botonesPrimarios(buscarProducto, btnConfirmarVenta, btnRegistrarVenta);
+        buscarProducto.addActionListener(e -> buscarProductoVenta());
+        productos.add(lbProducto);
+        productos.add(jcbProductoVenta, "hmin 34");
+        productos.add(buscarProducto);
+        productos.add(lbCantidad);
+        productos.add(txtCantidadVenta);
+        productos.add(btnAgregarProductoVenta);
+        detalleVenta.add(productos, "growx");
+        detalleVenta.add(scroll1, "grow, hmin 75");
+
+        JPanel totales = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][grow,fill][][grow,fill][][grow,fill]"));
+        totales.add(lbSubTotal);
+        totales.add(txtSubtotalVenta);
+        totales.add(lbDescuento);
+        totales.add(txtDescuentoVenta);
+        totales.add(lbIva);
+        totales.add(txtIvaVenta);
+        totales.add(lbTotal);
+        totales.add(txtTotalVenta);
+        detalleVenta.add(totales, "growx");
+
+        JPanel acciones = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        btnConfirmarVenta.setText("Ir a pagos");
+        acciones.add(btnLimpiarVenta);
+        acciones.add(btnConfirmarVenta);
+        detalleVenta.add(acciones, "growx");
+        jpRegistrarVentas.add(detalleVenta, "productos");
+
+        jpFormaDePago.removeAll();
+        jpFormaDePago.setLayout(new MigLayout("insets 12, fill, wrap", "[grow,fill]", "[][][][][grow,fill][][]"));
+        jpFormaDePago.add(lbFormaDePago1);
+        JPanel entrada = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][110!,fill][][]"));
+        entrada.add(lbFormaDePago);
+        entrada.add(jcbMetodoDePago, "hmin 34");
+        entrada.add(lbMontoDesc);
+        entrada.add(txtMontoFormaDePago);
+        entrada.add(btnAgregarMetodoPago);
+        entrada.add(financiarVenta);
+        jpFormaDePago.add(entrada, "growx");
+        jpFormaDePago.add(disponibilidadCuenta);
+        jpFormaDePago.add(aplicarAjusteVenta);
+        jpFormaDePago.add(scroll2, "grow, hmin 75");
+        jpFormaDePago.add(resumenPago);
+
+        JPanel botones = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        JButton volverProductos = new JButton("Volver a productos");
+        volverProductos.addActionListener(e -> {
+            btnLimpiarPagos.doClick();
+            financiarVenta.setSelected(false);
+            pasosVenta.show(jpRegistrarVentas, "productos");
+        });
+        botones.add(btnLimpiarPagos);
+        botones.add(volverProductos);
+        botones.add(btnRegistrarVenta);
+        jpFormaDePago.add(botones, "growx");
+        jpRegistrarVentas.add(jpFormaDePago, "pagos");
+        scroll2.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll2.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        tableVentas.setDefaultRenderer(Object.class, new TableGradientCell(-1));
+        tableFormaDePago.setDefaultRenderer(Object.class, new TableGradientCell(-1));
+        financiarVenta.addActionListener(e -> actualizarResumenPago());
+        jcbMetodoDePago.addActionListener(e -> actualizarOfertaAjuste());
+        tableFormaDePago.getModel().addTableModelListener(e ->
+                SwingUtilities.invokeLater(() -> {
+                    actualizarResumenPago();
+                    actualizarOfertaAjuste();
+                }));
+    }
+
+    private BigDecimal[] porcentajesMedioVenta(MetodoPagoItem medio) {
+        if (medio == null || medio.getIdMetodoPago() == null || medio.getIdMetodoPago() == 0) {
+            return new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO};
+        }
+        MetodoPago configurado = operandoMetodoPago.buscarPorId(medio.getIdMetodoPago());
+        BigDecimal porcentajeDescuento = configurado == null
+                ? BigDecimal.ZERO : configurado.getDescuentoPorcentaje();
+        BigDecimal porcentajeRecargo = configurado == null
+                ? BigDecimal.ZERO : configurado.getRecargoPorcentaje();
+        // Alias histórico de efectivo, hasta unificar los registros de configuración.
+        if ("efectivo".equalsIgnoreCase(medio.toString().trim())
+                && porcentajeDescuento.signum() == 0 && porcentajeRecargo.signum() == 0) {
+            MetodoPago alias = operandoMetodoPago.obtenerMetodoDePagoPorNombre("Pago Efectivo");
+            if (alias != null && alias.isActivo()) {
+                porcentajeDescuento = alias.getDescuentoPorcentaje();
+                porcentajeRecargo = alias.getRecargoPorcentaje();
             }
+        }
+        return new BigDecimal[]{porcentajeDescuento, porcentajeRecargo};
+    }
+
+    private void actualizarOfertaAjuste() {
+        aplicarAjusteVenta.setSelected(false);
+        aplicarAjusteVenta.setVisible(false);
+        if (!jpFormaDePago.isShowing() || tableFormaDePago.getRowCount() != 0
+                || txtTotalVenta.getText().isBlank()) return;
+        MetodoPagoItem medio = (MetodoPagoItem) jcbMetodoDePago.getSelectedItem();
+        BigDecimal[] porcentajes = porcentajesMedioVenta(medio);
+        if (porcentajes[0].signum() == 0 && porcentajes[1].signum() == 0) return;
+        BigDecimal total = MoneyUtil.parse(txtTotalVenta.getText());
+        BigDecimal descuento = total.multiply(porcentajes[0]).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal recargo = total.multiply(porcentajes[1]).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
+        aplicarAjusteVenta.setText("Aplicar al pagar el total · Descuento " + formatoPesos(descuento)
+                + " · Recargo " + formatoPesos(recargo) + " · A cobrar " + formatoPesos(total.subtract(descuento).add(recargo)));
+        aplicarAjusteVenta.setVisible(true);
+    }
+
+    private void consultarCuentaParaVenta() {
+        margenVenta = null;
+        saldoCuentaVenta = null;
+        Integer id = obtenerIdClienteVentaSeleccionado();
+        CuentaCorrienteControlador cuentas = new CuentaCorrienteControlador();
+        CuentaCorriente cuenta = id == null ? null : cuentas.buscarCuentaCorrientePorIdCliente(id);
+        if (cuenta == null) {
+            disponibilidadCuenta.setText("Cuenta corriente · El cliente no tiene una cuenta asignada");
+        } else if (cuenta.getEstado() == null || !cuenta.getEstado().trim().matches("(?i)activ[oa]")) {
+            disponibilidadCuenta.setText("Cuenta corriente · " + Objects.toString(cuenta.getEstado(), "Inactiva"));
+        } else {
+            saldoCuentaVenta = cuentas.obtenerSaldoReal(cuenta.getIdCuentaCorriente());
+            BigDecimal limite = Objects.requireNonNullElse(cuenta.getLimiteCredito(), BigDecimal.ZERO);
+            margenVenta = limite.add(saldoCuentaVenta).max(BigDecimal.ZERO);
+            disponibilidadCuenta.setText("Disponible en cuenta corriente " + formatoPesos(margenVenta));
         }
     }
 
-    @Override
-    public void updateUI() {
-        super.updateUI();
-        actualizarPaletaAccesosCaja();
+    private void actualizarResumenPago() {
+        if (!jpFormaDePago.isVisible() || txtTotalVenta.getText().isBlank()
+                || txtSaldoPendiente.getText().isBlank()) return;
+        BigDecimal pendiente = MoneyUtil.parse(txtSaldoPendiente.getText());
+        BigDecimal total = MoneyUtil.parse(txtTotalVenta.getText());
+        boolean financiable = margenVenta != null && pendiente.signum() > 0
+                && pendiente.compareTo(margenVenta) <= 0;
+        financiarVenta.setEnabled(financiable);
+        if (!financiable) financiarVenta.setSelected(false);
+        if (margenVenta != null) {
+            disponibilidadCuenta.setText("Disponible en cuenta corriente " + formatoPesos(margenVenta)
+                    + (pendiente.compareTo(margenVenta) > 0 ? " · El pendiente supera el disponible" : "")
+                    + (financiarVenta.isSelected()
+                            ? " · Saldo después de la venta " + formatoPesos(saldoCuentaVenta.subtract(pendiente))
+                            : ""));
+        }
+        resumenPago.setText("Total " + formatoPesos(total)
+                + "   |   Cobrado ahora " + formatoPesos(total.subtract(pendiente))
+                + (financiarVenta.isSelected() ? "   |   A cuenta corriente " : "   |   Pendiente ")
+                + formatoPesos(pendiente)
+                + (descuentoMetodoPagoVenta.signum() > 0
+                        ? "   |   Descuento del medio " + formatoPesos(descuentoMetodoPagoVenta) : "")
+                + (recargoMetodoPagoVenta.signum() > 0
+                        ? "   |   Recargo del medio " + formatoPesos(recargoMetodoPagoVenta) : ""));
+    }
+
+    private void buscarClienteVenta() {
+        List<Cliente> clientes = operandoCliente.buscarClientesActivos();
+        mostrarSelectorVenta("Buscar cliente", "Nombre, apellido o DNI",
+                new String[]{"Nombre", "Apellido", "DNI", "Teléfono"}, clientes.stream().map(c ->
+                        new Object[]{c.getPersona().getNombre(), c.getPersona().getApellido(),
+                            c.getPersona().getDni(), c.getPersona().getTelefono()}).toList(), fila -> {
+            Cliente cliente = clientes.get(fila);
+            seleccionarOAgregar(jcbClienteVenta, new ClienteItem(cliente.getIdCliente(),
+                    cliente.getPersona().getNombre() + " " + cliente.getPersona().getApellido()),
+                    ClienteItem::getIdCliente);
+        });
+    }
+
+    private void buscarProductoVenta() {
+        List<Producto> productos = operandoProducto.buscarProductosDisponiblesParaVenta();
+        mostrarSelectorVenta("Buscar producto", "Código o nombre",
+                new String[]{"Código", "Producto"}, productos.stream().map(p ->
+                        new Object[]{p.getCodigo(), p.getNombre()}).toList(), fila -> {
+            Producto producto = productos.get(fila);
+            seleccionarOAgregar(jcbProductoVenta, new ProductoItem(producto.getIdProducto(),
+                    producto.getCodigo() + " - " + producto.getNombre()), ProductoItem::getIdProducto);
+            SwingUtilities.invokeLater(txtCantidadVenta::requestFocusInWindow);
+        });
+    }
+
+    private <T> void seleccionarOAgregar(javax.swing.JComboBox<T> combo, T elemento,
+            java.util.function.Function<T, Integer> id) {
+        for (int i = 0; i < combo.getItemCount(); i++) {
+            if (Objects.equals(id.apply(combo.getItemAt(i)), id.apply(elemento))) {
+                combo.setSelectedIndex(i);
+                return;
+            }
+        }
+        combo.addItem(elemento);
+        combo.setSelectedItem(elemento);
+    }
+
+    private void mostrarSelectorVenta(String titulo, String ayuda, String[] columnas,
+            List<Object[]> filas, java.util.function.IntConsumer aceptar) {
+        JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this), titulo,
+                java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        JPanel cuerpo = new JPanel(new MigLayout("insets 14, fill, wrap", "[grow,fill]", "[][grow,fill][]"));
+        JTextField filtro = new JTextField();
+        filtro.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT, ayuda);
+        DefaultTableModel modelo = new DefaultTableModel(columnas, 0) {
+            @Override public boolean isCellEditable(int fila, int columna) { return false; }
+        };
+        filas.forEach(modelo::addRow);
+        JTable tabla = new JTable(modelo);
+        tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tabla.setRowHeight(32);
+        tabla.setDefaultRenderer(Object.class, new TableGradientCell(-1));
+        boolean buscarCodigo = "Código".equals(columnas[0]);
+        int[] columnasBusqueda = buscarCodigo ? new int[]{0, 1} : new int[]{0, 1, 2};
+        PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 8, columnasBusqueda);
+        paginas.preservarRenderizadoresPersonalizados();
+        filtro.setLayout(new java.awt.BorderLayout());
+        filtro.add(paginas.getBotonLimpiar(), java.awt.BorderLayout.EAST);
+        cuerpo.add(filtro, "hmin 34");
+        cuerpo.add(new JScrollPane(tabla), "w 650, h 285, grow");
+
+        JButton cancelar = new JButton("Cancelar");
+        JButton seleccionar = new JButton("Seleccionar");
+        EstiloHibrido.botonesSecundarios(cancelar);
+        EstiloHibrido.botonesPrimarios(seleccionar);
+        seleccionar.setEnabled(false);
+        tabla.getSelectionModel().addListSelectionListener(e -> seleccionar.setEnabled(tabla.getSelectedRow() >= 0));
+        cancelar.addActionListener(e -> dialogo.dispose());
+        seleccionar.addActionListener(e -> {
+            int fila = tabla.getSelectedRow();
+            if (fila >= 0) {
+                aceptar.accept(tabla.convertRowIndexToModel(fila));
+                dialogo.dispose();
+            }
+        });
+        tabla.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2 && tabla.rowAtPoint(e.getPoint()) >= 0) seleccionar.doClick();
+            }
+        });
+        filtro.addActionListener(e -> {
+            if (buscarCodigo && !filtro.getText().isBlank()) {
+                for (int fila = 0; fila < tabla.getRowCount(); fila++) {
+                    if (filtro.getText().strip().equalsIgnoreCase(Objects.toString(tabla.getValueAt(fila, 0), ""))) {
+                        tabla.setRowSelectionInterval(fila, fila);
+                        break;
+                    }
+                }
+            }
+            if (tabla.getRowCount() == 1) tabla.setRowSelectionInterval(0, 0);
+            seleccionar.doClick();
+        });
+        JPanel pie = new JPanel(new MigLayout("insets 0, fillx", "[grow][][]"));
+        pie.add(paginas.getControles(), "align center");
+        pie.add(cancelar);
+        pie.add(seleccionar);
+        cuerpo.add(pie, "growx");
+        dialogo.setContentPane(cuerpo);
+        dialogo.pack();
+        dialogo.setLocationRelativeTo(this);
+        SwingUtilities.invokeLater(filtro::requestFocusInWindow);
+        dialogo.setVisible(true);
     }
 
     /**
@@ -1857,7 +2052,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         jpRegistrarCompras.setVisible(false);
 
         jpRegistrarVentas.setVisible(true);
-        jpFormaDePago.setVisible(false);
+        pasosVenta.show(jpRegistrarVentas, "productos");
         this.revalidate();
         this.repaint();
         txtCantidadVenta.setText("1");
@@ -1984,16 +2179,13 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
     private void btnConfirmarVentaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnConfirmarVentaActionPerformed
         if (operandoTablas.isTableNotEmpty(tableVentas)) {
-                jpFormaDePago.setVisible(true);
-                btnLimpiarVenta.setEnabled(false);
-                btnConfirmarVenta.setEnabled(false);
-                String monto = txtTotalVenta.getText();
-                txtMontoFormaDePago.setText(MoneyUtil.format(MoneyUtil.parse(monto)));
-                jcbClienteVenta.setEnabled(false);
-                jcbProductoVenta.setEnabled(false);
-                txtCantidadVenta.setEnabled(false);
-                btnAgregarProductoVenta.setEnabled(false);
-                txtSaldoPendiente.setText(MoneyUtil.format(MoneyUtil.parse(monto)));
+            consultarCuentaParaVenta();
+            pasosVenta.show(jpRegistrarVentas, "pagos");
+            calcularSaldoFormaDePago();
+            txtMontoFormaDePago.setText(txtSaldoPendiente.getText());
+            actualizarResumenPago();
+            actualizarOfertaAjuste();
+            jcbMetodoDePago.requestFocusInWindow();
         } else {
             JOptionPane.showMessageDialog(this, "Debe agregar al menos un producto!");
         }
@@ -2034,20 +2226,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             // Solo se ajusta la venta completa, nunca un pago parcial o mixto.
             if (tableFormaDePago.getRowCount() == 0 && descuentoMetodoPagoVenta.signum() == 0
                     && recargoMetodoPagoVenta.signum() == 0) {
-                MetodoPago configurado = operandoMetodoPago.buscarPorId(mpSeleccionado.getIdMetodoPago());
-                BigDecimal porcentajeDescuento = configurado == null
-                        ? BigDecimal.ZERO : configurado.getDescuentoPorcentaje();
-                BigDecimal porcentajeRecargo = configurado == null
-                        ? BigDecimal.ZERO : configurado.getRecargoPorcentaje();
-                // Alias histórico de efectivo, hasta unificar los registros de configuración.
-                if ("efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim())
-                        && porcentajeDescuento.signum() == 0 && porcentajeRecargo.signum() == 0) {
-                    MetodoPago alias = operandoMetodoPago.obtenerMetodoDePagoPorNombre("Pago Efectivo");
-                    if (alias != null && alias.isActivo()) {
-                        porcentajeDescuento = alias.getDescuentoPorcentaje();
-                        porcentajeRecargo = alias.getRecargoPorcentaje();
-                    }
-                }
+                BigDecimal[] porcentajes = porcentajesMedioVenta(mpSeleccionado);
+                BigDecimal porcentajeDescuento = porcentajes[0];
+                BigDecimal porcentajeRecargo = porcentajes[1];
                 if (porcentajeDescuento.signum() > 0 || porcentajeRecargo.signum() > 0) {
                     BigDecimal totalOriginal = MoneyUtil.parse(txtTotalVenta.getText());
                     if (monto.compareTo(totalOriginal) >= 0) {
@@ -2059,19 +2240,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                         if (totalAjustado.signum() <= 0) {
                             throw new IllegalArgumentException("La configuración genera un total de venta inválido.");
                         }
-                        int respuestaAjuste = JOptionPane.showConfirmDialog(this,
-                                "Método: " + mpSeleccionado
-                                + "\nDescuento (" + porcentajeDescuento.stripTrailingZeros().toPlainString()
-                                + " %): $ " + MoneyUtil.format(descuento)
-                                + "\nRecargo (" + porcentajeRecargo.stripTrailingZeros().toPlainString()
-                                + " %): $ " + MoneyUtil.format(recargo)
-                                + "\nTotal original: $ " + MoneyUtil.format(totalOriginal)
-                                + "\nTotal ajustado: $ " + MoneyUtil.format(totalAjustado)
-                                + "\n\n¿Desea aplicar estos porcentajes?",
-                                "Ajuste por método de pago", JOptionPane.YES_NO_OPTION,
-                                JOptionPane.QUESTION_MESSAGE);
-                        if (respuestaAjuste == JOptionPane.CLOSED_OPTION) return;
-                        if (respuestaAjuste == JOptionPane.YES_OPTION) {
+                        if (aplicarAjusteVenta.isSelected()) {
                             descuentoMetodoPagoVenta = descuento;
                             recargoMetodoPagoVenta = recargo;
                             txtTotalVenta.setText(formatoPesos(totalAjustado));
@@ -2143,7 +2312,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         // Si no se distribuyó el cobro en varios medios, tomar el medio
         // seleccionado directamente sin exigir pulsar "Agregar".
         DefaultTableModel pagosRegistrados = (DefaultTableModel) tableFormaDePago.getModel();
-        if (pagosRegistrados.getRowCount() == 0) {
+        if (!financiarVenta.isSelected() && pagosRegistrados.getRowCount() == 0) {
             MetodoPagoItem seleccionado = (MetodoPagoItem) jcbMetodoDePago.getSelectedItem();
             BigDecimal importeIngresado;
             try {
@@ -2171,6 +2340,10 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         }
         BigDecimal montoACuenta = BigDecimal.ZERO;
         if (pendiente.signum() > 0) {
+            if (!financiarVenta.isSelected()) {
+                JOptionPane.showMessageDialog(this, "Completá el pago o elegí Cuenta corriente si está disponible.");
+                return;
+            }
             if (idCliente == null) {
                 JOptionPane.showMessageDialog(this, "La venta tiene un saldo pendiente de $ " + MoneyUtil.format(pendiente) + ". Complete el pago para continuar.", "Venta", JOptionPane.WARNING_MESSAGE);
                 return;
@@ -2187,16 +2360,12 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                         + MoneyUtil.formatStandard(margen), "Cuenta Corriente", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            int financiar = JOptionPane.showConfirmDialog(this,
-                    "Queda un saldo de $" + MoneyUtil.format(pendiente)
-                    + ".\n¿Registrar este importe como deuda en Cuenta Corriente?",
-                    "Financiar saldo", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-            if (financiar != JOptionPane.YES_OPTION) return;
             montoACuenta = pendiente;
         }
 
+        actualizarResumenPago();
         int respuesta = JOptionPane.showConfirmDialog(
-                this, "¿Desea finalizar el recibo y registrar la venta?",
+                this, resumenPago.getText() + "\n¿Registrar la venta?",
                 "Confirmar recibo",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE
@@ -2209,8 +2378,12 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 // persistirRecibo ya muestra el error
                 return;
             }
+            Long idReciboRegistrado = ultimoIdReciboRegistrado != null
+                    ? ultimoIdReciboRegistrado : recibo.getIdRecibo();
+            reiniciarFormulario();
             respuesta = JOptionPane.showConfirmDialog(
-                    this, "¿Desea imprimir el comprobante?",
+                    this, "Venta registrada. Comprobante N.º " + idReciboRegistrado
+                            + ". ¿Desea abrirlo?",
                     "Visualización e Impresión",
                     JOptionPane.YES_NO_OPTION,
                     JOptionPane.WARNING_MESSAGE
@@ -2218,7 +2391,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
             if (respuesta == JOptionPane.YES_OPTION) {
                 try {
-                    Long idReciboLong = (ultimoIdReciboRegistrado != null) ? ultimoIdReciboRegistrado : recibo.getIdRecibo();
+                    Long idReciboLong = idReciboRegistrado;
                     if (idReciboLong == null) {
                         throw new IllegalStateException("No se obtuvo el ID del recibo registrado.");
                     }
@@ -2226,12 +2399,10 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                     AuditoriaLogger.evento("RECIBO_IMPRESION", "idRecibo=" + idReciboLong, usuario);
                     generarReporte(idRecibo);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(this, "No se pudo imprimir el recibo: " + ex.getMessage(), "Impresión", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, "La venta quedó registrada. No se pudo abrir el comprobante: " + ex.getMessage(), "Impresión", JOptionPane.ERROR_MESSAGE);
                 }
             }
 
-            // Stock se descuenta de forma atómica dentro de CajaRegistradoraTxService (etapa 1)
-            reiniciarFormulario();
         }
     }//GEN-LAST:event_btnRegistrarVentaActionPerformed
 
@@ -2915,7 +3086,6 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         } catch (Exception ignore) {
         }
 
-        JOptionPane.showMessageDialog(this, "Recibo registrado con éxito.");
         return true;
     }
 
@@ -3020,7 +3190,7 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
 
     private void reiniciarFormulario() {
         jpRegistrarVentas.setVisible(false);
-        jpFormaDePago.setVisible(false);
+        pasosVenta.show(jpRegistrarVentas, "productos");
         btnConfirmarVenta.setEnabled(true);
         btnLimpiarVenta.setEnabled(true);
         tableVentas.setEnabled(true);
@@ -3057,7 +3227,9 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
         productoAVender = new VentaProducto();
         recibo = new Recibo();
         ultimoIdReciboRegistrado = null;
-
+        financiarVenta.setSelected(false);
+        resumenPago.setText("");
+        sincronizarVistaCaja();
     }
 
     private void cargarDatosComboBoxes() {
