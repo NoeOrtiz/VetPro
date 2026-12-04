@@ -348,7 +348,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     }
 
     private final JCheckBox aplicarAjusteVenta = new JCheckBox();
-    private final JCheckBox financiarVenta = new JCheckBox("Cuenta corriente");
+    private final JCheckBox financiarVenta = new JCheckBox("Cargar el saldo pendiente a cuenta corriente");
     private final JLabel disponibilidadCuenta = new JLabel();
     private BigDecimal margenVenta;
     private BigDecimal saldoCuentaVenta;
@@ -357,6 +357,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private java.awt.CardLayout pasosVenta;
 
     private void configurarVentaCompacta() {
+        String alturaControl = "h 34px!";
         pasosVenta = new java.awt.CardLayout();
         jpRegistrarVentas.removeAll();
         jpRegistrarVentas.setLayout(pasosVenta);
@@ -370,9 +371,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         EstiloHibrido.botonesPrimarios(buscarCliente);
         EstiloHibrido.botonesSecundarios(limpiarCliente);
         cliente.add(lbCliente);
-        cliente.add(jcbClienteVenta, "hmin 34");
-        cliente.add(buscarCliente);
-        cliente.add(limpiarCliente);
+        cliente.add(jcbClienteVenta, alturaControl);
+        cliente.add(buscarCliente, alturaControl);
+        cliente.add(limpiarCliente, alturaControl);
         detalleVenta.add(cliente, "growx");
 
         JPanel productos = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][][65!,fill][]"));
@@ -380,58 +381,62 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         EstiloHibrido.botonesPrimarios(buscarProducto, btnConfirmarVenta, btnRegistrarVenta);
         buscarProducto.addActionListener(e -> buscarProductoVenta());
         productos.add(lbProducto);
-        productos.add(jcbProductoVenta, "hmin 34");
-        productos.add(buscarProducto);
+        productos.add(jcbProductoVenta, alturaControl);
+        productos.add(buscarProducto, alturaControl);
         productos.add(lbCantidad);
-        productos.add(txtCantidadVenta);
-        productos.add(btnAgregarProductoVenta);
+        productos.add(txtCantidadVenta, alturaControl);
+        productos.add(btnAgregarProductoVenta, alturaControl);
         detalleVenta.add(productos, "growx");
         detalleVenta.add(scroll1, "grow, hmin 75");
 
         JPanel totales = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][grow,fill][][grow,fill][][grow,fill]"));
         totales.add(lbSubTotal);
-        totales.add(txtSubtotalVenta);
+        totales.add(txtSubtotalVenta, alturaControl);
         totales.add(lbDescuento);
-        totales.add(txtDescuentoVenta);
+        totales.add(txtDescuentoVenta, alturaControl);
         totales.add(lbIva);
-        totales.add(txtIvaVenta);
+        totales.add(txtIvaVenta, alturaControl);
         totales.add(lbTotal);
-        totales.add(txtTotalVenta);
+        totales.add(txtTotalVenta, alturaControl);
         detalleVenta.add(totales, "growx");
 
-        JPanel acciones = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        JPanel acciones = new JPanel(new MigLayout("insets 0, fillx", "[grow][][]"));
         btnConfirmarVenta.setText("Ir a pagos");
-        acciones.add(btnLimpiarVenta);
-        acciones.add(btnConfirmarVenta);
+        acciones.add(btnLimpiarVenta, "skip, " + alturaControl);
+        acciones.add(btnConfirmarVenta, alturaControl);
         detalleVenta.add(acciones, "growx");
         jpRegistrarVentas.add(detalleVenta, "productos");
 
         jpFormaDePago.removeAll();
-        jpFormaDePago.setLayout(new MigLayout("insets 12, fill, wrap", "[grow,fill]", "[][][][][grow,fill][][]"));
+        jpFormaDePago.setLayout(new MigLayout("insets 12, fill, wrap", "[grow,fill]", "[][][][grow,fill][][]"));
         jpFormaDePago.add(lbFormaDePago1);
-        JPanel entrada = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][110!,fill][][]"));
+        JPanel entrada = new JPanel(new MigLayout("insets 0, fillx", "[][180:230:280,fill][][105:120:140,fill][]"));
         entrada.add(lbFormaDePago);
-        entrada.add(jcbMetodoDePago, "hmin 34");
+        entrada.add(jcbMetodoDePago, alturaControl);
         entrada.add(lbMontoDesc);
-        entrada.add(txtMontoFormaDePago);
-        entrada.add(btnAgregarMetodoPago);
-        entrada.add(financiarVenta);
+        entrada.add(txtMontoFormaDePago, alturaControl);
+        entrada.add(btnAgregarMetodoPago, alturaControl);
         jpFormaDePago.add(entrada, "growx");
-        jpFormaDePago.add(disponibilidadCuenta);
         jpFormaDePago.add(aplicarAjusteVenta);
         jpFormaDePago.add(scroll2, "grow, hmin 75");
-        jpFormaDePago.add(resumenPago);
+        JPanel saldo = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill]"));
+        saldo.add(resumenPago);
+        JPanel cuenta = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill]"));
+        cuenta.add(financiarVenta, alturaControl);
+        cuenta.add(disponibilidadCuenta);
+        saldo.add(cuenta);
+        jpFormaDePago.add(saldo);
 
-        JPanel botones = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        JPanel botones = new JPanel(new MigLayout("insets 0, fillx", "[grow][][][]"));
         JButton volverProductos = new JButton("Volver a productos");
         volverProductos.addActionListener(e -> {
             btnLimpiarPagos.doClick();
             financiarVenta.setSelected(false);
             pasosVenta.show(jpRegistrarVentas, "productos");
         });
-        botones.add(btnLimpiarPagos);
-        botones.add(volverProductos);
-        botones.add(btnRegistrarVenta);
+        botones.add(btnLimpiarPagos, "skip, " + alturaControl);
+        botones.add(volverProductos, alturaControl);
+        botones.add(btnRegistrarVenta, alturaControl);
         jpFormaDePago.add(botones, "growx");
         jpRegistrarVentas.add(jpFormaDePago, "pagos");
         scroll2.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
