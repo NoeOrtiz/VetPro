@@ -151,6 +151,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private java.awt.CardLayout vistasCaja;
     private javax.swing.JButton btnVolverCaja;
 
+    private final JLabel efectivoDisponibleCaja = new JLabel();
+
     private void configurarAccesosCaja() {
         // Reorganizar componentes existentes FUERA del código generado de NetBeans.
         // Los botones mantienen sus ActionListeners, permisos y validaciones.
@@ -163,7 +165,13 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         jpHadear.setLayout(new java.awt.BorderLayout());
         jpHadear.add(lbCajaRegistradora, java.awt.BorderLayout.WEST);
         cabeceraCaja.add(jpHadear);
-        cabeceraCaja.add(jpInfoCaja);
+        JPanel informacionCaja = new JPanel(new java.awt.BorderLayout(12, 0));
+        informacionCaja.setOpaque(false);
+        informacionCaja.add(jpInfoCaja, java.awt.BorderLayout.CENTER);
+        efectivoDisponibleCaja.setFont(lblEstadoCaja.getFont().deriveFont(java.awt.Font.BOLD));
+        efectivoDisponibleCaja.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 12));
+        informacionCaja.add(efectivoDisponibleCaja, java.awt.BorderLayout.EAST);
+        cabeceraCaja.add(informacionCaja);
         this.add(cabeceraCaja, java.awt.BorderLayout.NORTH);
 
         panelAccesosCaja = new javax.swing.JPanel(new java.awt.GridLayout(2, 3, 16, 16));
@@ -528,7 +536,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                             : ""));
         }
         resumenPago.setText("Total " + formatoPesos(total)
-                + "   |   Cobrado ahora " + formatoPesos(total.subtract(pendiente))
+                + "   |   Importe abonado " + formatoPesos(total.subtract(pendiente))
                 + (financiarVenta.isSelected() ? "   |   A cuenta corriente " : "   |   Pendiente ")
                 + formatoPesos(pendiente)
                 + (descuentoMetodoPagoVenta.signum() > 0
@@ -2461,10 +2469,10 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
         actualizarResumenPago();
         int respuesta = JOptionPane.showConfirmDialog(
-                this, resumenPago.getText() + "\n¿Registrar la venta?",
-                "Confirmar recibo",
+                this, resumenPago.getText().replace("   |   ", "\n") + "\n\n¿Registrar la venta?",
+                "Confirmar venta",
                 JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE
+                JOptionPane.QUESTION_MESSAGE
         );
 
         if (respuesta == JOptionPane.YES_OPTION) {
@@ -2476,16 +2484,16 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             }
             Long idReciboRegistrado = ultimoIdReciboRegistrado != null
                     ? ultimoIdReciboRegistrado : recibo.getIdRecibo();
-            reiniciarFormulario();
-            respuesta = JOptionPane.showConfirmDialog(
-                    this, "Venta registrada. Comprobante N.º " + idReciboRegistrado
-                            + ". ¿Desea abrirlo?",
-                    "Visualización e Impresión",
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.WARNING_MESSAGE
+            reiniciarFormulario(true);
+            actualizarForm();
+            Object[] acciones = {"Abrir comprobante", "Continuar"};
+            respuesta = JOptionPane.showOptionDialog(
+                    this, "Venta registrada. Comprobante N.º " + idReciboRegistrado,
+                    "Venta registrada", JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.INFORMATION_MESSAGE, null, acciones, acciones[1]
             );
 
-            if (respuesta == JOptionPane.YES_OPTION) {
+            if (respuesta == 0) {
                 try {
                     Long idReciboLong = idReciboRegistrado;
                     if (idReciboLong == null) {
@@ -2578,6 +2586,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             String clave = "COBRO-CC-" + java.util.UUID.randomUUID();
             Integer idMov = cobroService.registrarPagoCuentaCorriente(cuenta.getIdCuentaCorriente(),
                     seleccionado.getIdMetodoPago(), monto, usuario, clave);
+            actualizarForm();
             JOptionPane.showMessageDialog(this, "Pago registrado correctamente.");
             txtMontoPagoCC.setText("");
             onClienteCCSeleccionado();
@@ -2822,6 +2831,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             CuentaCorrienteProveedorMovimientoDAO ccpMovDAO = new CuentaCorrienteProveedorMovimientoDAO();
 
             compraDAO.crearCompraConPagosReales(compra, pagos, montoCuentaCorriente, usuario, ccpDAO, ccpMovDAO);
+            actualizarForm();
 
             if (montoCuentaCorriente.signum() > 0 && sumaPagos.signum() > 0) {
                 JOptionPane.showMessageDialog(this, "Compra registrada con pago parcial. Saldo pendiente con el proveedor: $" + MoneyUtil.formatStandard(montoCuentaCorriente));
@@ -2959,6 +2969,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         try {
             String clave = "PPR-" + cc.getIdCuentaCorrienteProveedor() + "-" + System.currentTimeMillis();
             pagoProveedorService.registrarPago(cc.getIdCuentaCorrienteProveedor(), mp.getIdMetodoPago(), monto, usuario, clave);
+            actualizarForm();
             BigDecimal restante = cc.getSaldoActual().subtract(monto);
             JOptionPane.showMessageDialog(this, restante.signum() == 0 ? "Pago registrado. El proveedor quedó al día."
                     : "Pago registrado. Saldo adeudado restante: $" + MoneyUtil.formatStandard(restante));
@@ -3263,7 +3274,11 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
 }
 
     private void reiniciarFormulario() {
-        jpRegistrarVentas.setVisible(false);
+        reiniciarFormulario(false);
+    }
+
+    private void reiniciarFormulario(boolean continuarEnVentas) {
+        jpRegistrarVentas.setVisible(continuarEnVentas);
         pasosVenta.show(jpRegistrarVentas, "productos");
         btnConfirmarVenta.setEnabled(true);
         btnLimpiarVenta.setEnabled(true);
@@ -3390,7 +3405,18 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
     private void actualizarForm() {
         fechaHora();
         lblUsuario.setText(Application.getNombreApellidoUsuarioLogeado());
-        lblEstadoCaja.setText(operarCaja.estadoCaja());
+        String estado = operarCaja.estadoCaja();
+        lblEstadoCaja.setText(estado);
+        if (!"ABIERTA".equals(estado)) {
+            efectivoDisponibleCaja.setText("Efectivo disponible en caja: —");
+            return;
+        }
+        try {
+            BigDecimal disponible = operarCaja.obtenerEfectivoEsperadoSesionAbierta();
+            efectivoDisponibleCaja.setText("Efectivo disponible en caja: " + formatoPesos(disponible));
+        } catch (RuntimeException ex) {
+            efectivoDisponibleCaja.setText("Efectivo disponible en caja: sin datos");
+        }
     }
 
     private void fechaHora() {
