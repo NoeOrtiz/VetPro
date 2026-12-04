@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -16,6 +17,7 @@ import javax.swing.table.DefaultTableModel;
 import veterinaria.entidad.MetodoPago;
 import veterinaria.persistencia.MetodoPagoDAO;
 import veterinaria.util.ui.TableLayoutSupport;
+import veterinaria.servicio.ConfiguracionService;
 
 /**
  * Panel CRUD para Métodos de Pago.
@@ -64,6 +66,7 @@ public class PanelMetodosPago extends JPanel {
 
         JPanel top = new JPanel(new BorderLayout());
         top.add(titulo, BorderLayout.WEST);
+        top.add(crearPoliticaDescuentoEfectivo(), BorderLayout.EAST);
 
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         acciones.add(btnNuevo);
@@ -119,6 +122,29 @@ public class PanelMetodosPago extends JPanel {
         wireEvents();
         refrescarTabla();
         TableLayoutSupport.prepare(this);
+    }
+
+    private JPanel crearPoliticaDescuentoEfectivo() {
+        ConfiguracionService configuracion = new ConfiguracionService();
+        String clave = ConfiguracionService.KEY_VENTAS_DESCUENTO_EFECTIVO_PROPORCIONAL;
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JComboBox<String> politica = new JComboBox<>(new String[]{
+            "Solo pago íntegro en efectivo", "Proporcional al importe asignado a efectivo"
+        });
+        politica.setSelectedIndex(configuracion.getBoolean(clave, false) ? 1 : 0);
+        JButton guardar = new JButton("Guardar regla");
+        guardar.addActionListener(e -> {
+            boolean guardado = configuracion.setBoolean(clave, politica.getSelectedIndex() == 1,
+                    "Aplicar el descuento de efectivo al importe asignado en pagos mixtos");
+            JOptionPane.showMessageDialog(this,
+                    guardado ? "Regla de descuento guardada." : "No se pudo guardar la regla de descuento.",
+                    "Descuento en efectivo",
+                    guardado ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
+        });
+        panel.add(new JLabel("Descuento en efectivo:"));
+        panel.add(politica);
+        panel.add(guardar);
+        return panel;
     }
 
     private void wireEvents() {

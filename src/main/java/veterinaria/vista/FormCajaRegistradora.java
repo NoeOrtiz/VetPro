@@ -485,13 +485,31 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         return new BigDecimal[]{porcentajeDescuento, porcentajeRecargo};
     }
 
+    private boolean esEfectivo(MetodoPagoItem medio) {
+        return medio != null && ("efectivo".equalsIgnoreCase(medio.toString().trim())
+                || "pago efectivo".equalsIgnoreCase(medio.toString().trim()));
+    }
+
+    private boolean esDescuentoEfectivoProporcional(MetodoPagoItem medio, BigDecimal porcentaje) {
+        return esEfectivo(medio) && porcentaje.signum() > 0
+                && configService.getBoolean(ConfiguracionService.KEY_VENTAS_DESCUENTO_EFECTIVO_PROPORCIONAL, false);
+    }
+
     private void actualizarOfertaAjuste() {
         aplicarAjusteVenta.setSelected(false);
         aplicarAjusteVenta.setVisible(false);
-        if (!jpFormaDePago.isShowing() || tableFormaDePago.getRowCount() != 0
-                || txtTotalVenta.getText().isBlank()) return;
+        lbMontoDesc.setText("Monto:");
+        if (!jpFormaDePago.isShowing() || txtTotalVenta.getText().isBlank()) return;
         MetodoPagoItem medio = (MetodoPagoItem) jcbMetodoDePago.getSelectedItem();
         BigDecimal[] porcentajes = porcentajesMedioVenta(medio);
+        if (esDescuentoEfectivoProporcional(medio, porcentajes[0])) {
+            lbMontoDesc.setText("Importe asignado:");
+            aplicarAjusteVenta.setText("Aplicar " + porcentajes[0].stripTrailingZeros().toPlainString()
+                    + " % de descuento al importe asignado a efectivo");
+            aplicarAjusteVenta.setVisible(true);
+            return;
+        }
+        if (tableFormaDePago.getRowCount() != 0) return;
         if (porcentajes[0].signum() == 0 && porcentajes[1].signum() == 0) return;
         BigDecimal total = MoneyUtil.parse(txtTotalVenta.getText());
         BigDecimal descuento = total.multiply(porcentajes[0]).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
@@ -2347,10 +2365,31 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             if (monto == null || monto.signum() <= 0) {
                 throw new IllegalArgumentException("El monto debe ser mayor a 0.");
             }
+            BigDecimal[] porcentajes = aplicarAjusteVenta.isSelected()
+                    ? porcentajesMedioVenta(mpSeleccionado) : null;
+            if (porcentajes != null && esDescuentoEfectivoProporcional(mpSeleccionado, porcentajes[0])) {
+                if (monto.compareTo(pendiente) > 0) {
+                    throw new IllegalArgumentException("El importe asignado a efectivo supera el saldo pendiente.");
+                }
+                BigDecimal descuento = monto.multiply(porcentajes[0]).movePointLeft(2)
+                        .setScale(2, RoundingMode.HALF_UP);
+                BigDecimal cobro = monto.subtract(descuento);
+                if (cobro.signum() <= 0) {
+                    throw new IllegalArgumentException("El descuento debe dejar un importe a cobrar mayor a cero.");
+                }
+                BigDecimal total = MoneyUtil.parse(txtTotalVenta.getText()).subtract(descuento);
+                BigDecimal descuentos = MoneyUtil.parse(txtDescuentoVenta.getText()).add(descuento);
+                descuentoMetodoPagoVenta = descuentoMetodoPagoVenta.add(descuento);
+                txtTotalVenta.setText(formatoPesos(total));
+                txtDescuentoVenta.setText(formatoPesos(descuentos));
+                cargarMetodoPagoTabla(mpSeleccionado.toString(), cobro);
+                calcularSaldoFormaDePago();
+                actualizarResumenPago();
+                return;
+            }
             // El ajuste es opcional y solo corresponde a un pago que cubre toda la venta.
-            if (aplicarAjusteVenta.isSelected() && tableFormaDePago.getRowCount() == 0
+            if (porcentajes != null && tableFormaDePago.getRowCount() == 0
                     && monto.compareTo(pendiente) >= 0) {
-                BigDecimal[] porcentajes = porcentajesMedioVenta(mpSeleccionado);
                 BigDecimal descuento = pendiente.multiply(porcentajes[0])
                         .movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal recargo = pendiente.multiply(porcentajes[1])
@@ -2383,7 +2422,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                         + "\n\n¿Confirmar el cobro?",
                         "Calcular vuelto", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
                 if (confirmarVuelto != JOptionPane.YES_OPTION) {
-                    revertirDescuentoMetodoPago();
+                    if (tableFormaDePago.getRowCount() == 0) revertirDescuentoMetodoPago();
                     return;
                 }
                 // Registrar solo el importe aplicado a la venta, nunca el efectivo bruto recibido.
@@ -2393,7 +2432,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             calcularSaldoFormaDePago();
             actualizarResumenPago();
         } catch (Exception ex) {
-            revertirDescuentoMetodoPago();
+            if (tableFormaDePago.getRowCount() == 0) revertirDescuentoMetodoPago();
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Método de pago", JOptionPane.WARNING_MESSAGE);
         }
     }//GEN-LAST:event_btnAgregarMetodoPagoActionPerformed

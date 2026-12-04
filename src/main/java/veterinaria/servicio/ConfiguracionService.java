@@ -47,6 +47,8 @@ public class ConfiguracionService {
     public static final String KEY_VENTAS_PORC_GANANCIA_GLOBAL = "VENTAS_PORC_GANANCIA_GLOBAL";
     public static final int DEFAULT_VENTAS_PORC_GANANCIA_GLOBAL = 40;
 
+    public static final String KEY_VENTAS_DESCUENTO_EFECTIVO_PROPORCIONAL = "VENTAS_DESCUENTO_EFECTIVO_PROPORCIONAL";
+
     public static final String KEY_VENTAS_DECIMALES = "VENTAS_DECIMALES";
     public static final int DEFAULT_VENTAS_DECIMALES = 2;
 
