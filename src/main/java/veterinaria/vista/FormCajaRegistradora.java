@@ -2339,49 +2339,27 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             if (monto == null || monto.signum() <= 0) {
                 throw new IllegalArgumentException("El monto debe ser mayor a 0.");
             }
-            // Los porcentajes pertenecen al método configurado, no al producto.
-            // Solo se ajusta la venta completa, nunca un pago parcial o mixto.
-            if (tableFormaDePago.getRowCount() == 0 && descuentoMetodoPagoVenta.signum() == 0
-                    && recargoMetodoPagoVenta.signum() == 0) {
+            // El ajuste es opcional y solo corresponde a un pago que cubre toda la venta.
+            if (aplicarAjusteVenta.isSelected() && tableFormaDePago.getRowCount() == 0
+                    && monto.compareTo(pendiente) >= 0) {
                 BigDecimal[] porcentajes = porcentajesMedioVenta(mpSeleccionado);
-                BigDecimal porcentajeDescuento = porcentajes[0];
-                BigDecimal porcentajeRecargo = porcentajes[1];
-                if (porcentajeDescuento.signum() > 0 || porcentajeRecargo.signum() > 0) {
-                    BigDecimal totalOriginal = MoneyUtil.parse(txtTotalVenta.getText());
-                    if (monto.compareTo(totalOriginal) >= 0) {
-                        BigDecimal descuento = totalOriginal.multiply(porcentajeDescuento)
-                                .divide(new BigDecimal("100"), 2, java.math.RoundingMode.HALF_UP);
-                        BigDecimal recargo = totalOriginal.multiply(porcentajeRecargo)
-                                .divide(new BigDecimal("100"), 2, java.math.RoundingMode.HALF_UP);
-                        BigDecimal totalAjustado = totalOriginal.subtract(descuento).add(recargo);
-                        if (totalAjustado.signum() <= 0) {
-                            throw new IllegalArgumentException("La configuración genera un total de venta inválido.");
-                        }
-                        if (aplicarAjusteVenta.isSelected()) {
-                            descuentoMetodoPagoVenta = descuento;
-                            recargoMetodoPagoVenta = recargo;
-                            txtTotalVenta.setText(formatoPesos(totalAjustado));
-                            txtDescuentoVenta.setText(formatoPesos(
-                                    MoneyUtil.parse(txtDescuentoVenta.getText()).add(descuento)));
-                            pendiente = totalAjustado;
-                            boolean efectivo = "efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim())
-                                    || "pago efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim());
-                            if (!efectivo) {
-                                monto = totalAjustado;
-                                txtMontoFormaDePago.setText(MoneyUtil.format(monto));
-                            } else if (monto.compareTo(totalAjustado) < 0) {
-                                // El importe ingresado ya no cubre el nuevo total (recargo).
-                                monto = totalAjustado;
-                                txtMontoFormaDePago.setText(MoneyUtil.format(monto));
-                            }
-                        }
-                    } else {
-                        JOptionPane.showMessageDialog(this,
-                                "Los ajustes del método de pago solo se ofrecen cuando se cubre"
-                                + " el total de la venta. No se aplican a pagos parciales.",
-                                "Pago parcial", JOptionPane.INFORMATION_MESSAGE);
-                    }
+                BigDecimal descuento = pendiente.multiply(porcentajes[0])
+                        .movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
+                BigDecimal recargo = pendiente.multiply(porcentajes[1])
+                        .movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
+                BigDecimal totalAjustado = pendiente.subtract(descuento).add(recargo);
+                if (totalAjustado.signum() <= 0) {
+                    throw new IllegalArgumentException("La configuración genera un total de venta inválido.");
                 }
+                BigDecimal descuentoTotal = MoneyUtil.parse(txtDescuentoVenta.getText()).add(descuento);
+                descuentoMetodoPagoVenta = descuento;
+                recargoMetodoPagoVenta = recargo;
+                txtTotalVenta.setText(formatoPesos(totalAjustado));
+                txtDescuentoVenta.setText(formatoPesos(descuentoTotal));
+                pendiente = totalAjustado;
+                boolean pagoEfectivo = "efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim())
+                        || "pago efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim());
+                monto = pagoEfectivo ? monto.max(totalAjustado) : totalAjustado;
             }
             boolean esEfectivo = "efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim())
                     || "pago efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim());
@@ -2401,10 +2379,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                     return;
                 }
                 // Registrar solo el importe aplicado a la venta, nunca el efectivo bruto recibido.
-                txtMontoFormaDePago.setText(MoneyUtil.format(pendiente));
+                monto = pendiente;
             }
-            cargarMetodoPagoTabla(mpSeleccionado.toString());
+            cargarMetodoPagoTabla(mpSeleccionado.toString(), monto);
             calcularSaldoFormaDePago();
+            actualizarResumenPago();
         } catch (Exception ex) {
             revertirDescuentoMetodoPago();
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Método de pago", JOptionPane.WARNING_MESSAGE);
@@ -2458,7 +2437,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         BigDecimal montoACuenta = BigDecimal.ZERO;
         if (pendiente.signum() > 0) {
             if (!financiarVenta.isSelected()) {
-                JOptionPane.showMessageDialog(this, "Completá el pago o elegí Cuenta corriente si está disponible.");
+                JOptionPane.showMessageDialog(this, "Agregá otro medio de pago o marcá la opción para cargar el saldo pendiente a cuenta corriente.");
                 return;
             }
             if (idCliente == null) {
@@ -3039,14 +3018,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         }
     }
 
-    private void cargarMetodoPagoTabla(String metodoPagoCliente) {
-        Double monto;
-        try {
-            monto = MoneyUtil.parse(txtMontoFormaDePago.getText()).doubleValue();
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Monto inválido.");
-            return;
-        }
+    private void cargarMetodoPagoTabla(String metodoPagoCliente, BigDecimal monto) {
         String descripcion = "Método de pago: " + metodoPagoCliente;
         DefaultTableModel modelo = (DefaultTableModel) tableFormaDePago.getModel();
 
@@ -3058,7 +3030,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             if (metodoEnTabla.equals(metodoPagoCliente)) {
                 // Si el método de pago ya existe, actualiza el monto sumando el nuevo valor
                 BigDecimal montoActual = MoneyUtil.parse(String.valueOf(modelo.getValueAt(i, 1)));
-                modelo.setValueAt(MoneyUtil.format(montoActual.add(BigDecimal.valueOf(monto))), i, 1);
+                modelo.setValueAt(MoneyUtil.format(montoActual.add(monto)), i, 1);
                 metodoExistente = true;
                 break;
             }
@@ -3068,7 +3040,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         if (!metodoExistente) {
             Object[] fila = new Object[]{
                 metodoPagoCliente,
-                MoneyUtil.format(BigDecimal.valueOf(monto)),
+                MoneyUtil.format(monto),
                 descripcion
             };
             modelo.addRow(fila);
