@@ -166,14 +166,21 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         jpHadear.setLayout(new java.awt.BorderLayout());
         jpHadear.add(lbCajaRegistradora, java.awt.BorderLayout.WEST);
         cabeceraCaja.add(jpHadear);
-        JPanel informacionCaja = new JPanel(new java.awt.BorderLayout(12, 0));
+        JPanel informacionCaja = new JPanel(new java.awt.BorderLayout());
         informacionCaja.setOpaque(false);
-        jSeparator5.setVisible(false);
         informacionCaja.add(new javax.swing.JSeparator(), java.awt.BorderLayout.SOUTH);
-        informacionCaja.add(jpInfoCaja, java.awt.BorderLayout.CENTER);
+        jpInfoCaja.removeAll();
+        jpInfoCaja.setLayout(new MigLayout("insets 10 6 10 6", "[]6[]5[]18[]6[]18[]6[]18[]"));
+        jpInfoCaja.add(lbFechaDesc);
+        jpInfoCaja.add(lblFechaActual);
+        jpInfoCaja.add(lblHoraActual);
+        jpInfoCaja.add(lbUsuarioDesc);
+        jpInfoCaja.add(lblUsuario);
+        jpInfoCaja.add(lbEstadoCajaDesc);
+        jpInfoCaja.add(lblEstadoCaja);
         efectivoDisponibleCaja.setFont(lblEstadoCaja.getFont().deriveFont(java.awt.Font.BOLD));
-        efectivoDisponibleCaja.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 12));
-        informacionCaja.add(efectivoDisponibleCaja, java.awt.BorderLayout.EAST);
+        jpInfoCaja.add(efectivoDisponibleCaja);
+        informacionCaja.add(jpInfoCaja, java.awt.BorderLayout.CENTER);
         cabeceraCaja.add(informacionCaja);
         this.add(cabeceraCaja, java.awt.BorderLayout.NORTH);
 
@@ -390,7 +397,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         EstiloHibrido.botonesPrimarios(buscarCliente);
         EstiloHibrido.botonesSecundarios(limpiarCliente);
         cliente.add(lbCliente);
-        titularVenta.setEditable(false);
+        configurarCampoInformativo(titularVenta);
         cliente.add(titularVenta, alturaControl);
         cliente.add(buscarCliente, alturaControl);
         cliente.add(limpiarCliente, alturaControl);
@@ -401,7 +408,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         EstiloHibrido.botonesPrimarios(buscarProducto, btnConfirmarVenta, btnRegistrarVenta);
         buscarProducto.addActionListener(e -> buscarProductoVenta());
         productos.add(lbProducto);
-        productoVentaSeleccionado.setEditable(false);
+        configurarCampoInformativo(productoVentaSeleccionado);
         productoVentaSeleccionado.putClientProperty("JTextField.placeholderText", "Ningún producto seleccionado");
         productos.add(productoVentaSeleccionado, alturaControl);
         productos.add(buscarProducto, alturaControl);
@@ -811,11 +818,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         EstiloHibrido.tablaClientes(tableFormaDePago, -1);
 
         // Los totales los calcula la venta. No se editan ni se reformatean al salir del campo.
-        txtSaldoPendiente.setEditable(false);
-        txtSubtotalVenta.setEditable(false);
-        txtDescuentoVenta.setEditable(false);
-        txtIvaVenta.setEditable(false);
-        txtTotalVenta.setEditable(false);
+        configurarCampoInformativo(txtSaldoPendiente);
+        configurarCampoInformativo(txtSubtotalVenta);
+        configurarCampoInformativo(txtDescuentoVenta);
+        configurarCampoInformativo(txtIvaVenta);
+        configurarCampoInformativo(txtTotalVenta);
         normalizarEnFocusLost(txtIngresoCierreCaja);
         normalizarEnFocusLost(txtEgresosCierreCaja);
         normalizarEnFocusLost(txtTotalFacturaCompra);
@@ -878,53 +885,20 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
      * Se conserva la precisión decimal para los importes precargados
      * y para los pagos calculados por el sistema.
      */
+    private void configurarCampoInformativo(JTextField campo) {
+        campo.setEditable(false);
+        campo.setFocusable(false);
+        campo.setCursor(java.awt.Cursor.getDefaultCursor());
+    }
+
     private void configurarMontoVentaConFormatoAutomatico() {
         txtMontoFormaDePago.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusGained(java.awt.event.FocusEvent e) {
-                javax.swing.SwingUtilities.invokeLater(() -> txtMontoFormaDePago.selectAll());
-            }
-            @Override
-            public void focusLost(java.awt.event.FocusEvent e) {
-                try {
-                    txtMontoFormaDePago.setText(MoneyUtil.format(MoneyUtil.parse(txtMontoFormaDePago.getText())));
-                } catch (Exception ignore) {
-                    // El flujo de cobro valida los importes no numéricos.
-                }
+                SwingUtilities.invokeLater(() -> txtMontoFormaDePago.selectAll());
             }
         });
-        if (txtMontoFormaDePago.getDocument() instanceof AbstractDocument) {
-            ((AbstractDocument) txtMontoFormaDePago.getDocument()).setDocumentFilter(new DocumentFilter() {
-                @Override
-                public void insertString(FilterBypass fb, int offset, String text, AttributeSet attrs)
-                        throws BadLocationException {
-                    replace(fb, offset, 0, text, attrs);
-                }
-                @Override
-                public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
-                        throws BadLocationException {
-                    if (!txtMontoFormaDePago.isFocusOwner()) {
-                        super.replace(fb, offset, length, text, attrs);
-                        return;
-                    }
-                    String current = fb.getDocument().getText(0, fb.getDocument().getLength());
-                    String candidate = current.substring(0, offset) + (text == null ? "" : text)
-                            + current.substring(offset + length);
-                    // Solo los dígitos ingresados representan pesos; centavos fijos ,00.
-                    String digits = candidate.replaceAll("[^0-9]", "").replaceFirst("^0+(?!$)", "");
-                    if (digits.isEmpty()) digits = "0";
-                    BigDecimal pesos = new BigDecimal(digits);
-                    String formatted = MoneyUtil.format(pesos);
-                    fb.replace(0, fb.getDocument().getLength(), formatted, attrs);
-                    javax.swing.SwingUtilities.invokeLater(() ->
-                            txtMontoFormaDePago.setCaretPosition(txtMontoFormaDePago.getText().length()));
-                }
-                @Override
-                public void remove(FilterBypass fb, int offset, int length) throws BadLocationException {
-                    replace(fb, offset, length, "", null);
-                }
-            });
-        }
+        normalizarEnFocusLost(txtMontoFormaDePago);
     }
 
     private void aplicarFiltroMonetario(javax.swing.JTextField field) {
