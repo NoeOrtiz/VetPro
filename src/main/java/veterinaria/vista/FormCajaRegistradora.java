@@ -376,8 +376,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private BigDecimal margenVenta;
     private BigDecimal saldoCuentaVenta;
     private final JLabel indicacionPago = new JLabel();
-    private final JPanel tarjetasPago = new JPanel(new MigLayout("insets 0, fillx, wrap 3",
-            "[grow,fill][grow,fill][grow,fill]"));
+    private final JPanel tarjetasPago = new JPanel(new MigLayout("insets 0, fillx, wrap 6",
+            "[grow,fill][grow,fill][grow,fill][grow,fill][grow,fill][grow,fill]"));
     private final JLabel resumenPago = new JLabel();
     private JPanel detalleVenta;
     private java.awt.CardLayout pasosVenta;
@@ -446,13 +446,13 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         jpFormaDePago.add(lbFormaDePago1);
         jpFormaDePago.add(tarjetasPago, "growx");
         jpFormaDePago.add(indicacionPago);
-        JPanel entrada = new JPanel(new MigLayout("insets 0, fillx", "[][105:120:140,fill][]"));
+        JPanel entrada = new JPanel(new MigLayout("insets 0", "[pref!]8[120:140:160,fill]8[pref!]"));
         entrada.add(lbMontoDesc);
         txtMontoFormaDePago.putClientProperty("JTextField.leadingComponent", new JLabel(" $ "));
         entrada.add(txtMontoFormaDePago, alturaControl);
         btnAgregarMetodoPago.setText("Agregar pago");
         entrada.add(btnAgregarMetodoPago, alturaControl);
-        jpFormaDePago.add(entrada, "growx");
+        jpFormaDePago.add(entrada, "alignx left");
         jpFormaDePago.add(aplicarAjusteVenta);
         jpFormaDePago.add(scroll2, "grow, hmin 75");
         JPanel saldo = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill]"));
@@ -495,9 +495,21 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             MetodoPagoItem medio = jcbMetodoDePago.getItemAt(i);
             javax.swing.JToggleButton tarjeta = new javax.swing.JToggleButton(medio.toString());
             tarjeta.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+            tarjeta.setFont(tarjeta.getFont().deriveFont(java.awt.Font.BOLD));
+            String icono = esEfectivo(medio) ? "veterinaria/menu/icon/4.svg"
+                    : "veterinaria/icon/svg/ver_recibo.svg";
+            tarjeta.setIcon(new com.formdev.flatlaf.extras.FlatSVGIcon(icono, 18, 18));
+            tarjeta.setIconTextGap(8);
+            tarjeta.setToolTipText(medio.toString());
+            tarjeta.getModel().addChangeListener(e -> tarjeta.setBorder(tarjeta.isSelected()
+                    ? javax.swing.BorderFactory.createCompoundBorder(
+                            javax.swing.BorderFactory.createLineBorder(new java.awt.Color(126, 167, 100), 2),
+                            javax.swing.BorderFactory.createEmptyBorder(5, 7, 5, 7))
+                    : javax.swing.BorderFactory.createEmptyBorder(7, 9, 7, 9)));
+            tarjeta.setBorder(javax.swing.BorderFactory.createEmptyBorder(7, 9, 7, 9));
             tarjeta.addActionListener(e -> jcbMetodoDePago.setSelectedItem(medio));
             grupo.add(tarjeta);
-            tarjetasPago.add(tarjeta, "h 42px!");
+            tarjetasPago.add(tarjeta, "w 80:145, h 58px!");
             jcbMetodoDePago.addActionListener(e ->
                     tarjeta.setSelected(jcbMetodoDePago.getSelectedItem() == medio));
         }
@@ -816,6 +828,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         }
 
         EstiloHibrido.tablaClientes(tableFormaDePago, -1);
+        tableFormaDePago.getColumnModel().getColumn(0).setPreferredWidth(190);
+        tableFormaDePago.getColumnModel().getColumn(1).setPreferredWidth(120);
+        tableFormaDePago.getColumnModel().getColumn(2).setPreferredWidth(470);
 
         // Los totales los calcula la venta. No se editan ni se reformatean al salir del campo.
         configurarCampoInformativo(txtSaldoPendiente);
@@ -1549,7 +1564,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
             },
             new String [] {
-                "Metodo de Pago", "Monto", "Descripción"
+                "Medio de pago", "Importe", "Detalle del pago"
             }
         ) {
             boolean[] canEdit = new boolean [] {
@@ -2544,8 +2559,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             try {
                 BigDecimal entregado = MoneyUtil.parse(recibido.getText()).setScale(2, RoundingMode.UNNECESSARY);
                 if (entregado.compareTo(aCobrar) >= 0) {
-                    return "Recibido " + formatoPesos(entregado)
-                            + " · Vuelto " + formatoPesos(entregado.subtract(aCobrar));
+                    BigDecimal cambio = entregado.subtract(aCobrar);
+                    return cambio.signum() == 0 ? "Efectivo exacto"
+                            : "Recibido " + formatoPesos(entregado) + " · Vuelto " + formatoPesos(cambio);
                 }
             } catch (IllegalArgumentException | ArithmeticException ex) {
                 // El campo conserva el importe ingresado para corregirlo.
@@ -3255,7 +3271,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             Object[] fila = new Object[]{
                 metodoPagoCliente,
                 formatoPesos(monto),
-                descripcion
+                descripcion.isEmpty() ? "—" : descripcion
             };
             modelo.addRow(fila);
         }
