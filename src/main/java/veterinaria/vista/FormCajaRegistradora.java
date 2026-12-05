@@ -279,9 +279,14 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         }
 
         // Acción accesible durante el registro, sin alterar el formulario generado.
-        btnVolverCaja = new javax.swing.JButton("Cancelar venta");
+        btnVolverCaja = new javax.swing.JButton("Volver al menú de Caja");
         btnVolverCaja.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         btnVolverCaja.addActionListener(e -> {
+            if (tableVentas.getRowCount() > 0 || tableFormaDePago.getRowCount() > 0) {
+                if (!mostrarDialogoVenta("Salir de la venta",
+                        new JLabel("Se descartará la venta en curso."), "Seguir en la venta",
+                        "Volver al menú de Caja", null)) return;
+            }
             reiniciarFormulario();
             jpAperturaCaja.setVisible(false);
             jpCierreCaja.setVisible(false);
@@ -774,7 +779,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         cuerpo.add(pie, "growx");
         dialogo.setContentPane(cuerpo);
         dialogo.pack();
-        dialogo.setLocationRelativeTo(this);
+        dialogo.setLocationRelativeTo(dialogo.getOwner());
         SwingUtilities.invokeLater(filtro::requestFocusInWindow);
         dialogo.setVisible(true);
     }
@@ -2547,15 +2552,10 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         panel.add(recibido, "h 34px!");
         panel.add(new JLabel("Vuelto a entregar"));
         panel.add(vuelto);
-        Object[] opciones = {"Aceptar pago", "Cancelar"};
         while (true) {
-            SwingUtilities.invokeLater(() -> {
-                recibido.requestFocusInWindow();
-                recibido.selectAll();
-            });
-            int accion = JOptionPane.showOptionDialog(this, panel, "Agregar pago en efectivo",
-                    JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, opciones, opciones[0]);
-            if (accion != 0) return null;
+            if (!mostrarDialogoVenta("Agregar pago en efectivo", panel, "Cancelar", "Aceptar pago", recibido)) {
+                return null;
+            }
             try {
                 BigDecimal entregado = MoneyUtil.parse(recibido.getText()).setScale(2, RoundingMode.UNNECESSARY);
                 if (entregado.compareTo(aCobrar) >= 0) {
@@ -2640,7 +2640,6 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         }
 
         actualizarResumenPago();
-        int respuesta;
         if (revisarVenta()) {
             // Persistir recibo + items + métodos de pago + movimientos (CAJA / CUENTA CORRIENTE)
             // de forma ATÓMICA en una sola transacción.
@@ -2652,14 +2651,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                     ? ultimoIdReciboRegistrado : recibo.getIdRecibo();
             reiniciarFormulario(true);
             actualizarForm();
-            Object[] acciones = {"Abrir comprobante", "Continuar"};
-            respuesta = JOptionPane.showOptionDialog(
-                    this, mensajeVentaRegistrada(idReciboRegistrado),
-                    "Venta registrada", JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.INFORMATION_MESSAGE, null, acciones, acciones[1]
-            );
-
-            if (respuesta == 0) {
+            if (mostrarDialogoVenta("Venta registrada", mensajeVentaRegistrada(idReciboRegistrado),
+                    "Continuar", "Abrir comprobante", null)) {
                 try {
                     Long idReciboLong = idReciboRegistrado;
                     if (idReciboLong == null) {
@@ -2685,23 +2678,73 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         return panel;
     }
 
+    private boolean mostrarDialogoVenta(String titulo, java.awt.Component contenido,
+            String textoVolver, String textoConfirmar, JTextField campoInicial) {
+        java.awt.Window principal = SwingUtilities.getWindowAncestor(this);
+        JDialog dialogo = new JDialog(principal, titulo, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        JPanel panel = new JPanel(new MigLayout("insets 14, fill, wrap", "[grow,fill]", "[grow,fill][]"));
+        panel.add(contenido);
+        JPanel acciones = new JPanel(new MigLayout("insets 0", "[][]"));
+        JButton volver = new JButton(textoVolver);
+        JButton confirmar = new JButton(textoConfirmar);
+        EstiloHibrido.botonesSecundarios(volver);
+        EstiloHibrido.botonesPrimarios(confirmar);
+        acciones.add(volver, "h 34px!");
+        acciones.add(confirmar, "h 34px!");
+        panel.add(acciones, "alignx right");
+        boolean[] aceptado = {false};
+        volver.addActionListener(e -> dialogo.dispose());
+        confirmar.addActionListener(e -> {
+            aceptado[0] = true;
+            dialogo.dispose();
+        });
+        dialogo.getRootPane().registerKeyboardAction(e -> dialogo.dispose(),
+                javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialogo.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowOpened(java.awt.event.WindowEvent evento) {
+                if (campoInicial != null) {
+                    campoInicial.requestFocusInWindow();
+                    campoInicial.selectAll();
+                } else {
+                    volver.requestFocusInWindow();
+                }
+            }
+        });
+        dialogo.setContentPane(panel);
+        dialogo.pack();
+        dialogo.setLocationRelativeTo(principal);
+        dialogo.setVisible(true);
+        return aceptado[0];
+    }
+
     private boolean revisarVenta() {
-        JPanel panel = new JPanel(new MigLayout("insets 12, fillx, wrap", "[grow,fill]"));
+        JPanel panel = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill][pref!,top]"));
         JLabel titulo = new JLabel("Revisá tu venta");
         titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 22f));
-        panel.add(titulo);
-        panel.add(new JLabel("Cliente: " + titularVenta.getText()));
-        panel.add(new JLabel("Productos"));
-        int ancho = Math.max(320, Math.min(850, getWidth() - 100));
-        panel.add(tablaRevision(tableVentas, 1, 5, 6), "w " + ancho + "!");
-        panel.add(new JLabel("Pagos ingresados"));
-        panel.add(tablaRevision(tableFormaDePago, 0, 1, 2));
-        for (String dato : resumenPago.getText().split("   \\|   ")) {
-            panel.add(new JLabel(dato));
-        }
-        Object[] acciones = {"Volver a métodos de pago", "Confirmar venta"};
-        return JOptionPane.showOptionDialog(this, panel, "Revisar y confirmar venta",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, acciones, acciones[0]) == 1;
+        panel.add(titulo, "span");
+        panel.add(new JLabel("Cliente: " + titularVenta.getText()), "span");
+
+        JPanel detalle = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill]"));
+        detalle.add(new JLabel("Productos"));
+        int ancho = Math.max(310, Math.min(600, getWidth() - 330));
+        detalle.add(tablaRevision(tableVentas, 1, 5, 6), "w " + ancho + "!");
+        detalle.add(new JLabel("Pagos ingresados"));
+        detalle.add(tablaRevision(tableFormaDePago, 0, 1, 2));
+        panel.add(detalle, "aligny top");
+
+        JPanel resumen = new JPanel(new MigLayout("insets 12, wrap"));
+        resumen.setBorder(javax.swing.BorderFactory.createLineBorder(Objects.requireNonNullElse(javax.swing.UIManager.getColor("Separator.foreground"), java.awt.Color.GRAY)));
+        JLabel total = new JLabel(formatoPesos(MoneyUtil.parse(txtTotalVenta.getText())));
+        total.setFont(total.getFont().deriveFont(java.awt.Font.BOLD, 21f));
+        resumen.add(new JLabel("Total de la venta"));
+        resumen.add(total);
+        String[] datos = resumenPago.getText().split("   \\|   ");
+        for (int i = 1; i < datos.length; i++) resumen.add(new JLabel(datos[i]));
+        panel.add(resumen);
+        return mostrarDialogoVenta("Revisar y confirmar venta", panel,
+                "Volver a métodos de pago", "Confirmar venta", null);
     }
 
     private JScrollPane tablaRevision(JTable origen, int... columnas) {
