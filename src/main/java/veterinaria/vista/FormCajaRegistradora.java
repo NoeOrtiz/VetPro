@@ -167,6 +167,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         cabeceraCaja.add(jpHadear);
         JPanel informacionCaja = new JPanel(new java.awt.BorderLayout(12, 0));
         informacionCaja.setOpaque(false);
+        jSeparator5.setVisible(false);
+        informacionCaja.add(new javax.swing.JSeparator(), java.awt.BorderLayout.SOUTH);
         informacionCaja.add(jpInfoCaja, java.awt.BorderLayout.CENTER);
         efectivoDisponibleCaja.setFont(lblEstadoCaja.getFont().deriveFont(java.awt.Font.BOLD));
         efectivoDisponibleCaja.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 12));
@@ -357,6 +359,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
     private final JTextField titularVenta = new JTextField("Consumidor Final");
     private Integer clienteVentaId;
+    private final JTextField productoVentaSeleccionado = new JTextField();
+    private Integer productoVentaId;
 
     private final JCheckBox aplicarAjusteVenta = new JCheckBox();
     private final JCheckBox financiarVenta = new JCheckBox("Cargar el saldo pendiente a cuenta corriente");
@@ -388,13 +392,19 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         cliente.add(limpiarCliente, alturaControl);
         detalleVenta.add(cliente, "growx");
 
-        JPanel productos = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][][65!,fill][]"));
+        JPanel productos = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][][][65!,fill][]"));
         JButton buscarProducto = new JButton("Buscar");
         EstiloHibrido.botonesPrimarios(buscarProducto, btnConfirmarVenta, btnRegistrarVenta);
         buscarProducto.addActionListener(e -> buscarProductoVenta());
         productos.add(lbProducto);
-        productos.add(jcbProductoVenta, alturaControl);
+        productoVentaSeleccionado.setEditable(false);
+        productoVentaSeleccionado.putClientProperty("JTextField.placeholderText", "Ningún producto seleccionado");
+        productos.add(productoVentaSeleccionado, alturaControl);
         productos.add(buscarProducto, alturaControl);
+        JButton limpiarProducto = new JButton("Limpiar");
+        EstiloHibrido.botonesSecundarios(limpiarProducto);
+        limpiarProducto.addActionListener(e -> restablecerProductoVenta());
+        productos.add(limpiarProducto, alturaControl);
         productos.add(lbCantidad);
         productos.add(txtCantidadVenta, alturaControl);
         productos.add(btnAgregarProductoVenta, alturaControl);
@@ -426,6 +436,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         entrada.add(lbFormaDePago);
         entrada.add(jcbMetodoDePago, alturaControl);
         entrada.add(lbMontoDesc);
+        txtMontoFormaDePago.putClientProperty("JTextField.leadingComponent", new JLabel(" $ "));
         entrada.add(txtMontoFormaDePago, alturaControl);
         entrada.add(btnAgregarMetodoPago, alturaControl);
         jpFormaDePago.add(entrada, "growx");
@@ -568,7 +579,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         mostrarSelectorVenta("Buscar cliente", "Nombre, apellido o DNI",
                 new String[]{"Nombre", "Apellido", "DNI", "Teléfono"}, clientes.stream().map(c ->
                         new Object[]{c.getPersona().getNombre(), c.getPersona().getApellido(),
-                            c.getPersona().getDni(), c.getPersona().getTelefono()}).toList(), fila -> {
+                            c.getPersona().getDni(), c.getPersona().getTelefono()}).toList(), List.of(), fila -> {
             Cliente cliente = clientes.get(fila);
             clienteVentaId = cliente.getIdCliente();
             titularVenta.setText(cliente.getPersona().getNombre() + " " + cliente.getPersona().getApellido());
@@ -578,33 +589,44 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private void buscarProductoVenta() {
         List<Producto> productos = operandoProducto.buscarProductosDisponiblesParaVenta();
         mostrarSelectorVenta("Buscar producto", "Código o nombre",
-                new String[]{"Código", "Producto"}, productos.stream().map(p ->
-                        new Object[]{p.getCodigo(), p.getNombre()}).toList(), fila -> {
-            Producto producto = productos.get(fila);
-            seleccionarOAgregar(jcbProductoVenta, new ProductoItem(producto.getIdProducto(),
-                    producto.getCodigo() + " - " + producto.getNombre()), ProductoItem::getIdProducto);
+                new String[]{"Código", "Producto", "Rubro", "Stock", "Precio unitario"},
+                productos.stream().map(p -> new Object[]{p.getCodigo(), p.getNombre(),
+                        p.getRubro(), p.getStock(), precioSinDescuento(p)}).toList(),
+                productos, fila -> {
+            Producto seleccionado = productos.get(fila);
+            productoVentaId = seleccionado.getIdProducto();
+            productoVentaSeleccionado.setText(seleccionado.getCodigo() + " - " + seleccionado.getNombre());
             SwingUtilities.invokeLater(txtCantidadVenta::requestFocusInWindow);
         });
     }
 
-    private <T> void seleccionarOAgregar(javax.swing.JComboBox<T> combo, T elemento,
-            java.util.function.Function<T, Integer> id) {
-        for (int i = 0; i < combo.getItemCount(); i++) {
-            if (Objects.equals(id.apply(combo.getItemAt(i)), id.apply(elemento))) {
-                combo.setSelectedIndex(i);
-                return;
-            }
+    private String precioSinDescuento(Producto producto) {
+        try {
+            VentaProducto valores = new VentaProducto();
+            calcularMontosProductoUnitario(valores, producto, 1, false);
+            return formatoPesos(valores.getMontoTotalUnitario());
+        } catch (IllegalArgumentException ex) {
+            return "—";
         }
-        combo.addItem(elemento);
-        combo.setSelectedItem(elemento);
+    }
+
+    private void restablecerProductoVenta() {
+        productoVentaId = null;
+        productoVentaSeleccionado.setText("");
+        txtCantidadVenta.setText("1");
+    }
+
+    private String proveedorDeProducto(Producto producto) {
+        Proveedor proveedor = producto.getProveedor();
+        return proveedor == null ? "" : Objects.toString(proveedor.getRazonSocial(), "");
     }
 
     private void mostrarSelectorVenta(String titulo, String ayuda, String[] columnas,
-            List<Object[]> filas, java.util.function.IntConsumer aceptar) {
+            List<Object[]> filas, List<Producto> productos, java.util.function.IntConsumer aceptar) {
         JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this), titulo,
                 java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        JPanel cuerpo = new JPanel(new MigLayout("insets 14, fill, wrap", "[grow,fill]", "[][grow,fill][]"));
+        JPanel cuerpo = new JPanel(new MigLayout("insets 14, fill, wrap", "[grow,fill]", (columnas.length == 5 ? "[][][][grow,fill][]" : "[][grow,fill][]")));
         JTextField filtro = new JTextField();
         filtro.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT, ayuda);
         DefaultTableModel modelo = new DefaultTableModel(columnas, 0) {
@@ -622,8 +644,43 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         paginas.preservarRenderizadoresPersonalizados();
         filtro.setLayout(new java.awt.BorderLayout());
         filtro.add(paginas.getBotonLimpiar(), java.awt.BorderLayout.EAST);
-        cuerpo.add(filtro, "h 34px!");
-        cuerpo.add(new JScrollPane(tabla), "w 650, h 285, grow");
+        if (buscarCodigo) {
+            JPanel busqueda = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][]"));
+            JButton buscar = new JButton("Buscar");
+            EstiloHibrido.botonesSecundarios(buscar);
+            buscar.addActionListener(e -> paginas.actualizar());
+            busqueda.add(new JLabel("Código o nombre:"));
+            busqueda.add(filtro, "h 34px!");
+            busqueda.add(buscar, "h 34px!");
+            cuerpo.add(busqueda, "growx");
+            JPanel filtros = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][grow,fill]"));
+            javax.swing.JComboBox<String> rubro = new javax.swing.JComboBox<>();
+            javax.swing.JComboBox<String> proveedor = new javax.swing.JComboBox<>();
+            rubro.addItem("Todos");
+            proveedor.addItem("Todos");
+            productos.stream().map(Producto::getRubro).filter(Objects::nonNull)
+                    .filter(r -> !r.isBlank()).distinct().sorted().forEach(rubro::addItem);
+            productos.stream().map(this::proveedorDeProducto).filter(n -> !n.isBlank())
+                    .distinct().sorted().forEach(proveedor::addItem);
+            Runnable filtrar = () -> paginas.establecerFiltroAdicional(fila -> {
+                Producto p = productos.get(fila);
+                return (rubro.getSelectedIndex() == 0 || Objects.equals(rubro.getSelectedItem(), p.getRubro()))
+                        && (proveedor.getSelectedIndex() == 0
+                            || Objects.equals(proveedor.getSelectedItem(), proveedorDeProducto(p)));
+            });
+            rubro.addActionListener(e -> filtrar.run());
+            proveedor.addActionListener(e -> filtrar.run());
+            filtros.add(new JLabel("Rubro:"));
+            filtros.add(rubro, "h 34px!");
+            filtros.add(new JLabel("Proveedor:"));
+            filtros.add(proveedor, "h 34px!");
+            cuerpo.add(filtros, "growx");
+            cuerpo.add(new JLabel("Solo productos disponibles. Precio unitario antes de descuentos."));
+        } else {
+            cuerpo.add(filtro, "h 34px!");
+        }
+        cuerpo.add(new JScrollPane(tabla), buscarCodigo ? "w 560:760, h 175:250, grow" : "w 650, h 285, grow");
+        if (buscarCodigo) paginas.activarTamanoAdaptable();
 
         JButton cancelar = new JButton("Cancelar");
         JButton seleccionar = new JButton("Seleccionar");
@@ -694,7 +751,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 super.getTableCellRendererComponent(tabla, valor, seleccionado, foco, fila, columna);
                 setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
                 setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 9, 0, 9));
-                if (valor instanceof Number && columna != 5) {
+                if (valor instanceof Number && columna != 5 && columna != 7) {
                     setText(formatoPesos(BigDecimal.valueOf(((Number) valor).doubleValue())));
                 }
                 return this;
@@ -718,12 +775,12 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
         EstiloHibrido.tablaClientes(tableFormaDePago, -1);
 
-        // Campos calculados (solo lectura) que luego se vuelven a parsear: asegurar estándar
-        normalizarEnFocusLost(txtSaldoPendiente);
-        normalizarEnFocusLost(txtSubtotalVenta);
-        normalizarEnFocusLost(txtDescuentoVenta);
-        normalizarEnFocusLost(txtIvaVenta);
-        normalizarEnFocusLost(txtTotalVenta);
+        // Los totales los calcula la venta. No se editan ni se reformatean al salir del campo.
+        txtSaldoPendiente.setEditable(false);
+        txtSubtotalVenta.setEditable(false);
+        txtDescuentoVenta.setEditable(false);
+        txtIvaVenta.setEditable(false);
+        txtTotalVenta.setEditable(false);
         normalizarEnFocusLost(txtIngresoCierreCaja);
         normalizarEnFocusLost(txtEgresosCierreCaja);
         normalizarEnFocusLost(txtTotalFacturaCompra);
@@ -1431,11 +1488,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
             },
             new String [] {
-                "Código", "Producto", "Precio Unit. s/IVA", "IVA ($)", "Descuento ($)", "Cantidad", "Total"
+                "Código", "Producto", "Precio Unit. s/IVA", "IVA ($)", "Descuento ($)", "Cantidad", "Total", "Stock"
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                false, false, false, false, false, false, false
+                false, false, false, false, false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
@@ -2349,7 +2406,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         listaProductosAVender = new ArrayList<>();
         productoAVender = new VentaProducto();
         restablecerClienteVenta();
-        jcbProductoVenta.setSelectedIndex(0);
+        restablecerProductoVenta();
         tableVentas.setEnabled(false);
     }//GEN-LAST:event_btnLimpiarVentaActionPerformed
 
@@ -2404,9 +2461,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 txtTotalVenta.setText(formatoPesos(totalAjustado));
                 txtDescuentoVenta.setText(formatoPesos(descuentoTotal));
                 pendiente = totalAjustado;
-                boolean pagoEfectivo = "efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim())
-                        || "pago efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim());
-                monto = pagoEfectivo ? monto.max(totalAjustado) : totalAjustado;
+                // El importe ingresado cubre la venta. Con el ajuste se cobra el total neto.
+                monto = totalAjustado;
             }
             boolean esEfectivo = "efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim())
                     || "pago efectivo".equalsIgnoreCase(mpSeleccionado.toString().trim());
@@ -3018,11 +3074,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     }
 
     private Integer obtenerIdProductoSeleccionado() {
-        ProductoItem item = (ProductoItem) jcbProductoVenta.getSelectedItem();
-        if (item == null || item.getIdProducto() == null || item.getIdProducto() == 0) {
-            return null;
-        }
-        return item.getIdProducto();
+        return productoVentaId;
     }
 
     private Integer obtenerIdClienteVentaSeleccionado() {
@@ -3080,7 +3132,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             if (metodoEnTabla.equals(metodoPagoCliente)) {
                 // Si el método de pago ya existe, actualiza el monto sumando el nuevo valor
                 BigDecimal montoActual = MoneyUtil.parse(String.valueOf(modelo.getValueAt(i, 1)));
-                modelo.setValueAt(MoneyUtil.format(montoActual.add(monto)), i, 1);
+                modelo.setValueAt(formatoPesos(montoActual.add(monto)), i, 1);
                 metodoExistente = true;
                 break;
             }
@@ -3090,7 +3142,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         if (!metodoExistente) {
             Object[] fila = new Object[]{
                 metodoPagoCliente,
-                MoneyUtil.format(monto),
+                formatoPesos(monto),
                 descripcion
             };
             modelo.addRow(fila);
@@ -3324,10 +3376,7 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
         tableVentas.setEnabled(true);
         txtCantidadVenta.setEnabled(true);
         btnAgregarProductoVenta.setEnabled(true);
-        jcbProductoVenta.setEnabled(true);
-        if (jcbProductoVenta.getItemCount() > 0) {
-            jcbProductoVenta.setSelectedIndex(0);
-        }
+        restablecerProductoVenta();
         restablecerClienteVenta();
         if (jcbClienteCobro.getItemCount() > 0) {
             jcbClienteCobro.setSelectedIndex(0);
@@ -3359,11 +3408,8 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
 
     private void cargarDatosComboBoxes() {
         List<Cliente> listaClientes = operandoCliente.buscarTodosLosClientes();
-        List<Producto> listaProductos = operandoProducto.buscarProductosDisponiblesParaVenta();
         ClienteItem clienteItem = new ClienteItem(0, "Consumidor Final");
         jcbClienteCobro.addItem(clienteItem);
-        ProductoItem productoItem = new ProductoItem(0, "Seleccionar Producto");
-        jcbProductoVenta.addItem(productoItem);
 
         for (Cliente cliente : listaClientes) {
             String nombreApellido = cliente.getPersona().getNombre() + " " + cliente.getPersona().getApellido();
@@ -3371,12 +3417,6 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
             jcbClienteCobro.addItem(clienteItem);
         }
 
-
-        for (Producto producto : listaProductos) {
-            String nombre = producto.getCodigo() + " - " + producto.getNombre();
-            productoItem = new ProductoItem(producto.getIdProducto(), nombre);
-            jcbProductoVenta.addItem(productoItem);
-        }
 
         // Cargar Proveedores (Compras)
         List<Proveedor> listaProveedores = operandoProveedor.buscarTodosLosProveedores();
@@ -3502,7 +3542,12 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
             throw new IllegalArgumentException("No se encontró el producto seleccionado.");
         }
 
-        productoAVender.setIdProducto(idProducto);
+        calcularMontosProductoUnitario(productoAVender, producto, cantidadVenta, aplicarDescuento);
+    }
+
+    private void calcularMontosProductoUnitario(VentaProducto productoAVender, Producto producto,
+            int cantidadVenta, boolean aplicarDescuento) {
+        productoAVender.setIdProducto(producto.getIdProducto());
         productoAVender.setCantidadProducto(cantidadVenta);
 
         // Precio base
@@ -3619,7 +3664,8 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
                 formatoPesos(totalIva),
                 formatoPesos(totalDescuento),
                 productoCarga.getCantidadProducto(),
-                formatoPesos(totalProducto)
+                formatoPesos(totalProducto),
+                producto.getStock()
             };
 
             modelo.addRow(fila);
