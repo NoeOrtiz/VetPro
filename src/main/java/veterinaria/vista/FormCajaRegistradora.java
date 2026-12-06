@@ -402,7 +402,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         EstiloHibrido.botonesSutiles(limpiarCliente, btnLimpiarVenta, btnLimpiarPagos);
         cliente.putClientProperty("FlatLaf.styleClass", "tarjeta");
         JLabel tituloCliente = new JLabel("Cliente");
-        tituloCliente.setFont(tituloCliente.getFont().deriveFont(java.awt.Font.BOLD));
+        tituloCliente.putClientProperty("FlatLaf.styleClass", "seccion");
         cliente.add(tituloCliente, "span, wrap");
         cliente.add(lbCliente, "span, wrap");
         configurarCampoInformativo(titularVenta);
@@ -419,7 +419,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         buscarProducto.addActionListener(e -> buscarProductoVenta());
         productos.putClientProperty("FlatLaf.styleClass", "tarjeta");
         JLabel tituloProductos = new JLabel("Productos");
-        tituloProductos.setFont(tituloProductos.getFont().deriveFont(java.awt.Font.BOLD));
+        tituloProductos.putClientProperty("FlatLaf.styleClass", "seccion");
         productos.add(tituloProductos, "span, wrap");
         productos.add(lbProducto, "span 3");
         productos.add(lbCantidad, "span 2, wrap");
