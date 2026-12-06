@@ -32,7 +32,7 @@ public class Menu extends JPanel {
     private final SesionUsuario sesion = Application.getSesionUsuario();
 
     private final String menuItems[][] = {
-        {"HOME"}, // 0
+        {"Inicio"}, // 0
         {"USUARIO", "Gestión de Usuario"}, // 1
         {"CLIENTE", "Gestión de Cliente"}, // 2
         {"MASCOTA", "Gestión de Mascota", "Consultas", "Historia Clínica"}, // 3
