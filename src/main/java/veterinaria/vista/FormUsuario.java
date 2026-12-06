@@ -71,7 +71,7 @@ public class FormUsuario extends javax.swing.JPanel {
     public FormUsuario() {
         initComponents();
         veterinaria.util.ui.EstiloHibrido.superficies(jpDatosPersonales, jpAcceso, jpDatosCuenta, jpListaUsuarios);
-        veterinaria.util.ui.EstiloHibrido.titulos(lbDatosPersonales, lbDatosDeCuenta, lblGestionUsuarios);
+        veterinaria.util.ui.EstiloHibrido.titulos(lbDatosPersonales, lbDatosDeCuenta);
         // Centramos cualquier contenido o icono que se cargue
         // Centramos cualquier contenido o icono que se cargue
        // lbFotoPerfil.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
@@ -628,6 +628,7 @@ public class FormUsuario extends javax.swing.JPanel {
         table.setMinimumSize(new java.awt.Dimension(848, 220));
         // La altura de la JTable debe depender de todas las filas, no de un valor fijo.
         table.getTableHeader().setReorderingAllowed(false);
+        table.setFillsViewportHeight(true);
         scroll.setViewportView(table);
         scroll.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
         scroll.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -853,7 +854,8 @@ public class FormUsuario extends javax.swing.JPanel {
 
     /** Iconos SVG y estilos visuales sin cambiar los ActionListener de VetPRO. */
     private void aplicarEstiloVisualUsuarios() {
-        veterinaria.util.ui.EstiloHibrido.titulos(lblGestionUsuarios, jLabel2);
+        lblGestionUsuarios.putClientProperty("FlatLaf.styleClass", "titulo");
+        jLabel2.putClientProperty("FlatLaf.styleClass", "titulo");
         veterinaria.util.ui.EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
         veterinaria.util.ui.EstiloHibrido.botonesSecundarios(
                 btnVerFicha, btnEditar, btnImprimir, btnImprimirLista);
@@ -1133,7 +1135,6 @@ public class FormUsuario extends javax.swing.JPanel {
         btnCancelarSeleccion.setEnabled(haySeleccion);
         actualizarTextoEstadoSeleccionado();
 
-        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll, haySeleccion);
         String estilo = "Reactivar".equals(btnEliminar.getText()) ? "reactivar" : "desactivar";
         if (!estilo.equals(ultimoEstiloAccionUsuario)) {
             if ("reactivar".equals(estilo)) {
@@ -1946,7 +1947,7 @@ public class FormUsuario extends javax.swing.JPanel {
         javax.swing.JPanel personales = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
                 "insets 0, fillx, wrap 2, gapx 14, gapy 10",
                 "[grow,fill][grow,fill]",
-                "[52!][52!][52!]"));
+                "[][][]"));
         personales.setOpaque(false);
         personales.add(campoUsuario(lbNombre, txtNombre));
         personales.add(campoUsuario(lbApellido, txtApellido));
@@ -1998,15 +1999,12 @@ public class FormUsuario extends javax.swing.JPanel {
         jpDatosCuenta.setLayout(new net.miginfocom.swing.MigLayout(
                 "insets 0, fillx, wrap 2, gapx 14, gapy 9",
                 "[grow,fill][grow,fill]",
-                "[52!][52!]"));
+                "[][]"));
         jpDatosCuenta.setOpaque(false);
         jpDatosCuenta.add(campoUsuario(lbRol, jcbRol));
         jpDatosCuenta.add(campoUsuario(lbNombreUsuario, txtUsuario));
-        javax.swing.JPanel clave = new javax.swing.JPanel(new java.awt.BorderLayout(6, 0));
-        clave.setOpaque(false);
-        clave.add(txtContraseña, java.awt.BorderLayout.CENTER);
-        clave.add(btnVerContrasena, java.awt.BorderLayout.EAST);
-        jpDatosCuenta.add(campoUsuario(lbDireccion1, clave));
+        txtContraseña.putClientProperty("JTextField.trailingComponent", btnVerContrasena);
+        jpDatosCuenta.add(campoUsuario(lbDireccion1, txtContraseña));
         javax.swing.JLabel info = new javax.swing.JLabel(
                 "Usá al menos 8 caracteres, una mayúscula, un número y un símbolo. La contraseña se cambiará al ingresar.");
         java.awt.Color atenuado = javax.swing.UIManager.getColor("App.muted.foreground");
@@ -2065,9 +2063,9 @@ public class FormUsuario extends javax.swing.JPanel {
         javax.swing.JPanel campo = new javax.swing.JPanel(new java.awt.BorderLayout(0, 4));
         campo.setOpaque(false);
         campo.add(rotulo, java.awt.BorderLayout.NORTH);
-        // Altura consistente de 32px para todos los campos y el selector de rol.
-        control.setPreferredSize(new java.awt.Dimension(
-                Math.max(135, control.getPreferredSize().width), 32));
+        int alto = com.formdev.flatlaf.util.UIScale.scale(
+                veterinaria.util.ui.EstiloHibrido.ALTO_BOTON_ACCION);
+        control.setPreferredSize(new java.awt.Dimension(control.getPreferredSize().width, alto));
         campo.add(control, java.awt.BorderLayout.CENTER);
         return campo;
     }
