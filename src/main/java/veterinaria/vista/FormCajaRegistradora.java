@@ -392,26 +392,37 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         jpRegistrarVentas.removeAll();
         jpRegistrarVentas.setLayout(pasosVenta);
 
-        detalleVenta = new JPanel(new MigLayout("insets 12, fill, wrap", "[grow,fill]", "[][][grow,fill][][]"));
-        JPanel cliente = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][]"));
+        detalleVenta = new JPanel(new MigLayout("insets 12, fill, wrap, gapy 10", "[grow,fill]", "[][grow,fill][][]"));
+        JPanel cliente = new JPanel(new MigLayout("insets 12 16, fillx, gapx 8", "[grow,fill][][]"));
         JButton buscarCliente = new JButton("Buscar");
         JButton limpiarCliente = new JButton("Limpiar");
         buscarCliente.addActionListener(e -> buscarClienteVenta());
         limpiarCliente.addActionListener(e -> restablecerClienteVenta());
         EstiloHibrido.botonesPrimarios(buscarCliente);
         EstiloHibrido.botonesSutiles(limpiarCliente, btnLimpiarVenta, btnLimpiarPagos);
-        cliente.add(lbCliente);
+        cliente.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel tituloCliente = new JLabel("Cliente");
+        tituloCliente.setFont(tituloCliente.getFont().deriveFont(java.awt.Font.BOLD));
+        cliente.add(tituloCliente, "span, wrap");
+        cliente.add(lbCliente, "span, wrap");
         configurarCampoInformativo(titularVenta);
         cliente.add(titularVenta, alturaControl);
         cliente.add(buscarCliente, alturaControl);
         cliente.add(limpiarCliente, alturaControl);
         detalleVenta.add(cliente, "growx");
 
-        JPanel productos = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][][][65!,fill][]"));
+        JPanel productos = new JPanel(new MigLayout("insets 12 16, fill, gapx 8",
+                "[grow,fill][][][64:100:180,grow,fill][]", "[][][][grow,fill]"));
         JButton buscarProducto = new JButton("Buscar");
         EstiloHibrido.botonesPrimarios(buscarProducto, btnConfirmarVenta, btnRegistrarVenta);
+        EstiloHibrido.iconosBoton("buscar.svg", buscarCliente, buscarProducto);
         buscarProducto.addActionListener(e -> buscarProductoVenta());
-        productos.add(lbProducto);
+        productos.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel tituloProductos = new JLabel("Productos");
+        tituloProductos.setFont(tituloProductos.getFont().deriveFont(java.awt.Font.BOLD));
+        productos.add(tituloProductos, "span, wrap");
+        productos.add(lbProducto, "span 3");
+        productos.add(lbCantidad, "span 2, wrap");
         configurarCampoInformativo(productoVentaSeleccionado);
         productoVentaSeleccionado.putClientProperty("JTextField.placeholderText", "Ningún producto seleccionado");
         productos.add(productoVentaSeleccionado, alturaControl);
@@ -422,11 +433,10 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 btnLimpiarVenta, btnLimpiarPagos);
         limpiarProducto.addActionListener(e -> restablecerProductoVenta());
         productos.add(limpiarProducto, alturaControl);
-        productos.add(lbCantidad);
         productos.add(txtCantidadVenta, alturaControl);
-        productos.add(btnAgregarProductoVenta, alturaControl);
-        detalleVenta.add(productos, "growx");
-        detalleVenta.add(scroll1, "grow, hmin 75");
+        productos.add(btnAgregarProductoVenta, alturaControl + ", wrap");
+        productos.add(scroll1, "span, grow, gaptop 8, hmin 75");
+        detalleVenta.add(productos, "grow");
 
         JPanel totales = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][grow,fill][][grow,fill][][grow,fill]"));
         totales.add(lbSubTotal);
