@@ -40,7 +40,8 @@ class MenuUsuariosEsteticaTest {
         assertTrue(u.contains("EstiloHibrido.tablaClientes(table, 9)"));
         assertTrue(u.contains("new int[]{7, 6}"));
         assertTrue(u.contains("paginacionCompartida.activarBusquedaPorPrefijo()"));
-        assertTrue(u.contains("[52!][52!][52!]"));
+        assertTrue(u.contains("campoUsuario(lbNombre, txtNombre)"));
+        assertTrue(u.contains("campoUsuario(lbEmail, txtEmail)"));
         assertTrue(u.contains("new java.awt.Dimension(780, 253)"));
     }
 
