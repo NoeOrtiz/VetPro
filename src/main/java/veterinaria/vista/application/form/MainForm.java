@@ -88,6 +88,7 @@ public class MainForm extends JLayeredPane {
         menuButton = new JButton();
         menuButton.putClientProperty(FlatClientProperties.STYLE, ""
                 + "background:$Menu.button.background;"
+                + "arc:999;"
                 + "focusWidth:0;"
                 + "innerFocusWidth:0");
         menuButton.addActionListener((ActionEvent e) -> {
@@ -702,15 +703,14 @@ public class MainForm extends JLayeredPane {
                 int menuWidth = UIScale.scale(menu.isMenuFull() ? menu.getMenuMaxWidth() : menu.getMenuMinWidth());
                 int menuX = ltr ? x : x + width - menuWidth;
                 menu.setBounds(menuX, y, menuWidth, height);
-                int menuButtonWidth = menuButton.getPreferredSize().width;
-                int menuButtonHeight = menuButton.getPreferredSize().height;
+                int menuButtonSize = UIScale.scale(30);
                 int menubX;
                 if (ltr) {
-                    menubX = (int) (x + menuWidth - (menuButtonWidth * (menu.isMenuFull() ? 0.5f : 0.3f)));
+                    menubX = (int) (x + menuWidth - (menuButtonSize * (menu.isMenuFull() ? 0.5f : 0.3f)));
                 } else {
-                    menubX = (int) (menuX - (menuButtonWidth * (menu.isMenuFull() ? 0.5f : 0.7f)));
+                    menubX = (int) (menuX - (menuButtonSize * (menu.isMenuFull() ? 0.5f : 0.7f)));
                 }
-                menuButton.setBounds(menubX, UIScale.scale(30), menuButtonWidth, menuButtonHeight);
+                menuButton.setBounds(menubX, UIScale.scale(30), menuButtonSize, menuButtonSize);
                 int gap = UIScale.scale(5);
                 int bodyWidth = width - menuWidth - gap;
                 int bodyHeight = height;
