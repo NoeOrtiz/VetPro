@@ -77,7 +77,7 @@ public class MenuItem extends JPanel {
 
         // Mapea el nombre principal del menú a su respectivo nombre de archivo o número de icono original
         String iconName = switch (menus[0].toUpperCase()) {
-            case "HOME" ->
+            case "INICIO" ->
                 "0";
             case "USUARIO" ->
                 "1";
