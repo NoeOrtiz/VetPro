@@ -57,7 +57,8 @@ class ClientesHomeEsteticaTest {
         assertTrue(source.contains("acceso(\"Agenda / Calendario\""));
         assertTrue(source.contains("acceso(\"Pacientes (Fichas)\""));
         assertTrue(source.contains("acceso(\"Caja\""));
-        assertTrue(source.contains("hibridoAcceso"));
+        assertTrue(source.contains("b.setContentAreaFilled(false)"));
+        assertTrue(source.contains("fondo.fillRoundRect("));
     }
 
     @Test
