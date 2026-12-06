@@ -1005,7 +1005,23 @@ public class FormUsuario extends javax.swing.JPanel {
         // ni botón de impresión fuera de su fila.
         jpListaUsuarios.removeAll();
         jpListaUsuarios.setLayout(new java.awt.BorderLayout(0, 4));
-        jpListaUsuarios.add(scroll, java.awt.BorderLayout.CENTER);
+        javax.swing.JPanel marcoTabla = new javax.swing.JPanel(new java.awt.BorderLayout()) {
+            @Override
+            protected void paintChildren(java.awt.Graphics graphics) {
+                java.awt.Graphics2D recorte = (java.awt.Graphics2D) graphics.create();
+                try {
+                    int arco = com.formdev.flatlaf.util.UIScale.scale(10);
+                    recorte.clip(new java.awt.geom.RoundRectangle2D.Float(
+                            0, 0, getWidth(), getHeight(), arco, arco));
+                    super.paintChildren(recorte);
+                } finally {
+                    recorte.dispose();
+                }
+            }
+        };
+        marcoTabla.setOpaque(false);
+        marcoTabla.add(scroll, java.awt.BorderLayout.CENTER);
+        jpListaUsuarios.add(marcoTabla, java.awt.BorderLayout.CENTER);
 
         paginacionCompartida = veterinaria.util.GestorTablas.paginar(
                 table, txtBusqueda,
