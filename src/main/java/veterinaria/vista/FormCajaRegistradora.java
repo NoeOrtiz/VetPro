@@ -2861,7 +2861,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     }
 
     private boolean revisarVenta() {
-        JPanel panel = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill][pref!,top]"));
+        JPanel panel = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill][pref!]"));
         JLabel titulo = new JLabel("Revisá tu venta");
         titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 22f));
         panel.add(titulo, "span");
@@ -2888,7 +2888,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         }
         String[] datos = resumenPago.getText().split("   \\|   ");
         for (int i = 1; i < datos.length; i++) resumen.add(new JLabel(datos[i]));
-        panel.add(resumen);
+        panel.add(resumen, "aligny top");
         return mostrarDialogoVenta("Revisar y confirmar venta", panel,
                 "Volver a métodos de pago", "Confirmar venta", null);
     }
