@@ -630,6 +630,9 @@ public class FormUsuario extends javax.swing.JPanel {
         table.getTableHeader().setReorderingAllowed(false);
         table.setFillsViewportHeight(true);
         scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        scroll.setViewportBorder(null);
+        scroll.setBackground(table.getBackground());
+        scroll.getViewport().setBackground(table.getBackground());
         scroll.setViewportView(table);
         scroll.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
         scroll.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -1004,7 +1007,7 @@ public class FormUsuario extends javax.swing.JPanel {
         // El listado queda bajo la barra de acciones: sin encabezados duplicados
         // ni botón de impresión fuera de su fila.
         jpListaUsuarios.removeAll();
-        jpListaUsuarios.setLayout(new java.awt.BorderLayout(0, 4));
+        jpListaUsuarios.setLayout(new java.awt.BorderLayout(0, 10));
         javax.swing.JLayer<javax.swing.JScrollPane> marcoTabla = new javax.swing.JLayer<>(
                 scroll, new javax.swing.plaf.LayerUI<javax.swing.JScrollPane>() {
                     @Override
@@ -1013,8 +1016,9 @@ public class FormUsuario extends javax.swing.JPanel {
                         try {
                             int arco = com.formdev.flatlaf.util.UIScale.scale(12);
                             java.awt.Shape limiteOriginal = recorte.getClip();
-                            recorte.clip(new java.awt.geom.RoundRectangle2D.Float(
-                                    0, 0, capa.getWidth(), capa.getHeight(), arco, arco));
+                            java.awt.geom.RoundRectangle2D contorno = new java.awt.geom.RoundRectangle2D.Float(
+                                    0.5f, 0.5f, capa.getWidth() - 1f, capa.getHeight() - 1f, arco, arco);
+                            recorte.clip(contorno);
                             super.paint(recorte, capa);
 
                             java.awt.Color borde = javax.swing.UIManager.getColor("App.borderColor");
@@ -1022,10 +1026,9 @@ public class FormUsuario extends javax.swing.JPanel {
                                 recorte.setClip(limiteOriginal);
                                 recorte.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
                                         java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                                recorte.setColor(borde);
-                                recorte.draw(new java.awt.geom.RoundRectangle2D.Float(
-                                        0.5f, 0.5f, capa.getWidth() - 1f,
-                                        capa.getHeight() - 1f, arco, arco));
+                                recorte.setColor(new java.awt.Color(
+                                        borde.getRed(), borde.getGreen(), borde.getBlue(), 95));
+                                recorte.draw(contorno);
                             }
                         } finally {
                             recorte.dispose();
