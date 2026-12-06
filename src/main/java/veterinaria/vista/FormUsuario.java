@@ -629,6 +629,7 @@ public class FormUsuario extends javax.swing.JPanel {
         // La altura de la JTable debe depender de todas las filas, no de un valor fijo.
         table.getTableHeader().setReorderingAllowed(false);
         table.setFillsViewportHeight(true);
+        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
         scroll.setViewportView(table);
         scroll.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
         scroll.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
