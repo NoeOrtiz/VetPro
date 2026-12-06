@@ -178,13 +178,7 @@ public class FormBienvenida extends JPanel {
             if (Boolean.TRUE.equals(jc.getClientProperty("vetpro.home.card"))) {
                 jc.setBackground(card);
                 jc.setForeground(UIManager.getColor("Label.foreground"));
-                if (jc instanceof JButton) {
-                    jc.putClientProperty("FlatLaf.styleClass", "hibridoAcceso");
-                    jc.putClientProperty("FlatLaf.style",
-                            com.formdev.flatlaf.FlatLaf.isLafDark()
-                                    ? "arc: 14; hoverBackground: #3A4F53" : "arc: 14; hoverBackground: #E9F2DC");
-                } else {
-                    // El panel pinta sus propias esquinas redondeadas.
+                if (!(jc instanceof JButton)) {
                     jc.setBorder(new EmptyBorder(18, 20, 18, 20));
                 }
             }
@@ -333,13 +327,31 @@ public class FormBienvenida extends JPanel {
     }
 
     private JButton acceso(String titulo, String descripcion, String simbolo, Runnable accion) {
-        JButton b = new JButton();
+        int arco = 14;
+        JButton b = new JButton() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                boolean hover = isEnabled() && getModel().isRollover();
+                Color hoverColor = com.formdev.flatlaf.FlatLaf.isLafDark()
+                        ? new Color(0x3A4F53) : new Color(0xE9F2DC);
+                Graphics2D fondo = (Graphics2D) graphics.create();
+                try {
+                    fondo.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                            RenderingHints.VALUE_ANTIALIAS_ON);
+                    fondo.setColor(hover ? hoverColor : getBackground());
+                    int radio = com.formdev.flatlaf.util.UIScale.scale(arco);
+                    fondo.fillRoundRect(0, 0, getWidth(), getHeight(), radio, radio);
+                } finally {
+                    fondo.dispose();
+                }
+                super.paintComponent(graphics);
+            }
+        };
         b.setLayout(new BorderLayout(16, 0));
         b.putClientProperty("vetpro.home.card", Boolean.TRUE);
         b.setBackground(card);
-        b.setOpaque(true);
-        b.putClientProperty("FlatLaf.styleClass", "hibridoAcceso");
-        b.putClientProperty("FlatLaf.style", "arc: 14");
+        b.setContentAreaFilled(false);
+        b.setOpaque(false);
         b.setRolloverEnabled(true);
         b.setForeground(UIManager.getColor("Label.foreground"));
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -365,8 +377,8 @@ public class FormBienvenida extends JPanel {
         b.add(textos, BorderLayout.CENTER);
         Insets margen = new Insets(20, 20, 20, 20);
         Border bordeNormal = new com.formdev.flatlaf.ui.FlatLineBorder(margen,
-                new Color(80, 99, 113), 1, 14);
-        Border bordeHover = new com.formdev.flatlaf.ui.FlatLineBorder(margen, accent, 2, 14);
+                new Color(80, 99, 113), 1, arco);
+        Border bordeHover = new com.formdev.flatlaf.ui.FlatLineBorder(margen, accent, 2, arco);
         b.setBorder(bordeNormal);
         b.getModel().addChangeListener(e -> {
             boolean hover = b.isEnabled() && b.getModel().isRollover();
