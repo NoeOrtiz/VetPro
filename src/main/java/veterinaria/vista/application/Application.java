@@ -203,6 +203,7 @@ public class Application extends javax.swing.JFrame {
         UIManager.put("Table.showGrid", true);
         UIManager.put("Table.gridColor", UIManager.getColor("Component.borderColor"));
         DateChooserThemeSupport.instalar();
+        veterinaria.util.ui.EstiloHibrido.instalarEstiloCancelar();
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             JPAUtil.close();
