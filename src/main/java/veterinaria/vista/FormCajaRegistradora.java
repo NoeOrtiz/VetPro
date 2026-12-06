@@ -399,7 +399,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         buscarCliente.addActionListener(e -> buscarClienteVenta());
         limpiarCliente.addActionListener(e -> restablecerClienteVenta());
         EstiloHibrido.botonesPrimarios(buscarCliente);
-        EstiloHibrido.botonesSecundarios(limpiarCliente);
+        EstiloHibrido.botonesSutiles(limpiarCliente, btnLimpiarVenta, btnLimpiarPagos);
         cliente.add(lbCliente);
         configurarCampoInformativo(titularVenta);
         cliente.add(titularVenta, alturaControl);
@@ -417,7 +417,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         productos.add(productoVentaSeleccionado, alturaControl);
         productos.add(buscarProducto, alturaControl);
         JButton limpiarProducto = new JButton("Limpiar");
-        EstiloHibrido.botonesSecundarios(limpiarProducto);
+        EstiloHibrido.botonesSutiles(limpiarProducto);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiarCliente, limpiarProducto,
+                btnLimpiarVenta, btnLimpiarPagos);
         limpiarProducto.addActionListener(e -> restablecerProductoVenta());
         productos.add(limpiarProducto, alturaControl);
         productos.add(lbCantidad);
@@ -525,7 +527,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             tarjeta.setToolTipText(medio.toString());
             tarjeta.addActionListener(e -> jcbMetodoDePago.setSelectedItem(medio));
             grupo.add(tarjeta);
-            tarjetasPago.add(tarjeta, "h 62!");
+            tarjetasPago.add(tarjeta, "growx, h 48!");
             jcbMetodoDePago.addActionListener(e ->
                     tarjeta.setSelected(jcbMetodoDePago.getSelectedItem() == medio));
         }
@@ -555,7 +557,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         String restricciones = "insets 0, fillx, gap 8, wrap " + columnas;
         if (!restricciones.equals(layout.getLayoutConstraints())) {
             layout.setLayoutConstraints(restricciones);
-            layout.setColumnConstraints("[grow,fill]".repeat(columnas));
+            layout.setColumnConstraints("[grow,fill,sg medios]".repeat(columnas));
             tarjetasPago.revalidate();
         }
     }
@@ -1667,7 +1669,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         scroll2.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
         scroll2.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
-        btnLimpiarPagos.setText("Limpiar Pagos");
+        btnLimpiarPagos.setText("Limpiar");
+        btnLimpiarPagos.setToolTipText("Limpiar los pagos de la venta");
         btnLimpiarPagos.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 btnLimpiarPagosActionPerformed(evt);
@@ -3768,7 +3771,7 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
             // No mostrar dos opciones de efectivo, aunque persista el registro histórico.
             if (existeEfectivo && "pago efectivo".equalsIgnoreCase(nombre.trim())) continue;
             // Cuenta Corriente es financiación/deuda, no un medio de pago real.
-            if (esMetodoCuentaCorriente(nombre)) continue;
+            if (esMetodoCuentaCorriente(nombre) || "otro".equalsIgnoreCase(nombre.trim())) continue;
             metodoPagoItem = new MetodoPagoItem(metodoPago.getIdMetodoPago(), nombre);
             jcbMetodoDePago.addItem(metodoPagoItem);
         }
