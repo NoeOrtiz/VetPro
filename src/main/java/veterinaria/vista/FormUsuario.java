@@ -1005,22 +1005,21 @@ public class FormUsuario extends javax.swing.JPanel {
         // ni botón de impresión fuera de su fila.
         jpListaUsuarios.removeAll();
         jpListaUsuarios.setLayout(new java.awt.BorderLayout(0, 4));
-        javax.swing.JPanel marcoTabla = new javax.swing.JPanel(new java.awt.BorderLayout()) {
-            @Override
-            protected void paintChildren(java.awt.Graphics graphics) {
-                java.awt.Graphics2D recorte = (java.awt.Graphics2D) graphics.create();
-                try {
-                    int arco = com.formdev.flatlaf.util.UIScale.scale(10);
-                    recorte.clip(new java.awt.geom.RoundRectangle2D.Float(
-                            0, 0, getWidth(), getHeight(), arco, arco));
-                    super.paintChildren(recorte);
-                } finally {
-                    recorte.dispose();
-                }
-            }
-        };
-        marcoTabla.setOpaque(false);
-        marcoTabla.add(scroll, java.awt.BorderLayout.CENTER);
+        javax.swing.JLayer<javax.swing.JScrollPane> marcoTabla = new javax.swing.JLayer<>(
+                scroll, new javax.swing.plaf.LayerUI<javax.swing.JScrollPane>() {
+                    @Override
+                    public void paint(java.awt.Graphics graphics, javax.swing.JComponent capa) {
+                        java.awt.Graphics2D recorte = (java.awt.Graphics2D) graphics.create();
+                        try {
+                            int arco = com.formdev.flatlaf.util.UIScale.scale(20);
+                            recorte.clip(new java.awt.geom.RoundRectangle2D.Float(
+                                    0, 0, capa.getWidth(), capa.getHeight(), arco, arco));
+                            super.paint(recorte, capa);
+                        } finally {
+                            recorte.dispose();
+                        }
+                    }
+                });
         jpListaUsuarios.add(marcoTabla, java.awt.BorderLayout.CENTER);
 
         paginacionCompartida = veterinaria.util.GestorTablas.paginar(
