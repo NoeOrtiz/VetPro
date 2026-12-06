@@ -182,7 +182,7 @@ public class FormBienvenida extends JPanel {
                     jc.putClientProperty("FlatLaf.styleClass", "hibridoAcceso");
                     jc.putClientProperty("FlatLaf.style",
                             com.formdev.flatlaf.FlatLaf.isLafDark()
-                                    ? "hoverBackground: #3A4F53" : "hoverBackground: #E9F2DC");
+                                    ? "arc: 14; hoverBackground: #3A4F53" : "arc: 14; hoverBackground: #E9F2DC");
                 } else {
                     // El panel pinta sus propias esquinas redondeadas.
                     jc.setBorder(new EmptyBorder(18, 20, 18, 20));
@@ -339,6 +339,7 @@ public class FormBienvenida extends JPanel {
         b.setBackground(card);
         b.setOpaque(true);
         b.putClientProperty("FlatLaf.styleClass", "hibridoAcceso");
+        b.putClientProperty("FlatLaf.style", "arc: 14");
         b.setRolloverEnabled(true);
         b.setForeground(UIManager.getColor("Label.foreground"));
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -362,10 +363,10 @@ public class FormBienvenida extends JPanel {
         sub.setForeground(muted);
         textos.add(sub);
         b.add(textos, BorderLayout.CENTER);
-        Border bordeNormal = new CompoundBorder(
-                new LineBorder(new Color(80, 99, 113)), new EmptyBorder(19, 19, 19, 19));
-        Border bordeHover = new CompoundBorder(
-                new LineBorder(accent, 2), new EmptyBorder(18, 18, 18, 18));
+        Insets margen = new Insets(20, 20, 20, 20);
+        Border bordeNormal = new com.formdev.flatlaf.ui.FlatLineBorder(margen,
+                new Color(80, 99, 113), 1, 14);
+        Border bordeHover = new com.formdev.flatlaf.ui.FlatLineBorder(margen, accent, 2, 14);
         b.setBorder(bordeNormal);
         b.getModel().addChangeListener(e -> {
             boolean hover = b.isEnabled() && b.getModel().isRollover();
