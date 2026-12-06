@@ -415,7 +415,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 "[grow,fill][][][64:100:180,grow,fill][]", "[][][][grow,fill]"));
         JButton buscarProducto = new JButton("Buscar");
         EstiloHibrido.botonesPrimarios(buscarProducto, btnConfirmarVenta, btnRegistrarVenta);
-        EstiloHibrido.iconosBoton("buscar.svg", buscarCliente, buscarProducto);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", buscarCliente, buscarProducto);
         buscarProducto.addActionListener(e -> buscarProductoVenta());
         productos.putClientProperty("FlatLaf.styleClass", "tarjeta");
         JLabel tituloProductos = new JLabel("Productos");
