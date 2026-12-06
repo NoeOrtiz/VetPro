@@ -1011,10 +1011,22 @@ public class FormUsuario extends javax.swing.JPanel {
                     public void paint(java.awt.Graphics graphics, javax.swing.JComponent capa) {
                         java.awt.Graphics2D recorte = (java.awt.Graphics2D) graphics.create();
                         try {
-                            int arco = com.formdev.flatlaf.util.UIScale.scale(20);
+                            int arco = com.formdev.flatlaf.util.UIScale.scale(12);
+                            java.awt.Shape limiteOriginal = recorte.getClip();
                             recorte.clip(new java.awt.geom.RoundRectangle2D.Float(
                                     0, 0, capa.getWidth(), capa.getHeight(), arco, arco));
                             super.paint(recorte, capa);
+
+                            java.awt.Color borde = javax.swing.UIManager.getColor("App.borderColor");
+                            if (borde != null && capa.getWidth() > 1 && capa.getHeight() > 1) {
+                                recorte.setClip(limiteOriginal);
+                                recorte.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                                        java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                                recorte.setColor(borde);
+                                recorte.draw(new java.awt.geom.RoundRectangle2D.Float(
+                                        0.5f, 0.5f, capa.getWidth() - 1f,
+                                        capa.getHeight() - 1f, arco, arco));
+                            }
                         } finally {
                             recorte.dispose();
                         }
