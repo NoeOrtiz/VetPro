@@ -599,7 +599,6 @@ public class FormUsuario extends javax.swing.JPanel {
         jLabel2.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel2.setText("Lista de Usuarios");
 
-        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
 
         table.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
@@ -821,7 +820,8 @@ public class FormUsuario extends javax.swing.JPanel {
 
     /** Ancho y alto invariables incluso si cambia el estado o el tema FlatLaf. */
     private static void configurarTamanoAccion(javax.swing.JButton boton, int ancho) {
-        java.awt.Dimension tamano = new java.awt.Dimension(ancho, 34);
+        java.awt.Dimension tamano = new java.awt.Dimension(ancho, com.formdev.flatlaf.util.UIScale.scale(
+                veterinaria.util.ui.EstiloHibrido.ALTO_BOTON_ACCION));
         boton.setPreferredSize(tamano);
         boton.setMinimumSize(tamano);
         boton.setMaximumSize(tamano);
@@ -1939,7 +1939,7 @@ public class FormUsuario extends javax.swing.JPanel {
         jpDatosPersonales.removeAll();
         jpDatosPersonales.setLayout(new java.awt.BorderLayout(16, 10));
         jpDatosPersonales.setOpaque(true);
-        jpDatosPersonales.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 16, 15, 16));
+        jpDatosPersonales.putClientProperty("FlatLaf.styleClass", "tarjeta");
         lbDatosPersonales.setText("Datos personales y contacto");
         lbDatosPersonales.setFont(lbDatosPersonales.getFont().deriveFont(java.awt.Font.BOLD));
         jpDatosPersonales.add(lbDatosPersonales, java.awt.BorderLayout.NORTH);
@@ -1967,15 +1967,17 @@ public class FormUsuario extends javax.swing.JPanel {
         visorFoto.setMinimumSize(new java.awt.Dimension(110, 110));
         visorFoto.setMaximumSize(new java.awt.Dimension(110, 110));
         foto.add(visorFoto);
-        foto.add(javax.swing.Box.createVerticalStrut(10));
+        foto.add(javax.swing.Box.createVerticalStrut(6));
         javax.swing.JButton elegirFoto = new javax.swing.JButton("Agregar foto");
         elegirFoto.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
         elegirFoto.addActionListener(e -> seleccionarFotografia());
         veterinaria.util.ui.EstiloHibrido.botonesSecundarios(elegirFoto);
+        veterinaria.util.ui.EstiloHibrido.iconosBoton("agregar_foto.svg", elegirFoto);
+        configurarTamanoAccion(elegirFoto, 122);
         foto.add(elegirFoto);
-        foto.add(javax.swing.Box.createVerticalStrut(8));
+        foto.add(javax.swing.Box.createVerticalStrut(4));
         javax.swing.JLabel ayudaFoto = new javax.swing.JLabel("JPG o PNG - opcional");
-        ayudaFoto.setFont(ayudaFoto.getFont().deriveFont(11f));
+        ayudaFoto.putClientProperty("FlatLaf.styleClass", "ayuda");
         ayudaFoto.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
         foto.add(ayudaFoto);
         jpDatosPersonales.add(foto, java.awt.BorderLayout.EAST);
@@ -1988,7 +1990,7 @@ public class FormUsuario extends javax.swing.JPanel {
         jpAcceso.removeAll();
         jpAcceso.setLayout(new java.awt.BorderLayout(16, 10));
         jpAcceso.setOpaque(true);
-        jpAcceso.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 16, 15, 16));
+        jpAcceso.putClientProperty("FlatLaf.styleClass", "tarjeta");
         lbNivelDeAcceso.setText("Datos de acceso");
         lbNivelDeAcceso.setFont(lbNivelDeAcceso.getFont().deriveFont(java.awt.Font.BOLD));
         jpAcceso.add(lbNivelDeAcceso, java.awt.BorderLayout.NORTH);
@@ -2038,8 +2040,7 @@ public class FormUsuario extends javax.swing.JPanel {
         iconoUsuario(btnGuardar, "nuevo_usuario.svg");
         for (javax.swing.JButton boton : new javax.swing.JButton[]{
                 btnLimpiar, btnCancelar, btnGuardar}) {
-            boton.setPreferredSize(new java.awt.Dimension(
-                    boton == btnGuardar ? 150 : 96, 34));
+            configurarTamanoAccion(boton, boton == btnGuardar ? 150 : 96);
         }
         acciones.setPreferredSize(new java.awt.Dimension(780, 52));
         acciones.setMinimumSize(new java.awt.Dimension(350, 52));
@@ -2106,7 +2107,7 @@ public class FormUsuario extends javax.swing.JPanel {
             java.awt.Graphics2D g = avatar.createGraphics();
             g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
                     java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(new java.awt.Color(92, 104, 114));
+            g.setColor(new java.awt.Color(75, 96, 115));
             g.fillOval(0, 0, 109, 109);
             g.setColor(new java.awt.Color(222, 229, 234));
             g.setStroke(new java.awt.BasicStroke(3f));
