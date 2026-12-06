@@ -381,8 +381,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private BigDecimal margenVenta;
     private BigDecimal saldoCuentaVenta;
     private final JLabel indicacionPago = new JLabel();
-    private final JPanel tarjetasPago = new JPanel(new MigLayout("insets 0, fillx, wrap 6",
-            "[grow,fill][grow,fill][grow,fill][grow,fill][grow,fill][grow,fill]"));
+    private final JPanel tarjetasPago = new JPanel(new MigLayout("insets 0, fillx, gap 8, wrap 1", "[grow,fill]"));
     private final JLabel resumenPago = new JLabel();
     private JPanel detalleVenta;
     private java.awt.CardLayout pasosVenta;
@@ -449,7 +448,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         jpFormaDePago.setLayout(new MigLayout("insets 12, fill, wrap", "[grow,fill]", "[][][][][][grow,fill][][]"));
         lbFormaDePago1.setText("Elegí el medio de pago");
         jpFormaDePago.add(lbFormaDePago1);
-        jpFormaDePago.add(tarjetasPago, "growx");
+        jpFormaDePago.add(tarjetasPago, "growx, wmin 0");
         jpFormaDePago.add(indicacionPago, "hidemode 3");
         JPanel entrada = new JPanel(new MigLayout("insets 0", "[pref!]8[120:140:160,fill]8[pref!]"));
         entrada.add(lbMontoDesc);
@@ -506,31 +505,59 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             javax.swing.JToggleButton tarjeta = new javax.swing.JToggleButton(medio.toString());
             tarjeta.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
             tarjeta.setFont(tarjeta.getFont().deriveFont(java.awt.Font.BOLD));
-            String icono = esEfectivo(medio) ? "veterinaria/menu/icon/4.svg"
-                    : "veterinaria/icon/svg/ver_recibo.svg";
-            com.formdev.flatlaf.extras.FlatSVGIcon imagen =
-                    new com.formdev.flatlaf.extras.FlatSVGIcon(icono, 20, 20);
-            imagen.setColorFilter(new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(
-                    color -> new java.awt.Color(126, 185, 82, color.getAlpha())));
-            tarjeta.setIcon(imagen);
+            tarjeta.putClientProperty("FlatLaf.style", "arc: 14;"
+                    + "background: $App.surface.background;"
+                    + "hoverBackground: $App.surfaceHover.background;"
+                    + "pressedBackground: $App.surfaceAlt.background;"
+                    + "foreground: $Label.foreground;"
+                    + "selectedBackground: $Menu.button.selectedBackground;"
+                    + "selectedForeground: $Menu.button.selectedForeground");
+            String icono = switch (medio.toString().trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "billetera virtual" -> "billetera";
+                case "efectivo", "pago efectivo" -> "efectivo";
+                case "tarjeta de crédito", "tarjeta de débito" -> "tarjeta";
+                case "transferencia bancaria" -> "transferencia";
+                default -> "otro";
+            };
+            tarjeta.setIcon(new com.formdev.flatlaf.extras.FlatSVGIcon(
+                    "veterinaria/menu/icon/pago-" + icono + ".svg"));
             tarjeta.setIconTextGap(8);
             tarjeta.setToolTipText(medio.toString());
-            tarjeta.getModel().addChangeListener(e -> tarjeta.setBorder(tarjeta.isSelected()
-                    ? javax.swing.BorderFactory.createCompoundBorder(
-                            javax.swing.BorderFactory.createLineBorder(new java.awt.Color(126, 167, 100), 2),
-                            javax.swing.BorderFactory.createEmptyBorder(5, 7, 5, 7))
-                    : javax.swing.BorderFactory.createEmptyBorder(7, 9, 7, 9)));
-            tarjeta.setBorder(javax.swing.BorderFactory.createEmptyBorder(7, 9, 7, 9));
             tarjeta.addActionListener(e -> jcbMetodoDePago.setSelectedItem(medio));
             grupo.add(tarjeta);
-            tarjetasPago.add(tarjeta, "w 95:145, h 65px!");
+            tarjetasPago.add(tarjeta, "h 62!");
             jcbMetodoDePago.addActionListener(e ->
                     tarjeta.setSelected(jcbMetodoDePago.getSelectedItem() == medio));
         }
+        tarjetasPago.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                distribuirTarjetasPago();
+            }
+        });
         jcbMetodoDePago.addActionListener(e -> {
             if (jcbMetodoDePago.getSelectedIndex() <= 0) grupo.clearSelection();
         });
         jcbMetodoDePago.setSelectedIndex(0);
+    }
+
+    private void distribuirTarjetasPago() {
+        int cantidad = tarjetasPago.getComponentCount();
+        if (cantidad == 0 || tarjetasPago.getWidth() <= 0) return;
+        int separacion = com.formdev.flatlaf.util.UIScale.scale(8);
+        int anchoTarjeta = 0;
+        for (java.awt.Component tarjeta : tarjetasPago.getComponents()) {
+            anchoTarjeta = Math.max(anchoTarjeta, tarjeta.getPreferredSize().width);
+        }
+        int columnas = Math.max(1, Math.min(cantidad,
+                (tarjetasPago.getWidth() + separacion) / (anchoTarjeta + separacion)));
+        MigLayout layout = (MigLayout) tarjetasPago.getLayout();
+        String restricciones = "insets 0, fillx, gap 8, wrap " + columnas;
+        if (!restricciones.equals(layout.getLayoutConstraints())) {
+            layout.setLayoutConstraints(restricciones);
+            layout.setColumnConstraints("[grow,fill]".repeat(columnas));
+            tarjetasPago.revalidate();
+        }
     }
 
     private BigDecimal[] porcentajesMedioVenta(MetodoPagoItem medio) {
