@@ -106,6 +106,28 @@ public final class EstiloHibrido {
         botonesConClase("hibridoSutil", true, botones);
     }
 
+    public static void instalarEstiloCancelar() {
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(evento -> {
+            if (!(evento instanceof java.awt.event.HierarchyEvent cambio)
+                    || (cambio.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) == 0
+                    || !(cambio.getComponent() instanceof JButton boton) || !boton.isShowing()
+                    || !"Cancelar".equalsIgnoreCase(boton.getText())
+                    || javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JFileChooser.class, boton) != null
+                    || javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JOptionPane.class, boton) != null) {
+                return;
+            }
+            botonesConClase("hibridoCancelar", false, boton);
+            boton.setContentAreaFilled(true);
+            boton.setBorderPainted(true);
+            iconosBoton("cancelar_usuario.svg", boton);
+            Dimension natural = boton.getUI().getPreferredSize(boton);
+            Dimension actual = boton.getPreferredSize();
+            int alto = com.formdev.flatlaf.util.UIScale.scale(ALTO_BOTON_ACCION);
+            boton.setPreferredSize(new Dimension(Math.max(actual.width, natural.width),
+                    Math.max(actual.height, alto)));
+        }, java.awt.AWTEvent.HIERARCHY_EVENT_MASK);
+    }
+
     private static void botonesConClase(String clase, boolean sinBorde, JButton... botones) {
         if (botones == null) return;
         for (JButton boton : botones) {
