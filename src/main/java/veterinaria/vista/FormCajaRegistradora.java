@@ -387,13 +387,13 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private java.awt.CardLayout pasosVenta;
 
     private void configurarVentaCompacta() {
-        String alturaControl = "h 34px!";
+        String alturaControl = "h " + EstiloHibrido.ALTO_BOTON_ACCION + "!";
         pasosVenta = new java.awt.CardLayout();
         jpRegistrarVentas.removeAll();
         jpRegistrarVentas.setLayout(pasosVenta);
 
         detalleVenta = new JPanel(new MigLayout("insets 12, fill, wrap, gapy 10", "[grow,fill]", "[][grow,fill][][]"));
-        JPanel cliente = new JPanel(new MigLayout("insets 12 16, fillx, gapx 8", "[grow,fill][][]"));
+        JPanel cliente = new JPanel(new MigLayout("insets 0, fillx, gapx 8", "[grow,fill][][]"));
         JButton buscarCliente = new JButton("Buscar");
         JButton limpiarCliente = new JButton("Limpiar");
         buscarCliente.addActionListener(e -> buscarClienteVenta());
@@ -411,7 +411,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         cliente.add(limpiarCliente, alturaControl);
         detalleVenta.add(cliente, "growx");
 
-        JPanel productos = new JPanel(new MigLayout("insets 12 16, fill, gapx 8",
+        JPanel productos = new JPanel(new MigLayout("insets 0, fill, gapx 8",
                 "[grow,fill][][][64:100:180,grow,fill][]", "[][][][grow,fill]"));
         JButton buscarProducto = new JButton("Buscar");
         EstiloHibrido.botonesPrimarios(buscarProducto, btnConfirmarVenta, btnRegistrarVenta);
