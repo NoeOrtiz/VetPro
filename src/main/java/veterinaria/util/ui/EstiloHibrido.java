@@ -25,6 +25,7 @@ import javax.swing.table.TableColumn;
  * originales. No modifica modelos, listeners, filtros, columnas, ni permisos.
  */
 public final class EstiloHibrido {
+    public static final int ALTO_BOTON_ACCION = 34;
     private EstiloHibrido() {}
 
     public static void superficies(JPanel... paneles) {
