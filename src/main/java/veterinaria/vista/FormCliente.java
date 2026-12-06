@@ -199,7 +199,7 @@ public class FormCliente extends javax.swing.JPanel {
         jpDatosPersonales.add(tituloEditorCliente, "wrap");
 
         javax.swing.JPanel personales = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
-                "insets 12 16 20 16, fillx, gapx 14, gapy 10",
+                "insets 0, fillx, gapx 14, gapy 10",
                 "[grow,fill,sizegroup datos][grow,fill,sizegroup datos][grow,fill,sizegroup datos]", ""));
         lbDatosPersonales.setText("Datos personales");
         personales.add(lbDatosPersonales, "span, wrap");
@@ -215,8 +215,8 @@ public class FormCliente extends javax.swing.JPanel {
         jpDatosPersonales.add(personales, "wrap");
 
         javax.swing.JPanel fiscales = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
-                "insets 12 16 20 16, fillx, gapx 14",
-                "[grow,fill,sizegroup fiscal][grow,fill,sizegroup fiscal][grow 60]", ""));
+                "insets 0, fillx, gapx 14",
+                "[grow,fill,sizegroup fiscal][grow,fill,sizegroup fiscal][grow,fill,sizegroup fiscal]", ""));
         javax.swing.JLabel tituloFiscal = new javax.swing.JLabel("Datos fiscales");
         fiscales.add(tituloFiscal, "span, wrap");
         lbRazonSocial.setText("Razón social:");
@@ -224,6 +224,7 @@ public class FormCliente extends javax.swing.JPanel {
         javax.swing.JPanel cuit = campoCliente(lbCUIT, txtCUIT);
         cuit.add(lbValidacionCuit);
         fiscales.add(cuit, "aligny top");
+        fiscales.add(javax.swing.Box.createHorizontalGlue());
         jpDatosPersonales.add(fiscales, "wrap");
 
         javax.swing.JPanel acciones = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
@@ -233,19 +234,20 @@ public class FormCliente extends javax.swing.JPanel {
         acciones.add(btnCancelar, "h 34!");
         acciones.add(btnGuardar, "h 34!");
         jpDatosPersonales.add(acciones);
-        veterinaria.util.ui.EstiloHibrido.superficies(personales, fiscales);
-        veterinaria.util.ui.EstiloHibrido.titulos(tituloEditorCliente, tituloFiscal);
-        tituloEditorCliente.setFont(tituloEditorCliente.getFont().deriveFont(java.awt.Font.BOLD, 18f));
-        jLabel1.setFont(jLabel1.getFont().deriveFont(java.awt.Font.BOLD, 18f));
+        personales.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        fiscales.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        tituloEditorCliente.putClientProperty("FlatLaf.styleClass", "titulo");
+        lbDatosPersonales.putClientProperty("FlatLaf.styleClass", "seccion");
+        tituloFiscal.putClientProperty("FlatLaf.styleClass", "seccion");
     }
 
     private javax.swing.JPanel campoCliente(javax.swing.JLabel etiqueta, javax.swing.JComponent campo) {
         javax.swing.JPanel panel = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
-                "insets 0, fillx, gapy 4", "[grow,fill]", "[][34!][]"));
+                "insets 0, fillx, gapy 4", "[grow,fill]", "[][][]"));
         panel.setOpaque(false);
         etiqueta.setLabelFor(campo);
         panel.add(etiqueta, "wrap");
-        panel.add(campo, "wrap, h 34!");
+        panel.add(campo, "wrap, h " + veterinaria.util.ui.EstiloHibrido.ALTO_BOTON_ACCION + "!");
         return panel;
     }
 
@@ -269,7 +271,8 @@ public class FormCliente extends javax.swing.JPanel {
     }
 
     private void aplicarEstiloVisualClientes() {
-        veterinaria.util.ui.EstiloHibrido.titulos(jLabel1, lbListCli);
+        jLabel1.putClientProperty("FlatLaf.styleClass", "titulo");
+        veterinaria.util.ui.EstiloHibrido.titulos(lbListCli);
         veterinaria.util.ui.EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
         veterinaria.util.ui.EstiloHibrido.botonesSecundarios(
                 btnEditar, btnImprimir, btnImprimirLista, btnVerInfo, btnCancelar);
@@ -280,7 +283,7 @@ public class FormCliente extends javax.swing.JPanel {
         btnNuevo.setText("Nuevo cliente");
         btnImprimirLista.setText("Imprimir listado");
         btnImprimir.setText("Imprimir ficha");
-        btnLimpiar.setText("Limpiar campos");
+        btnLimpiar.setText("Limpiar");
         iconoCliente(btnNuevo, "nuevo_usuario.svg");
         iconoCliente(btnGuardar, "nuevo_usuario.svg");
         iconoCliente(btnVerInfo, "ver_recibo.svg");
@@ -314,7 +317,6 @@ public class FormCliente extends javax.swing.JPanel {
         btnEliminar.setEnabled(seleccion && puedeCambiarEstadoCliente());
         actualizarTextoAccionCliente();
         btnNuevo.setEnabled(!seleccion);
-        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll, seleccion);
     }
 
     private void actualizarTextoAccionCliente() {
@@ -770,7 +772,6 @@ public class FormCliente extends javax.swing.JPanel {
         lbListCli.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         lbListCli.setText("Lista de Clientes");
 
-        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
 
         tableClientes.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
