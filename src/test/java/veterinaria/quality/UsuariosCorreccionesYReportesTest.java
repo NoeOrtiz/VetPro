@@ -50,7 +50,8 @@ class UsuariosCorreccionesYReportesTest {
     @Test
     void editorCompactoMantieneLosCamposYAccionesOriginales() throws Exception {
         String code = fuente("vista/FormUsuario.java");
-        assertTrue(code.contains("[52!][52!][52!]"));
+        assertTrue(code.contains("EstiloHibrido.ALTO_BOTON_ACCION"));
+        assertTrue(code.contains("campoUsuario(lbDireccion1, txtContraseña)"));
         assertTrue(code.contains("new java.awt.Dimension(780, 253)"));
         assertTrue(code.contains("new java.awt.Dimension(780, 208)"));
         for (String campo : new String[]{"txtNombre", "txtApellido", "txtDNI",
