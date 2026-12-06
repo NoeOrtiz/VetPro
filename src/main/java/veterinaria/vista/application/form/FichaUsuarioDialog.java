@@ -61,7 +61,12 @@ public final class FichaUsuarioDialog extends JDialog {
 
         JButton cerrar = new JButton("Cerrar");
         EstiloHibrido.botonesPrimarios(cerrar);
-        EstiloHibrido.iconosBoton("cancelar_usuario.svg", cerrar);
+        com.formdev.flatlaf.extras.FlatSVGIcon iconoCerrar = new com.formdev.flatlaf.extras.FlatSVGIcon(
+                "veterinaria/icon/svg/cancelar_usuario.svg", 0.70f);
+        iconoCerrar.setColorFilter(new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(
+                color -> new Color(23, 33, 43, color.getAlpha())));
+        cerrar.setIcon(iconoCerrar);
+        cerrar.setIconTextGap(6);
         cerrar.addActionListener(evento -> dispose());
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         acciones.add(cerrar);
