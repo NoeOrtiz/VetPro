@@ -633,9 +633,9 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     /** Reutiliza los controles reales y el tema FlatLaf sin tocar initComponents. */
     private void configurarPresentacionConsultas() {
         // Compartir el mismo patrón aprobado de paginación y búsqueda.
-        javax.swing.JPanel tablaPaginada = new javax.swing.JPanel(new java.awt.BorderLayout());
+        javax.swing.JPanel tablaPaginada = new javax.swing.JPanel(new java.awt.BorderLayout(0, 10));
         ((javax.swing.GroupLayout) jpListaVisitas.getLayout()).replace(scroll1, tablaPaginada);
-        tablaPaginada.add(scroll1, java.awt.BorderLayout.CENTER);
+        tablaPaginada.add(veterinaria.util.ui.EstiloHibrido.tablaRedondeada(scroll1), java.awt.BorderLayout.CENTER);
         paginacionConsultas = new veterinaria.util.PaginacionTablas(
                 tableVisitas, txtBusqueda, 15, COLUMNAS_BUSQUEDA, COLUMNAS_BUSQUEDA);
         paginacionConsultas.activarBusquedaPorPrefijo();
@@ -760,7 +760,6 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         }
         // Las consultas conservan su renderer de estado y comparten el degradado de Clientes.
         veterinaria.util.ui.EstiloHibrido.tablaClientes(tableVisitas, -1);
-        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll1, false);
         scroll1.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll1.setMinimumSize(new java.awt.Dimension(0, 0));
         jpListaVisitas.setMinimumSize(new java.awt.Dimension(0, 0));
@@ -895,7 +894,8 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     private void configurarFormularioAmplio() {
         jpDatos.removeAll();
         jpDatos.setLayout(new java.awt.BorderLayout(0, 8));
-        jpDatos.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 28, 12, 28));
+        jpDatos.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 8, 12));
+        jpDatos.setOpaque(false);
 
         javax.swing.JPanel cabecera = new javax.swing.JPanel(new java.awt.BorderLayout());
         cabecera.setOpaque(false);
@@ -904,7 +904,18 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                 java.awt.FlowLayout.RIGHT, 10, 0));
         prioridad.setOpaque(false);
         prioridad.add(new javax.swing.JLabel("Prioridad de atención:"));
-        prioridadConsulta.setPreferredSize(new java.awt.Dimension(170, 32));
+        prioridadConsulta.setPreferredSize(new java.awt.Dimension(170, 34));
+        prioridadConsulta.setRenderer(new javax.swing.DefaultListCellRenderer() {
+            @Override
+            public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> lista,
+                    Object valor, int indice, boolean seleccionado, boolean foco) {
+                String texto = valor == null ? "" : valor.toString().toLowerCase(java.util.Locale.ROOT);
+                if (!texto.isEmpty()) {
+                    texto = texto.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + texto.substring(1);
+                }
+                return super.getListCellRendererComponent(lista, texto, indice, seleccionado, foco);
+            }
+        });
         prioridad.add(prioridadConsulta);
         cabecera.add(prioridad, java.awt.BorderLayout.EAST);
         jpDatos.add(cabecera, java.awt.BorderLayout.NORTH);
@@ -914,12 +925,12 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                 "insets 0, gapy 10, fillx, wrap 1, hidemode 3", "[grow,fill]"));
         centro.setOpaque(false);
 
-        javax.swing.JPanel filaUno = new javax.swing.JPanel(new java.awt.GridLayout(1, 3, 18, 0));
+        javax.swing.JPanel paciente = tarjetaConsulta("Paciente");
+        javax.swing.JPanel filaUno = new javax.swing.JPanel(new java.awt.GridLayout(1, 2, 14, 0));
         filaUno.setOpaque(false);
         filaUno.add(campoConsultaAlineado(lbPaciente, jcbPaciente));
         filaUno.add(campoConsultaAlineado(lbDueño, txtDueño));
-        filaUno.add(campoConsultaAlineado(lbVeterinarioAsignado, jcbVeterinario));
-        centro.add(filaUno);
+        paciente.add(filaUno);
         txtOtroMotivo.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
                 "Especifique el motivo");
         txtOtroMotivo.setToolTipText("Especifique el motivo cuando selecciona Otro/s.");
@@ -938,14 +949,21 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         filaPaciente.add(campoConsulta(new javax.swing.JLabel("Especie"), txtEspecieConsulta));
         filaPaciente.add(campoConsulta(new javax.swing.JLabel("Raza"), txtRazaConsulta));
         filaPaciente.add(campoConsulta(new javax.swing.JLabel("Peso actual (kg) *"), txtPesoConsulta));
-        centro.add(filaPaciente);
+        paciente.add(filaPaciente);
+        centro.add(paciente);
 
-        javax.swing.JPanel filaClinica = new javax.swing.JPanel(new java.awt.GridLayout(1, 3, 18, 0));
+        javax.swing.JPanel atencion = tarjetaConsulta("Atención");
+        javax.swing.JPanel filaAsignacion = new javax.swing.JPanel(new java.awt.GridLayout(1, 2, 14, 0));
+        filaAsignacion.setOpaque(false);
+        filaAsignacion.add(campoConsultaAlineado(lbVeterinarioAsignado, jcbVeterinario));
+        filaAsignacion.add(campoConsultaAlineado(lbEstado, jcbEstado));
+        atencion.add(filaAsignacion);
+
+        javax.swing.JPanel filaClinica = new javax.swing.JPanel(new java.awt.GridLayout(1, 2, 14, 0));
         filaClinica.setOpaque(false);
         filaClinica.add(campoConsultaAlineado(lbMotivo, comboConOpcionOtro(jcbMotivo, txtOtroMotivo)));
         filaClinica.add(campoConsultaAlineado(lbPatologia, comboConOpcionOtro(jcbPatologia, txtOtraPatologia)));
-        filaClinica.add(campoConsultaAlineado(lbEstado, jcbEstado));
-        centro.add(filaClinica);
+        atencion.add(filaClinica);
 
         // Una nueva atención puede vincularse a otra consulta finalizada.
         // La fecha de control solo la recomienda el veterinario, no crea turnos.
@@ -976,14 +994,16 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         javax.swing.JPanel espacioSeguimiento = new javax.swing.JPanel();
         espacioSeguimiento.setOpaque(false);
         filaSeguimiento.add(espacioSeguimiento);
-        centro.add(filaSeguimiento);
+        atencion.add(filaSeguimiento);
+        centro.add(atencion);
 
         configurarLimiteEvolucion();
         javax.swing.JPanel textoEvolucion = new javax.swing.JPanel(new java.awt.BorderLayout(0, 3));
         textoEvolucion.setOpaque(false);
         textoEvolucion.add(jScrollPane1, java.awt.BorderLayout.CENTER);
         textoEvolucion.add(contadorTratamiento, java.awt.BorderLayout.SOUTH);
-        javax.swing.JPanel evolucion = campoConsulta(lbTratamiento, textoEvolucion);
+        javax.swing.JPanel evolucion = tarjetaConsulta("Tratamiento");
+        evolucion.add(campoConsulta(lbTratamiento, textoEvolucion));
         panelEvolucionConsulta = evolucion;
         jScrollPane1.setPreferredSize(new java.awt.Dimension(450, 142));
         jScrollPane1.setMinimumSize(new java.awt.Dimension(0, 64));
@@ -1015,6 +1035,16 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         }
         jpDatos.add(botones, java.awt.BorderLayout.SOUTH);
         jpDatos.revalidate();
+    }
+
+    private javax.swing.JPanel tarjetaConsulta(String titulo) {
+        javax.swing.JPanel panel = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 10 14, fillx, wrap 1, gapy 7, hidemode 3", "[grow,fill]"));
+        panel.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        javax.swing.JLabel encabezado = new javax.swing.JLabel(titulo);
+        encabezado.setFont(encabezado.getFont().deriveFont(java.awt.Font.BOLD));
+        panel.add(encabezado);
+        return panel;
     }
 
     private String textoSeguro(String valor) {
@@ -1533,7 +1563,6 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     private void actualizarAccionesPorSeleccion() {
         int fila = obtenerFilaSeleccionadaPorCheck();
         boolean seleccion = fila >= 0 && fila < tableVisitas.getRowCount();
-        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll1, seleccion);
         String estado = seleccion
                 ? normalizarEstadoBD(String.valueOf(tableVisitas.getValueAt(fila, 8))) : "";
         boolean clinico = usuarioClinico() && !jpDatos.isVisible();
@@ -1590,9 +1619,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         javax.swing.JPanel ficha = new javax.swing.JPanel();
         ficha.setLayout(new javax.swing.BoxLayout(ficha, javax.swing.BoxLayout.Y_AXIS));
         ficha.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 18, 16, 18));
-        javax.swing.JLabel titulo = new javax.swing.JLabel("DATOS DE LA CONSULTA");
-        titulo.setForeground(new java.awt.Color(66, 190, 115));
-        titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 12f));
+        javax.swing.JLabel titulo = FichaDialog.tituloSeccion("DATOS DE LA CONSULTA");
         titulo.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         ficha.add(titulo);
         ficha.add(javax.swing.Box.createVerticalStrut(14));
@@ -1635,9 +1662,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         ficha.add(resumen);
         ficha.add(javax.swing.Box.createVerticalStrut(16));
 
-        javax.swing.JLabel seccion = new javax.swing.JLabel("INFORMACIÓN CLÍNICA");
-        seccion.setForeground(new java.awt.Color(66, 190, 115));
-        seccion.setFont(seccion.getFont().deriveFont(java.awt.Font.BOLD, 12f));
+        javax.swing.JLabel seccion = FichaDialog.tituloSeccion("INFORMACIÓN CLÍNICA");
         seccion.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         ficha.add(seccion);
         ficha.add(javax.swing.Box.createVerticalStrut(10));
