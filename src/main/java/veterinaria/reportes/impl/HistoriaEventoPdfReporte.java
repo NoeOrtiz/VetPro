@@ -27,77 +27,31 @@ public class HistoriaEventoPdfReporte extends AbstractPdfReporte {
     protected void renderBody(PdfDocument pdf, ReporteRequest request) throws Exception {
         HistoriaEvento evento = request.get("evento", HistoriaEvento.class);
         Mascota mascota = request.get("mascota", Mascota.class);
-        var cliente = mascota == null ? null : mascota.getCliente();
-        var persona = cliente == null ? null : cliente.getPersona();
-        String dueño = persona == null ? null
-                : (seguro(persona.getNombre()) + " " + seguro(persona.getApellido())).trim();
-
-        seccion(pdf, "DATOS DEL EVENTO");
-        par(pdf, "ID DE EVENTO", evento.getIdEvento(), "FECHA Y HORA",
+        HistoriaClinicaPdfReporte.datosPropietarioPaciente(pdf, mascota);
+        HistoriaClinicaPdfReporte.seccion(pdf, "03  DATOS DEL EVENTO");
+        par(pdf, "ID de evento", evento.getIdEvento(), "Fecha y hora",
                 evento.getFecha() == null ? null : evento.getFecha().format(FECHA));
-        par(pdf, "TIPO", evento.getTipo(), "PROFESIONAL", evento.getProfesional());
-        pdf.down(12f);
-        seccion(pdf, "PACIENTE");
-        par(pdf, "PACIENTE", mascota == null ? null : mascota.getNombre(),
-                "ID DE MASCOTA", mascota == null ? null : mascota.getIdMascota());
-        par(pdf, "DUEÑO", dueño, "ESPECIE", mascota == null ? null : mascota.getEspecie());
-        par(pdf, "RAZA", mascota == null ? null : mascota.getRaza(), "SEXO", mascota == null ? null : mascota.getSexo());
-        par(pdf, "FECHA DE NACIMIENTO", mascota == null || mascota.getFechaNacimiento() == null ? null
-                : mascota.getFechaNacimiento().format(DateTimeFormatter.ISO_LOCAL_DATE),
-                "PESO", mascota == null ? null : mascota.getPeso());
-        par(pdf, "TAMAÑO", mascota == null ? null : mascota.getTamano(),
-                "CASTRADO", mascota == null ? null : mascota.getCastrado());
-        pdf.down(12f);
-        seccion(pdf, "DETALLE CLÍNICO");
-        campoLargo(pdf, "RESUMEN", evento.getResumen());
-        campoLargo(pdf, "OBSERVACIONES", evento.getObservaciones());
-        pdf.down(8f);
-        par(pdf, "TABLA DE ORIGEN", evento.getRefTabla(), "ID DE ORIGEN", evento.getRefId());
-    }
+        par(pdf, "Tipo", evento.getTipo(), "Profesional", evento.getProfesional());
+        par(pdf, "Tabla de origen", evento.getRefTabla(), "ID de origen", evento.getRefId());
+        campoLargo(pdf, "Tamaño del paciente", mascota == null ? null : mascota.getTamano());
 
-    private void seccion(PdfDocument pdf, String texto) throws Exception {
-        pdf.ensureSpace(55f);
-        float x = pdf.getMargin();
-        pdf.fillRect(x, pdf.getY() - 12f, 3f, 12f, PdfStyle.ACCENT);
-        pdf.text(PdfStyle.TXT_BOLD_FONT, 10, x + 10f, pdf.getY() - 9f, texto);
-        pdf.down(27f);
+        HistoriaClinicaPdfReporte.seccion(pdf, "04  DETALLE CLÍNICO");
+        campoLargo(pdf, "Resumen", evento.getResumen());
+        campoLargo(pdf, "Observaciones", evento.getObservaciones());
     }
 
     private void par(PdfDocument pdf, String izquierda, Object valorIzq, String derecha, Object valorDer)
             throws Exception {
-        float x = pdf.getMargin() + 10f;
-        float mitad = pdf.getUsableWidth() / 2f;
-        List<String> izq = lineas(pdf, valorIzq, mitad - 22f);
-        List<String> der = lineas(pdf, valorDer, mitad - 22f);
-        int cantidad = Math.max(izq.size(), der.size());
-        float alto = 21f + 14f * cantidad;
-        pdf.ensureSpace(alto + 8f);
-        float y = pdf.getY();
-        fondo(pdf, y, alto);
-        pdf.text(PdfStyle.TXT_BOLD_FONT, 9, x, y, izquierda);
-        pdf.text(PdfStyle.TXT_BOLD_FONT, 9, x + mitad, y, derecha);
-        for (int i = 0; i < Math.max(izq.size(), der.size()); i++) {
-            if (i < izq.size()) pdf.text(PdfStyle.TXT_FONT, 10, x, y - 16f - i * 14f, izq.get(i));
-            if (i < der.size()) pdf.text(PdfStyle.TXT_FONT, 10, x + mitad, y - 16f - i * 14f, der.get(i));
-        }
-        pdf.down(alto);
-    }
-
-    private void fondo(PdfDocument pdf, float y, float alto) throws Exception {
-        float x = pdf.getMargin();
-        pdf.fillRect(x, y + 7f - alto, pdf.getUsableWidth(), alto, PdfStyle.PANEL);
-        pdf.fillRect(x, y + 7f - alto, 3f, alto, PdfStyle.ACCENT);
+        HistoriaClinicaPdfReporte.campoPar(pdf, izquierda, seguro(valorIzq), derecha, seguro(valorDer));
     }
 
     private void campoLargo(PdfDocument pdf, String etiqueta, String valor) throws Exception {
         float x = pdf.getMargin() + 10f;
         pdf.ensureSpace(31f);
-        fondo(pdf, pdf.getY(), 15f);
         pdf.text(PdfStyle.TXT_BOLD_FONT, 9, x, pdf.getY(), etiqueta);
         pdf.down(15f);
         for (String linea : lineas(pdf, valor, pdf.getUsableWidth() - 20f)) {
             pdf.ensureSpace(15f);
-            fondo(pdf, pdf.getY(), 14f);
             pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), linea);
             pdf.down(14f);
         }

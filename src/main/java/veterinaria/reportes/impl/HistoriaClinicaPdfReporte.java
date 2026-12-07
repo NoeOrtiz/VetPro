@@ -55,31 +55,7 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
 
         float x = pdf.getMargin();
 
-        Cliente c = (mascota != null) ? mascota.getCliente() : null;
-        Persona p = (c != null) ? c.getPersona() : null;
-        String dueno = (p != null)
-                ? (safe(p.getApellido()) + " " + safe(p.getNombre())).trim()
-                : "";
-
-        seccion(pdf, "01  DATOS DEL PROPIETARIO");
-        campoPar(pdf, "Nombre", p == null ? "" : safe(p.getNombre()),
-                "Apellido", p == null ? "" : safe(p.getApellido()));
-        campoPar(pdf, "DNI", p == null ? "" : formatearDni(safe(p.getDni())),
-                "Teléfono", p == null ? "" : safe(p.getTelefono()));
-        campoPar(pdf, "Dirección", p == null ? "" : safe(p.getDireccion()),
-                "Correo electrónico", c == null ? "" : safe(c.getEmail()));
-
-        seccion(pdf, "02  IDENTIFICACIÓN DEL PACIENTE");
-        campoPar(pdf, "Historia clínica / ID", safe(mascota.getIdMascota()),
-                "Paciente", safe(mascota.getNombre()));
-        campoPar(pdf, "Especie", safe(mascota.getEspecie()),
-                "Raza", safe(mascota.getRaza()));
-        campoPar(pdf, "Sexo", safe(mascota.getSexo()),
-                "Nacimiento", mascota.getFechaNacimiento() == null ? ""
-                        : mascota.getFechaNacimiento().format(
-                                DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-        campoPar(pdf, "Peso registrado (kg)", safe(mascota.getPeso()),
-                "Castrado", safe(mascota.getCastrado()));
+        datosPropietarioPaciente(pdf, mascota);
 
         // Mantener el encabezado junto al primer evento: evitar títulos
         // abandonados al final de página y el conteo aislado en la siguiente.
@@ -154,7 +130,32 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
         // No generar una página adicional solo para repetir esos datos.
     }
 
-    private void seccion(PdfDocument pdf, String titulo) throws Exception {
+    static void datosPropietarioPaciente(PdfDocument pdf, Mascota mascota) throws Exception {
+        Cliente c = (mascota != null) ? mascota.getCliente() : null;
+        Persona p = (c != null) ? c.getPersona() : null;
+
+        seccion(pdf, "01  DATOS DEL PROPIETARIO");
+        campoPar(pdf, "Nombre", p == null ? "" : safe(p.getNombre()),
+                "Apellido", p == null ? "" : safe(p.getApellido()));
+        campoPar(pdf, "DNI", p == null ? "" : formatearDni(safe(p.getDni())),
+                "Teléfono", p == null ? "" : safe(p.getTelefono()));
+        campoPar(pdf, "Dirección", p == null ? "" : safe(p.getDireccion()),
+                "Correo electrónico", c == null ? "" : safe(c.getEmail()));
+
+        seccion(pdf, "02  IDENTIFICACIÓN DEL PACIENTE");
+        campoPar(pdf, "Historia clínica / ID", safe(mascota == null ? null : mascota.getIdMascota()),
+                "Paciente", safe(mascota == null ? null : mascota.getNombre()));
+        campoPar(pdf, "Especie", safe(mascota == null ? null : mascota.getEspecie()),
+                "Raza", safe(mascota == null ? null : mascota.getRaza()));
+        campoPar(pdf, "Sexo", safe(mascota == null ? null : mascota.getSexo()),
+                "Nacimiento", mascota == null || mascota.getFechaNacimiento() == null ? ""
+                        : mascota.getFechaNacimiento().format(
+                                DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        campoPar(pdf, "Peso registrado (kg)", safe(mascota == null ? null : mascota.getPeso()),
+                "Castrado", safe(mascota == null ? null : mascota.getCastrado()));
+    }
+
+    static void seccion(PdfDocument pdf, String titulo) throws Exception {
         pdf.ensureSpace(44f);
         pdf.down(6f);
         pdf.fillRect(pdf.getMargin(), pdf.getY() - 17f,
@@ -165,7 +166,7 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
     }
 
     /** Dos campos alineados; separación horizontal y vertical constante. */
-    private void campoPar(PdfDocument pdf, String nombreIzq, String valorIzq,
+    static void campoPar(PdfDocument pdf, String nombreIzq, String valorIzq,
             String nombreDer, String valorDer) throws Exception {
         float x = pdf.getMargin();
         float separacion = 32f;
@@ -185,7 +186,7 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
             pdf.text(PdfStyle.TXT_FONT, 10, x + 9f, arriba - 17f - i * 14f, li.get(i));
         }
         for (int i = 0; i < ld.size(); i++) {
-            pdf.text(PdfStyle.TXT_FONT, 10, xDer + 9f, arriba - 17f - i * 15f, ld.get(i));
+            pdf.text(PdfStyle.TXT_FONT, 10, xDer + 9f, arriba - 17f - i * 14f, ld.get(i));
         }
         pdf.down(altura);
     }
@@ -246,7 +247,7 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
         return "Referencia ID: " + id;
     }
 
-    private String safe(Object o) {
+    private static String safe(Object o) {
         return (o == null) ? "" : String.valueOf(o);
     }
 }
