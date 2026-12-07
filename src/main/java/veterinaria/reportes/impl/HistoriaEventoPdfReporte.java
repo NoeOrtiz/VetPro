@@ -11,8 +11,6 @@ import veterinaria.reportes.pdf.PdfDocument;
 import veterinaria.reportes.pdf.PdfStyle;
 
 public class HistoriaEventoPdfReporte extends AbstractPdfReporte {
-    private static final java.awt.Color FRANJA = new java.awt.Color(0xF18A12);
-    private static final java.awt.Color FONDO = new java.awt.Color(0xF1F2F4);
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
     @Override public ReporteTipo tipo() { return ReporteTipo.HISTORIA_EVENTO; }
@@ -57,7 +55,7 @@ public class HistoriaEventoPdfReporte extends AbstractPdfReporte {
     private void seccion(PdfDocument pdf, String texto) throws Exception {
         pdf.ensureSpace(55f);
         float x = pdf.getMargin();
-        pdf.fillRect(x, pdf.getY() - 12f, 3f, 12f, FRANJA);
+        pdf.fillRect(x, pdf.getY() - 12f, 3f, 12f, PdfStyle.ACCENT);
         pdf.text(PdfStyle.TXT_BOLD_FONT, 10, x + 10f, pdf.getY() - 9f, texto);
         pdf.down(27f);
     }
@@ -84,8 +82,8 @@ public class HistoriaEventoPdfReporte extends AbstractPdfReporte {
 
     private void fondo(PdfDocument pdf, float y, float alto) throws Exception {
         float x = pdf.getMargin();
-        pdf.fillRect(x, y + 7f - alto, pdf.getUsableWidth(), alto, FONDO);
-        pdf.fillRect(x, y + 7f - alto, 3f, alto, FRANJA);
+        pdf.fillRect(x, y + 7f - alto, pdf.getUsableWidth(), alto, PdfStyle.PANEL);
+        pdf.fillRect(x, y + 7f - alto, 3f, alto, PdfStyle.ACCENT);
     }
 
     private void campoLargo(PdfDocument pdf, String etiqueta, String valor) throws Exception {
