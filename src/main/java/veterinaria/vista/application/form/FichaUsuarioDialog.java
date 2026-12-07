@@ -46,8 +46,7 @@ public final class FichaUsuarioDialog extends JDialog {
         JPanel personales = new JPanel(new MigLayout("insets 0, fillx, gapy 3",
                 "[160:260,grow,fill]16[160:260,grow,fill]"));
         personales.putClientProperty("FlatLaf.styleClass", "tarjeta");
-        JLabel tituloDatos = texto("Datos personales");
-        tituloDatos.putClientProperty("FlatLaf.styleClass", "seccion");
+        JLabel tituloDatos = FichaDialog.tituloSeccion("DATOS PERSONALES");
         personales.add(tituloDatos, "span, wrap, gapbottom 6");
         personales.add(atenuado("DNI"));
         personales.add(atenuado("Teléfono"), "wrap");
@@ -61,6 +60,7 @@ public final class FichaUsuarioDialog extends JDialog {
 
         JButton cerrar = new JButton("Cerrar");
         EstiloHibrido.botonesPrimarios(cerrar);
+        EstiloHibrido.alturaAcciones(cerrar);
         com.formdev.flatlaf.extras.FlatSVGIcon iconoCerrar = new com.formdev.flatlaf.extras.FlatSVGIcon(
                 "veterinaria/icon/svg/cancelar_usuario.svg", 0.70f);
         iconoCerrar.setColorFilter(new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(

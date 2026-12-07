@@ -181,22 +181,7 @@ public class FormCliente extends javax.swing.JPanel {
         panelLista.removeAll();
         panelLista.setOpaque(false);
         panelLista.setLayout(new java.awt.BorderLayout(0, 10));
-        javax.swing.JLayer<javax.swing.JScrollPane> marcoTabla = new javax.swing.JLayer<>(
-                scroll, new javax.swing.plaf.LayerUI<javax.swing.JScrollPane>() {
-                    @Override
-                    public void paint(java.awt.Graphics graphics, javax.swing.JComponent capa) {
-                        java.awt.Graphics2D recorte = (java.awt.Graphics2D) graphics.create();
-                        try {
-                            int arco = com.formdev.flatlaf.util.UIScale.scale(12);
-                            recorte.clip(new java.awt.geom.RoundRectangle2D.Float(
-                                    0, 0, capa.getWidth(), capa.getHeight(), arco, arco));
-                            super.paint(recorte, capa);
-                        } finally {
-                            recorte.dispose();
-                        }
-                    }
-                });
-        panelLista.add(marcoTabla, java.awt.BorderLayout.CENTER);
+        panelLista.add(veterinaria.util.ui.EstiloHibrido.tablaRedondeada(scroll), java.awt.BorderLayout.CENTER);
         actualizarAccionesCliente();
     }
 
@@ -296,6 +281,8 @@ public class FormCliente extends javax.swing.JPanel {
         veterinaria.util.ui.EstiloHibrido.botonesSutiles(
                 btnLimpiar, btnLimpiarBusqueda);
 
+        veterinaria.util.ui.EstiloHibrido.alturaAcciones(btnNuevo, btnGuardar, btnEditar,
+                btnImprimir, btnImprimirLista, btnVerInfo, btnCancelar, btnEliminar, btnLimpiar, btnLimpiarBusqueda);
         btnNuevo.setText("Nuevo cliente");
         btnImprimirLista.setText("Imprimir listado");
         btnImprimir.setText("Imprimir ficha");
@@ -1227,13 +1214,12 @@ public class FormCliente extends javax.swing.JPanel {
             return;
         }
         Persona p = cliente.getPersona();
-        java.awt.Color verde = new java.awt.Color(66, 190, 115);
         javax.swing.JPanel ficha = new javax.swing.JPanel();
         ficha.setLayout(new javax.swing.BoxLayout(ficha, javax.swing.BoxLayout.Y_AXIS));
         ficha.putClientProperty("FlatLaf.styleClass", "tarjeta");
         ficha.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 18, 16, 18));
 
-        agregarSeccionFicha(ficha, "DATOS PERSONALES", verde);
+        agregarSeccionFicha(ficha, "DATOS PERSONALES");
         javax.swing.JPanel personales = new javax.swing.JPanel(new java.awt.GridLayout(0, 2, 18, 12));
         personales.setOpaque(false);
         agregarDatoFicha(personales, "DNI", p == null ? null : String.valueOf(p.getDni()));
@@ -1243,7 +1229,7 @@ public class FormCliente extends javax.swing.JPanel {
         personales.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         ficha.add(personales);
 
-        agregarSeccionFicha(ficha, "DATOS FISCALES Y ADMINISTRATIVOS", verde);
+        agregarSeccionFicha(ficha, "DATOS FISCALES Y ADMINISTRATIVOS");
         javax.swing.JPanel fiscales = new javax.swing.JPanel(new java.awt.GridLayout(0, 2, 18, 12));
         fiscales.setOpaque(false);
         agregarDatoFicha(fiscales, "Razón social", cliente.getRazonSocial());
@@ -1254,7 +1240,7 @@ public class FormCliente extends javax.swing.JPanel {
         fiscales.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         ficha.add(fiscales);
 
-        agregarSeccionFicha(ficha, "MASCOTAS ASOCIADAS", verde);
+        agregarSeccionFicha(ficha, "MASCOTAS ASOCIADAS");
         try {
             java.util.List<veterinaria.entidad.Mascota> mascotas =
                     new veterinaria.persistencia.MascotaDAO()
@@ -1297,11 +1283,9 @@ public class FormCliente extends javax.swing.JPanel {
                 ficha, 600).setVisible(true);
     }
 
-    private void agregarSeccionFicha(javax.swing.JPanel ficha, String titulo, java.awt.Color verde) {
+    private void agregarSeccionFicha(javax.swing.JPanel ficha, String titulo) {
         ficha.add(javax.swing.Box.createVerticalStrut(10));
-        javax.swing.JLabel etiqueta = new javax.swing.JLabel(titulo);
-        etiqueta.setFont(etiqueta.getFont().deriveFont(java.awt.Font.BOLD, 12f));
-        etiqueta.setForeground(verde);
+        javax.swing.JLabel etiqueta = FichaDialog.tituloSeccion(titulo);
         etiqueta.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         etiqueta.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         ficha.add(etiqueta);

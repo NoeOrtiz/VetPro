@@ -140,6 +140,31 @@ public final class EstiloHibrido {
         }
     }
 
+    public static void alturaAcciones(JButton... botones) {
+        for (JButton boton : botones) {
+            boton.putClientProperty(FlatClientProperties.MINIMUM_HEIGHT, ALTO_BOTON_ACCION);
+        }
+    }
+
+    public static javax.swing.JLayer<JScrollPane> tablaRedondeada(JScrollPane scroll) {
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setViewportBorder(null);
+        return new javax.swing.JLayer<>(scroll, new javax.swing.plaf.LayerUI<JScrollPane>() {
+            @Override
+            public void paint(Graphics graphics, JComponent componente) {
+                Graphics2D recorte = (Graphics2D) graphics.create();
+                try {
+                    int arco = com.formdev.flatlaf.util.UIScale.scale(12);
+                    recorte.clip(new java.awt.geom.RoundRectangle2D.Float(
+                            0, 0, componente.getWidth(), componente.getHeight(), arco, arco));
+                    super.paint(recorte, componente);
+                } finally {
+                    recorte.dispose();
+                }
+            }
+        });
+    }
+
     public static void bordeTablaSeleccion(JScrollPane scroll, boolean seleccionada) {
         Color borde = UIManager.getColor("Component.borderColor");
         if (borde == null) borde = new Color(64, 82, 95);

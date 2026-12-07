@@ -22,6 +22,7 @@ import javax.swing.UIManager;
 import javax.swing.JScrollPane;
 import java.awt.Dimension;
 import java.awt.Rectangle;
+import veterinaria.util.ui.EstiloHibrido;
 
 public class FichaDialog extends JDialog {
     public FichaDialog(Window owner, String titulo, String nombre, String estado,
@@ -49,6 +50,7 @@ public class FichaDialog extends JDialog {
         }
         contenido.add(encabezado, BorderLayout.NORTH);
 
+        campos.putClientProperty("FlatLaf.styleClass", "tarjeta");
         campos.setBackground(color("App.surface.background", contenido.getBackground()));
         campos.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
         JScrollPane desplazamiento = new JScrollPane(campos);
@@ -63,6 +65,8 @@ public class FichaDialog extends JDialog {
         contenido.add(desplazamiento, BorderLayout.CENTER);
 
         JButton cerrar = new JButton("Cerrar");
+        EstiloHibrido.alturaAcciones(cerrar);
+        EstiloHibrido.alturaAcciones(adicionales);
         cerrar.addActionListener(evento -> dispose());
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         acciones.setOpaque(false);
@@ -80,6 +84,13 @@ public class FichaDialog extends JDialog {
         });
         pack();
         setLocationRelativeTo(owner);
+    }
+
+    public static JLabel tituloSeccion(String titulo) {
+        JLabel etiqueta = texto(titulo);
+        etiqueta.setFont(etiqueta.getFont().deriveFont(Font.BOLD, 12f));
+        etiqueta.setForeground(color("App.status.ok.foreground", new Color(66, 190, 115)));
+        return etiqueta;
     }
 
     public static void agregarCampo(JPanel panel, int fila, String titulo, String valor) {

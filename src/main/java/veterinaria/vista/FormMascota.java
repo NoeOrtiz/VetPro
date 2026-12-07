@@ -10,7 +10,14 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import net.miginfocom.swing.MigLayout;
+import veterinaria.util.ui.EstiloHibrido;
 import javax.swing.SwingUtilities;
 import javax.swing.event.TableModelEvent;
 import javax.swing.table.DefaultTableModel;
@@ -118,6 +125,7 @@ public class FormMascota extends javax.swing.JPanel {
         });
 
         configurarBarraAccionesMascota();
+        organizarEditorMascota();
         cargarDatosTablaMascota();
         SwingUtilities.invokeLater(() -> paginacionMascotas.activarTamanoAdaptable());
         btnEliminar.setText("Desactivar");
@@ -698,7 +706,7 @@ public class FormMascota extends javax.swing.JPanel {
         btnEliminar.setEnabled(false);
         jpListaPacientes.setVisible(false);
         panelBotones.setVisible(false);
-        panelDatos.setVisible(true);
+        mostrarEditorMascota("Nueva mascota", "Crear mascota");
     }//GEN-LAST:event_btnNuevoActionPerformed
 
     private void btnEditarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEditarActionPerformed
@@ -709,7 +717,7 @@ public class FormMascota extends javax.swing.JPanel {
                 btnNuevo.setEnabled(false);
                 btnEditar.setEnabled(false);
                 btnEliminar.setEnabled(false);
-                panelDatos.setVisible(true);
+                mostrarEditorMascota("Editar mascota", "Guardar cambios");
                 jpListaPacientes.setVisible(false);
                 panelBotones.setVisible(false);
             } else {
@@ -877,6 +885,7 @@ public class FormMascota extends javax.swing.JPanel {
 
             persistirMascota();
             limpiarForm();
+            jLabel1.setText("Pacientes");
             panelDatos.setVisible(false);
             jpListaPacientes.setVisible(true);
             panelBotones.setVisible(true);
@@ -889,6 +898,7 @@ public class FormMascota extends javax.swing.JPanel {
 
     private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
         limpiarForm();
+        jLabel1.setText("Pacientes");
         panelDatos.setVisible(false);
         jpListaPacientes.setVisible(true);
         panelBotones.setVisible(true);
@@ -901,6 +911,7 @@ public class FormMascota extends javax.swing.JPanel {
 
     private void btnLimpiarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarActionPerformed
         limpiarForm();
+        txtNombre.requestFocusInWindow();
     }//GEN-LAST:event_btnLimpiarActionPerformed
 
     private void txtPesoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtPesoActionPerformed
@@ -993,8 +1004,10 @@ public class FormMascota extends javax.swing.JPanel {
         panelHadear.add(jLabel1, java.awt.BorderLayout.NORTH);
 
         jpListaPacientes.removeAll();
-        jpListaPacientes.setLayout(new java.awt.BorderLayout(0, 4));
-        jpListaPacientes.add(scroll, java.awt.BorderLayout.CENTER);
+        jpListaPacientes.setOpaque(false);
+        panelPaginacionMascotas.setOpaque(false);
+        jpListaPacientes.setLayout(new java.awt.BorderLayout(0, 10));
+        jpListaPacientes.add(EstiloHibrido.tablaRedondeada(scroll), java.awt.BorderLayout.CENTER);
         jpListaPacientes.add(panelPaginacionMascotas, java.awt.BorderLayout.SOUTH);
         veterinaria.util.ui.EstiloHibrido.tablaClientes(tableMascotas, 12);
 
@@ -1043,7 +1056,7 @@ public class FormMascota extends javax.swing.JPanel {
         verInfoMascota.addActionListener(e -> mostrarInfoMascota());
         cambiarDuenoMascota = new javax.swing.JButton("Cambiar dueño");
         cambiarDuenoMascota.addActionListener(e -> mostrarTransferenciaMascota());
-        btnNuevo.setText("Nuevo paciente");
+        btnNuevo.setText("Nueva mascota");
         btnImprimir.setText("Imprimir ficha");
         btnImprimirLista.setText("Imprimir listado");
         veterinaria.util.ui.EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
@@ -1064,9 +1077,141 @@ public class FormMascota extends javax.swing.JPanel {
                 btnImprimir, btnImprimirLista}) {
             acciones.add(boton);
         }
+        EstiloHibrido.alturaAcciones(btnNuevo, limpiarBusqueda, verInfoMascota, btnEditar, btnEliminar,
+                cambiarDuenoMascota, btnImprimir, btnImprimirLista, btnGuardar, btnCancelar, btnLimpiar);
         panelBotones.add(acciones, java.awt.BorderLayout.SOUTH);
         panelBotones.revalidate();
         panelBotones.repaint();
+    }
+
+    private void organizarEditorMascota() {
+        panelDatos.removeAll();
+        panelDatos.setOpaque(false);
+        panelDatos.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 10", "[grow,fill]"));
+
+        JPanel paciente = new JPanel(new MigLayout("insets 18, fillx, wrap 3, gap 12 8",
+                "[grow,fill][grow,fill][grow,fill]"));
+        paciente.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        jLabel2.setText("Datos del paciente");
+        paciente.add(jLabel2, "span, wrap, gapbottom 4");
+        paciente.add(campoEditor(lbNombre, txtNombre));
+        paciente.add(campoEditor(lbEspecie, jcbEspecie));
+        paciente.add(campoEditor(lbRaza, txtRaza));
+        paciente.add(campoEditor(lbSexo, jcbSexo));
+        jDateFechaNacimiento.setDateFormatString("dd/MM/yyyy");
+        paciente.add(campoEditor(lbFechaNacimiento, jDateFechaNacimiento));
+        JPanel castracion = new JPanel(new MigLayout("insets 0, gapx 8", "[][]"));
+        castracion.setOpaque(false);
+        rbtnSi.setText("Sí");
+        castracion.add(rbtnSi);
+        castracion.add(rbtnNo);
+        paciente.add(campoEditor(txtCastrado, castracion));
+        paciente.add(campoEditor(lbTamaño, jcbTamaño));
+        lbPeso.setText("Peso (kg): *");
+        paciente.add(campoEditor(lbPeso, txtPeso));
+        panelDatos.add(paciente);
+
+        JPanel propietario = new JPanel(new MigLayout("insets 18, fillx, gapx 8",
+                "[grow,fill][][]"));
+        propietario.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel titulo = new JLabel("Vínculo con el dueño");
+        titulo.setFont(jLabel2.getFont());
+        propietario.add(titulo, "span, wrap, gapbottom 4");
+        JTextField dueñoVisible = new JTextField();
+        dueñoVisible.setEditable(false);
+        dueñoVisible.putClientProperty("JTextField.placeholderText", "Seleccionar dueño");
+        JButton buscar = new JButton("Buscar");
+        JButton quitar = new JButton("Quitar selección");
+        EstiloHibrido.botonesSecundarios(buscar, quitar);
+        EstiloHibrido.alturaAcciones(buscar, quitar);
+        EstiloHibrido.iconosBoton("buscar.svg", buscar);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", quitar);
+        Runnable mostrarDueño = () -> {
+            ClienteItem dueño = (ClienteItem) jcbDueño.getSelectedItem();
+            boolean seleccionado = dueño != null && dueño.getIdCliente() != 0;
+            dueñoVisible.setText(seleccionado ? dueño.toString() : "");
+            dueñoVisible.setToolTipText(jcbDueño.isEnabled() ? null
+                    : "Para cambiar el propietario, utilice Cambiar dueño desde la lista.");
+            buscar.setEnabled(jcbDueño.isEnabled());
+            quitar.setEnabled(jcbDueño.isEnabled() && seleccionado);
+        };
+        jcbDueño.addActionListener(e -> mostrarDueño.run());
+        jcbDueño.addPropertyChangeListener("enabled", e -> mostrarDueño.run());
+        buscar.addActionListener(e -> buscarDueñoEditor());
+        quitar.addActionListener(e -> jcbDueño.setSelectedIndex(0));
+        mostrarDueño.run();
+        propietario.add(campoEditor(lbDueño, dueñoVisible));
+        propietario.add(buscar, "aligny bottom");
+        propietario.add(quitar, "aligny bottom");
+        panelDatos.add(propietario);
+
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.add(btnLimpiar);
+        acciones.add(btnCancelar);
+        acciones.add(btnGuardar);
+        panelDatos.add(acciones);
+    }
+
+    private static JPanel campoEditor(JLabel etiqueta, JComponent control) {
+        JPanel campo = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 3", "[grow,fill]"));
+        campo.setOpaque(false);
+        etiqueta.setLabelFor(control);
+        campo.add(etiqueta);
+        campo.add(control, "height 34!");
+        return campo;
+    }
+
+    private void mostrarEditorMascota(String titulo, String accion) {
+        jLabel1.setText(titulo);
+        btnGuardar.setText(accion);
+        EstiloHibrido.iconosBoton("Nueva mascota".equals(titulo)
+                ? "nuevo_usuario.svg" : "guardar_usuario.svg", btnGuardar);
+        panelDatos.setVisible(true);
+        SwingUtilities.invokeLater(txtNombre::requestFocusInWindow);
+    }
+
+    private void buscarDueñoEditor() {
+        if (!jcbDueño.isEnabled()) return;
+        JTextField filtro = new JTextField();
+        javax.swing.DefaultListModel<ClienteItem> resultados = new javax.swing.DefaultListModel<>();
+        javax.swing.JList<ClienteItem> clientes = new javax.swing.JList<>(resultados);
+        clientes.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        clientes.setVisibleRowCount(8);
+        Runnable filtrar = () -> {
+            String texto = filtro.getText().strip().toLowerCase(java.util.Locale.ROOT);
+            resultados.clear();
+            for (int indice = 1; indice < jcbDueño.getItemCount(); indice++) {
+                ClienteItem cliente = jcbDueño.getItemAt(indice);
+                if (cliente.toString().toLowerCase(java.util.Locale.ROOT).contains(texto)) {
+                    resultados.addElement(cliente);
+                }
+            }
+            if (!resultados.isEmpty()) clientes.setSelectedIndex(0);
+        };
+        filtro.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent evento) { filtrar.run(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent evento) { filtrar.run(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent evento) { filtrar.run(); }
+        });
+        filtrar.run();
+        JPanel panel = new JPanel(new MigLayout("insets 0, fillx, wrap 1", "[320:380,grow,fill]"));
+        JLabel etiqueta = new JLabel("Buscar por nombre o apellido");
+        etiqueta.setLabelFor(filtro);
+        panel.add(etiqueta);
+        panel.add(filtro);
+        panel.add(new javax.swing.JScrollPane(clientes));
+        filtro.addAncestorListener(new javax.swing.event.AncestorListener() {
+            @Override public void ancestorAdded(javax.swing.event.AncestorEvent evento) {
+                SwingUtilities.invokeLater(filtro::requestFocusInWindow);
+            }
+            @Override public void ancestorRemoved(javax.swing.event.AncestorEvent evento) {}
+            @Override public void ancestorMoved(javax.swing.event.AncestorEvent evento) {}
+        });
+        int opcion = JOptionPane.showConfirmDialog(this, panel, "Buscar dueño",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (opcion == JOptionPane.OK_OPTION && clientes.getSelectedValue() != null) {
+            jcbDueño.setSelectedItem(clientes.getSelectedValue());
+        }
     }
 
     private void actualizarBotonImprimir() {
@@ -1077,7 +1222,6 @@ public class FormMascota extends javax.swing.JPanel {
         if (verInfoMascota != null) verInfoMascota.setVisible(haySeleccion && !panelDatos.isVisible());
         if (cambiarDuenoMascota != null) cambiarDuenoMascota.setVisible(haySeleccion && !panelDatos.isVisible()
                 && sesion != null && sesion.puede("FormMascota.EDITAR"));
-        veterinaria.util.ui.EstiloHibrido.bordeTablaSeleccion(scroll, haySeleccion);
         if (haySeleccion) {
             int fila = operarTablas.comprobarElementoSeleccionado(tableMascotas);
             boolean activo = "Activo".equals(String.valueOf(tableMascotas.getValueAt(fila, 12)));
@@ -1126,7 +1270,8 @@ public class FormMascota extends javax.swing.JPanel {
             dueno = String.valueOf(cliente.getPersona().getNombre()) + " "
                     + String.valueOf(cliente.getPersona().getApellido());
         }
-        javax.swing.JPanel ficha = new javax.swing.JPanel(new java.awt.GridBagLayout());
+        JPanel detalles = new JPanel(new java.awt.GridBagLayout());
+        detalles.setOpaque(false);
         String[][] campos = {
             {"Motivo de baja", m.isActivo() ? "-" :
                 (m.getMotivoBaja() != null && !m.getMotivoBaja().trim().isEmpty()
@@ -1137,9 +1282,13 @@ public class FormMascota extends javax.swing.JPanel {
             {"Castrado", m.getCastrado()}, {"Tamaño", m.getTamano()}, {"Peso (kg)", m.getPeso()}
         };
         for (int fila = 0; fila < campos.length; fila++) {
-            FichaDialog.agregarCampo(ficha, fila, campos[fila][0], campos[fila][1]);
+            FichaDialog.agregarCampo(detalles, fila, campos[fila][0], campos[fila][1]);
         }
-        javax.swing.JButton historial = new javax.swing.JButton("Historial de propietarios");
+        JPanel ficha = new JPanel(new java.awt.BorderLayout(0, 6));
+        ficha.add(FichaDialog.tituloSeccion("DATOS DE LA MASCOTA"), java.awt.BorderLayout.NORTH);
+        ficha.add(detalles, java.awt.BorderLayout.CENTER);
+        JButton historial = new JButton("Historial de propietarios");
+        EstiloHibrido.botonesSecundarios(historial);
         FichaDialog dialogo = new FichaDialog(SwingUtilities.getWindowAncestor(this), "Ficha de mascota",
                 m.getNombre(), m.isActivo() ? "Activo" : "Inactivo", m.isActivo() ? "ok" : "error",
                 ficha, 460, historial);
