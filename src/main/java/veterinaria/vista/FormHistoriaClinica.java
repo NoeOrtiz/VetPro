@@ -34,6 +34,8 @@ import veterinaria.reportes.pdf.ReporteEjecutor;
 
 public class FormHistoriaClinica extends javax.swing.JPanel {
 
+    private static final int[] COLUMNAS_BUSQUEDA = {2, 3, 4, 5};
+    private final JButton btnImprimirEvento = new JButton("Imprimir evento");
     private final JTextField buscarPaciente = new JTextField();
     private final JButton btnBuscarPaciente = new JButton("Buscar");
     private final javax.swing.JLabel estadoHistoria = new javax.swing.JLabel();
@@ -50,8 +52,9 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
 
     public FormHistoriaClinica() {
         initComponents();
-        jPanel1.setOpaque(true);
-        EstiloHibrido.superficies(jPanel1, jPanel2, jPanel3);
+        jPanel1.setOpaque(false);
+        jPanel2.setOpaque(false);
+        jPanel3.setOpaque(false);
         veterinaria.util.ui.EstiloHibrido.titulos(lbListaServicios);
         PermisoUI.aplicar(this);
         inicializarTabla();
@@ -60,6 +63,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         configurarEstructuraHistoria();
         btnVerRegistros.setText("Ver ficha");
         btnImprimirListaHistorias.setText("Imprimir listado");
+        btnImprimirListaHistorias.setToolTipText("Imprime las coincidencias de todas las páginas.");
         btnVerRegistros.setToolTipText("Consultar el evento sin modificar el registro original.");
         initListeners();
         actualizarCantidadRegistros(0);
@@ -70,6 +74,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
 
     private void initListeners() {
 
+        btnImprimirEvento.addActionListener(e -> imprimirResumenHistoria(true));
         btnBuscarPaciente.addActionListener(e -> abrirSelectorPaciente());
         buscarPaciente.addActionListener(e -> abrirSelectorPaciente());
 
@@ -182,13 +187,8 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         javax.swing.JPanel ficha = new javax.swing.JPanel(new java.awt.GridLayout(2, 3, 12, 6));
         resumenPaciente = ficha;
         ficha.setVisible(false);
-        java.awt.Color fondoFicha = javax.swing.UIManager.getColor("App.surface.background");
-        if (fondoFicha != null) ficha.setBackground(fondoFicha);
-        java.awt.Color bordeFicha = javax.swing.UIManager.getColor("Component.borderColor");
-        if (bordeFicha == null) bordeFicha = new java.awt.Color(80, 99, 112);
-        ficha.setBorder(javax.swing.BorderFactory.createCompoundBorder(
-                javax.swing.BorderFactory.createLineBorder(bordeFicha, 1, true),
-                javax.swing.BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+        ficha.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        ficha.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12));
         ficha.add(campoFicha(lbDueño, txtDueño));
         ficha.add(campoFicha(lbEspecie, txtEspecie));
         ficha.add(campoFicha(lbRaza, txtRaza));
@@ -222,12 +222,13 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         jPanel2.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 16, 0, 16));
         javax.swing.JPanel cabecera = new javax.swing.JPanel(new java.awt.BorderLayout(12, 0));
         cabecera.setOpaque(false);
-        JPanel botones = new JPanel(new net.miginfocom.swing.MigLayout("insets 0", "[]8[]8[]", "[]"));
+        JPanel botones = new JPanel(new net.miginfocom.swing.MigLayout("insets 0", "[]8[]8[]8[]", "[]"));
         botones.setOpaque(false);
-        EstiloHibrido.botonesSecundarios(btnVerRegistros, btnImprimirListaHistorias, btnImprimirHistoria);
+        EstiloHibrido.botonesSecundarios(btnVerRegistros, btnImprimirEvento, btnImprimirListaHistorias, btnImprimirHistoria);
         EstiloHibrido.iconosBoton("ver_recibo.svg", btnVerRegistros);
-        EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimirListaHistorias, btnImprimirHistoria);
+        EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimirEvento, btnImprimirListaHistorias, btnImprimirHistoria);
         botones.add(btnVerRegistros, "h 34px!");
+        botones.add(btnImprimirEvento, "h 34px!");
         botones.add(btnImprimirListaHistorias, "h 34px!");
         botones.add(btnImprimirHistoria, "h 34px!");
         cabecera.add(botones, java.awt.BorderLayout.EAST);
@@ -247,11 +248,15 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         encabezadoLista.add(lbListaServicios, java.awt.BorderLayout.NORTH);
         encabezadoLista.add(cabecera, java.awt.BorderLayout.CENTER);
         jPanel2.add(encabezadoLista, java.awt.BorderLayout.NORTH);
-        javax.swing.JPanel paginada = new javax.swing.JPanel(new java.awt.BorderLayout());
-        paginada.add(scroll1, java.awt.BorderLayout.CENTER);
+        javax.swing.JPanel paginada = new javax.swing.JPanel(new java.awt.BorderLayout(0, 8));
+        paginada.setOpaque(false);
+        scroll1.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll1.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll1.setWheelScrollingEnabled(false);
+        paginada.add(EstiloHibrido.tablaRedondeada(scroll1), java.awt.BorderLayout.CENTER);
         paginacionHistoria = new veterinaria.util.PaginacionTablas(
                 tableHistoriaClinica, buscarRegistros, 15,
-                new int[]{2, 3, 4, 5}, new int[]{2, 3, 4, 5});
+                COLUMNAS_BUSQUEDA, COLUMNAS_BUSQUEDA);
         paginacionHistoria.activarBusquedaPorPrefijo();
         // No permitir que el resaltador de búsqueda reemplace el degradado de selección.
         paginacionHistoria.preservarRenderizadoresPersonalizados();
@@ -296,17 +301,13 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         tableHistoriaClinica.setFillsViewportHeight(true);
         tableHistoriaClinica.setRowHeight(34);
         EstiloHibrido.tablaClientes(tableHistoriaClinica, -1);
-        ((veterinaria.vista.table.AutoTable) tableHistoriaClinica)
-                .setAjustarAnchoAutomaticamente(false);
-        ((veterinaria.vista.table.AutoTable) tableHistoriaClinica)
-                .setIgnorarActualizacionesCheckbox(true);
         // Proporciones del modelo antes de ocultar el ID. Las columnas cortas
         // conservan un ancho máximo; Resumen y Observaciones absorben el resto.
         int[] widths = {92, 45, 155, 145, 175, 360, 500};
         for (int i = 0; i < widths.length; i++) {
             tableHistoriaClinica.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
-        // Una celda larga se distribuye en varios renglones en lugar de cortarse.
+        // Las filas tienen altura fija para que la paginación coincida con el espacio visible.
         // Conservar el mismo degradado continuo que el módulo Consultas.
         tableHistoriaClinica.getColumnModel().getColumn(0).setCellRenderer(
                 new veterinaria.vista.table.TableGradientCheckBoxRenderer());
@@ -319,8 +320,6 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                             super.getTableCellRendererComponent(
                                     tabla, valor, seleccionado, foco, fila, columnaVista);
                             String texto = valor == null ? "" : String.valueOf(valor);
-                            int disponible = Math.max(72,
-                                    tabla.getColumnModel().getColumn(columnaVista).getWidth() - 24);
                             String html = texto.replace("&", "&amp;").replace("<", "&lt;")
                                     .replace(">", "&gt;").replace("\n", "<br>");
                             // Resaltar solo el prefijo de los campos buscados.
@@ -335,8 +334,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                                         + escaparHtml(prefijo) + "</span>"
                                         + escaparHtml(resto).replace("\n", "<br>");
                             }
-                            setText("<html><div style='width:" + disponible
-                                    + "px; margin:0px'>" + html + "</div></html>");
+                            setText("<html><nobr>" + html.replace("<br>", " ") + "</nobr></html>");
                             setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 9, 6, 9));
                             setToolTipText(texto.isBlank() ? null : "<html><div style='width:420px'>"
                                     + html + "</div></html>");
@@ -344,14 +342,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                         }
                     });
         }
-        tableHistoriaClinica.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override public void componentResized(java.awt.event.ComponentEvent e) {
-                javax.swing.SwingUtilities.invokeLater(() ->
-                        ((veterinaria.vista.table.AutoTable) tableHistoriaClinica)
-                                .reajustarColumnasYFilasSeguro());
-            }
-        });
-        tableHistoriaClinica.setToolTipText("Seleccione un registro y presione Ver detalle para leerlo completo.");
+        tableHistoriaClinica.setToolTipText("Seleccione un registro y presione Ver ficha para leerlo completo.");
         ocultarColumnaId();
         configurarAnchosHistoria();
         limpiarTabla();
@@ -363,13 +354,13 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         int[] fijos = {100, 168, 155, 185};
         for (int i = 0; i < fijos.length; i++) {
             javax.swing.table.TableColumn columna = columnas.getColumn(i);
-            columna.setMinWidth(i == 0 ? 92 : (i == 1 ? 150 : 118));
+            columna.setMinWidth(i == 0 ? 82 : (i == 1 ? 120 : 78));
             columna.setMaxWidth(fijos[i]);
             columna.setPreferredWidth(fijos[i]);
         }
-        columnas.getColumn(4).setMinWidth(180);
+        columnas.getColumn(4).setMinWidth(100);
         columnas.getColumn(4).setPreferredWidth(330);
-        columnas.getColumn(5).setMinWidth(240);
+        columnas.getColumn(5).setMinWidth(120);
         columnas.getColumn(5).setPreferredWidth(490);
         tableHistoriaClinica.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS);
     }
@@ -439,7 +430,10 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         EstiloHibrido.tablaClientes(tabla, -1);
         tabla.getColumnModel().getColumn(2).setPreferredWidth(180);
         tabla.setPreferredScrollableViewportSize(new java.awt.Dimension(720, 330));
-        contenido.add(new JScrollPane(tabla), BorderLayout.CENTER);
+        JScrollPane vistaResultados = new JScrollPane(tabla,
+                JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        vistaResultados.setWheelScrollingEnabled(false);
+        contenido.add(EstiloHibrido.tablaRedondeada(vistaResultados), BorderLayout.CENTER);
         PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 10,
                 new int[]{0, 2, 3}, new int[]{0, 2, 3});
         paginas.activarBusquedaPorPrefijo();
@@ -524,6 +518,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
             }
         }.execute();
         dialogo.pack();
+        paginas.activarTamanoAdaptable();
         dialogo.setLocationRelativeTo(this);
         SwingUtilities.invokeLater(filtro::requestFocusInWindow);
         dialogo.setVisible(true);
@@ -670,9 +665,6 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         }
 
         ocultarColumnaId();
-        // Alturas definitivas antes de que el usuario seleccione una fila.
-        ((veterinaria.vista.table.AutoTable) tableHistoriaClinica)
-                .reajustarColumnasYFilasSeguro();
         actualizarEstadoBotones();
 
     }
@@ -762,9 +754,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         resumen.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         ficha.add(resumen);
         ficha.add(javax.swing.Box.createVerticalStrut(18));
-        javax.swing.JLabel seccion = new javax.swing.JLabel("INFORMACIÓN CLÍNICA");
-        seccion.setForeground(new java.awt.Color(66, 190, 115));
-        seccion.setFont(seccion.getFont().deriveFont(java.awt.Font.BOLD, 12f));
+        javax.swing.JLabel seccion = FichaDialog.tituloSeccion("INFORMACIÓN CLÍNICA");
         seccion.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         ficha.add(seccion);
         ficha.add(javax.swing.Box.createVerticalStrut(12));
@@ -814,6 +804,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         btnImprimirHistoria.setEnabled(hayMascota && cargaHistoria == null && tableHistoriaClinica.getModel().getRowCount() > 0);
 
         btnImprimirListaHistorias.setEnabled(hayRegistros);
+        btnImprimirEvento.setEnabled(haySeleccion && puedeImprimirEvento());
 
         btnVerRegistros.setEnabled(haySeleccion);
 
@@ -853,7 +844,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         lbListaServicios = new javax.swing.JLabel();
         jSeparator3 = new javax.swing.JSeparator();
         scroll1 = new javax.swing.JScrollPane();
-        tableHistoriaClinica = new veterinaria.vista.table.AutoTable();
+        tableHistoriaClinica = new javax.swing.JTable();
         btnImprimirListaHistorias = new javax.swing.JButton();
         btnVerRegistros = new javax.swing.JButton();
         jPanel3 = new javax.swing.JPanel();
@@ -1128,33 +1119,64 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
     }//GEN-LAST:event_btnImprimirHistoriaActionPerformed
 
     private void btnImprimirListaHistoriasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnImprimirListaHistoriasActionPerformed
-        imprimirListaHistoriaClinica();
+        imprimirResumenHistoria(false);
     }//GEN-LAST:event_btnImprimirListaHistoriasActionPerformed
 
     private void btnVerRegistrosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnVerRegistrosActionPerformed
         abrirDetalleEventoSeleccionado();
     }//GEN-LAST:event_btnVerRegistrosActionPerformed
 
-    private void imprimirListaHistoriaClinica() {
+    private boolean puedeImprimirEvento() {
+        var sesion = veterinaria.util.SesionUsuario.getInstancia();
+        return sesion != null && sesion.getUsuario() != null && sesion.puede("FormHistoriaClinica.IMPRIMIR");
+    }
+
+    private void imprimirResumenHistoria(boolean soloEvento) {
         try {
             if (mascotaSeleccionada == null) {
                 JOptionPane.showMessageDialog(this, "Seleccione una mascota.", "Imprimir", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
-            if (tableHistoriaClinica == null || tableHistoriaClinica.getRowCount() == 0) {
+            int filaSeleccionada = tableHistoriaClinica.getSelectedRow();
+            if (soloEvento && (!puedeImprimirEvento() || filaSeleccionada < 0)) return;
+            var origen = tableHistoriaClinica.getModel();
+            DefaultTableModel copia = new DefaultTableModel();
+            for (int columna = 0; columna < origen.getColumnCount(); columna++) {
+                copia.addColumn(origen.getColumnName(columna));
+            }
+            int filaEvento = soloEvento ? tableHistoriaClinica.convertRowIndexToModel(filaSeleccionada) : -1;
+            String texto = buscarRegistros.getText().trim().toLowerCase(java.util.Locale.ROOT);
+            for (int fila = 0; fila < origen.getRowCount(); fila++) {
+                if (soloEvento ? fila != filaEvento : !coincideInforme(origen, fila, texto)) continue;
+                Object[] valores = new Object[origen.getColumnCount()];
+                for (int columna = 0; columna < valores.length; columna++) {
+                    valores[columna] = origen.getValueAt(fila, columna);
+                }
+                copia.addRow(valores);
+            }
+            if (copia.getRowCount() == 0) {
                 JOptionPane.showMessageDialog(this, "No hay eventos para imprimir.", "Imprimir", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
-
             ReporteRequest req = new ReporteRequest()
-                    .put("tabla", tableHistoriaClinica)
+                    .put("tabla", new JTable(copia))
                     .put("mascota", mascotaSeleccionada);
-
             ReporteEjecutor.configurarPdfYEjecutar(this,
-                "Configurar informe de historias clínicas", ReporteTipo.HISTORIA_CLINICA_LISTADO, req);
+                    soloEvento ? "Imprimir evento clínico" : "Imprimir listado de historia clínica",
+                    ReporteTipo.HISTORIA_CLINICA_LISTADO, req);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error al imprimir", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private boolean coincideInforme(javax.swing.table.TableModel modelo, int fila, String texto) {
+        if (texto.isEmpty()) return true;
+        for (int columna : COLUMNAS_BUSQUEDA) {
+            if (veterinaria.util.ManejoTablas.coincideBusqueda(modelo.getValueAt(fila, columna), texto, true)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void imprimirHistoriaClinicaDetallada() {
