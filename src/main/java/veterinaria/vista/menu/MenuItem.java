@@ -326,7 +326,7 @@ public class MenuItem extends JPanel {
     /** Línea verde en el menú activo, sin cambiar permisos ni navegación. */
     private void paintActiveBar(Graphics graphics) {
         if (getComponentCount() == 0 || !(getComponent(0) instanceof JButton principal)
-                || !principal.isSelected() || !principal.isVisible()) return;
+                || (!principal.isSelected() && !isMenuShow()) || !principal.isVisible()) return;
         Graphics2D g2 = (Graphics2D) graphics.create();
         try {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,

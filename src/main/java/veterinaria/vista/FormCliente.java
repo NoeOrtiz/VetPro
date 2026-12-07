@@ -119,6 +119,7 @@ public class FormCliente extends javax.swing.JPanel {
         panelBotones.setLayout(new java.awt.BorderLayout(0, 10));
         panelBotones.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 2, 7, 2));
         jLabel1.setText("Gestión de clientes");
+        veterinaria.util.ui.EstiloHibrido.tituloPrincipal(jLabel1);
         panelBotones.add(jLabel1, java.awt.BorderLayout.NORTH);
 
         javax.swing.JPanel contenido = new javax.swing.JPanel(new java.awt.BorderLayout(0, 9));

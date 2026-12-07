@@ -45,7 +45,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     private CuentaCorriente cuentaCorriente = new CuentaCorriente();
     private Cliente cliente = new Cliente();
     private final javax.swing.JComboBox<String> filtroEstado = new javax.swing.JComboBox<>(
-            new String[]{"Todas", "Activas", "Inactivas", "Suspendidas"});
+            new String[]{"Activas", "Todas", "Inactivas", "Suspendidas"});
     private final JTextField titular = new JTextField();
     private final JButton buscarCliente = new JButton("Buscar");
     private PaginacionTablas paginasCuentas;
@@ -120,7 +120,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         panelHeader.removeAll();
         panelHeader.setLayout(new MigLayout("insets 8 4 8 14, fillx, wrap", "[grow,fill]"));
         jLabel1.setText("Gestión de cuentas corrientes");
-        EstiloHibrido.titulos(jLabel1);
+        EstiloHibrido.tituloPrincipal(jLabel1);
         panelHeader.add(jLabel1, "gapbottom 7");
         txtBusqueda.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
                 "Número de cuenta o datos del titular");
@@ -177,8 +177,20 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         resumen.add(jLabel2, BorderLayout.CENTER);
         EstiloHibrido.superficies(resumen);
         panelLista.add(resumen, BorderLayout.NORTH);
-        panelLista.add(scroll, BorderLayout.CENTER);
-        paginasCuentas = new PaginacionTablas(tableCCClientes, txtBusqueda, 15, 1, 2);
+        panelLista.setOpaque(false);
+        tableCCClientes.setFillsViewportHeight(true);
+        ajustarAlturaListaCuentas();
+        tableCCClientes.getModel().addTableModelListener(evento -> {
+            if (evento.getType() != javax.swing.event.TableModelEvent.UPDATE) {
+                ajustarAlturaListaCuentas();
+            }
+        });
+        scroll.setMinimumSize(new java.awt.Dimension(0, 0));
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setWheelScrollingEnabled(false);
+        panelLista.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
+        paginasCuentas = new PaginacionTablas(tableCCClientes, txtBusqueda, 8, 1, 2);
         paginasCuentas.preservarRenderizadoresPersonalizados();
         panelLista.add(paginasCuentas.getControles(), BorderLayout.SOUTH);
         SwingUtilities.invokeLater(paginasCuentas::activarTamanoAdaptable);
@@ -193,6 +205,15 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         actualizarAcciones();
         panelHeader.revalidate();
         panelHeader.repaint();
+    }
+
+    private void ajustarAlturaListaCuentas() {
+        int filas = Math.max(1, Math.min(8, tableCCClientes.getModel().getRowCount()));
+        java.awt.Dimension medida = new java.awt.Dimension(780, filas * tableCCClientes.getRowHeight() + 4);
+        if (!medida.equals(tableCCClientes.getPreferredScrollableViewportSize())) {
+            tableCCClientes.setPreferredScrollableViewportSize(medida);
+            panelLista.revalidate();
+        }
     }
 
     /** Saldos numéricos, sin descripciones dentro de las celdas. */
@@ -303,7 +324,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         jLabel2 = new javax.swing.JLabel();
         jSeparator2 = new javax.swing.JSeparator();
         scroll = new javax.swing.JScrollPane();
-        tableCCClientes = new veterinaria.vista.table.AutoTable();
+        tableCCClientes = new javax.swing.JTable();
 
         jLabel1.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel1.setText("Cuenta Corriente");
@@ -507,8 +528,6 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 return canEdit [columnIndex];
             }
         });
-        tableCCClientes.setMinimumSize(new java.awt.Dimension(848, 220));
-        tableCCClientes.setPreferredSize(new java.awt.Dimension(848, 220));
         tableCCClientes.getTableHeader().setReorderingAllowed(false);
         scroll.setViewportView(tableCCClientes);
 
@@ -564,7 +583,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jpDatosCuentaCorriente, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(panelLista, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                .addComponent(panelLista, 0, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(0, 0, Short.MAX_VALUE))
         );
     }// </editor-fold>//GEN-END:initComponents
 
@@ -577,7 +597,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     private void configurarFormulario() {
         jpDatosCuentaCorriente.removeAll();
         jpDatosCuentaCorriente.setLayout(new MigLayout("insets 8 10 0 10, fillx, wrap", "[grow,fill]"));
-        EstiloHibrido.titulos(lbDatosCuenta);
+        EstiloHibrido.tituloPrincipal(lbDatosCuenta);
         jpDatosCuentaCorriente.add(lbDatosCuenta, "gapbottom 10");
         JPanel clientePanel = new JPanel(new MigLayout("insets 14, fillx", "[grow,fill][]"));
         JLabel tituloTitular = new JLabel("Titular");
@@ -607,12 +627,16 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 });
             }
         });
-        configurarFormatoSaldoInicial();
+        configurarFormatoMonto(txtSaldoInicial);
+        configurarFormatoMonto(txtLimiteDeCredito);
         condiciones.add(txtSaldoInicial, "h 34px!");
         condiciones.add(txtLimiteDeCredito, "h 34px!");
         condiciones.add(jcbEstado, "h 34px!");
         jpDatosCuentaCorriente.add(condiciones);
-        EstiloHibrido.superficies(clientePanel, condiciones);
+        clientePanel.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        condiciones.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        clientePanel.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        condiciones.setBorder(javax.swing.BorderFactory.createEmptyBorder());
 
         JPanel acciones = new JPanel(new MigLayout("insets 0", "[][]"));
         acciones.setOpaque(false);
@@ -624,8 +648,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         jpDatosCuentaCorriente.add(filaAcciones);
     }
 
-    private void configurarFormatoSaldoInicial() {
-        var documento = (javax.swing.text.AbstractDocument) txtSaldoInicial.getDocument();
+    private void configurarFormatoMonto(javax.swing.JTextField campo) {
+        var documento = (javax.swing.text.AbstractDocument) campo.getDocument();
         documento.setDocumentFilter(new javax.swing.text.DocumentFilter() {
             @Override
             public void insertString(FilterBypass fb, int offset, String texto,
@@ -649,8 +673,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 }
                 // Al borrar un punto de miles, borrar el dígito contiguo en la dirección de edición.
                 if (insercion.isEmpty() && longitud == 1 && actual.charAt(offset) == '.') {
-                    if (txtSaldoInicial.getCaretPosition() > offset) offset--;
-                    longitud++;
+                    if (campo.getCaretPosition() > offset) offset = Math.max(0, offset - 1);
+                    longitud = Math.min(longitud + 1, actual.length() - offset);
                 }
                 String izquierda = normalizarSaldo(actual.substring(0, offset) + insercion);
                 String importe = izquierda + normalizarSaldo(actual.substring(offset + longitud));
@@ -668,17 +692,17 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 while (cursor < formato.length() && pendientes > 0) {
                     if (formato.charAt(cursor++) != '.') pendientes--;
                 }
-                txtSaldoInicial.setCaretPosition(cursor);
+                campo.setCaretPosition(cursor);
             }
         });
-        txtSaldoInicial.addFocusListener(new java.awt.event.FocusAdapter() {
+        campo.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusLost(java.awt.event.FocusEvent evento) {
-                String importe = normalizarSaldo(txtSaldoInicial.getText());
+                String importe = normalizarSaldo(campo.getText());
                 if (importe.equals(",")) {
-                    txtSaldoInicial.setText("");
+                    campo.setText("");
                 } else if (!importe.isEmpty()) {
-                    txtSaldoInicial.setText(MoneyUtil.formatPesos(leerSaldoInicial()));
+                    campo.setText(MoneyUtil.formatPesos(new BigDecimal(importe.replace(',', '.'))));
                 }
             }
         });
@@ -1106,8 +1130,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
     }
 
     private BigDecimal parsearMonto(String valor, String nombreCampo) {
-        String normalizado = valor == null ? "" : valor.replace("$", "").replaceAll("[\\s\\p{Z}]", "");
-        if (normalizado.contains(",")) normalizado = normalizado.replace(".", "").replace(',', '.');
+        String normalizado = valor == null ? "" : normalizarSaldo(valor).replace(',', '.');
         if (normalizado.isEmpty()) {
             throw new NumberFormatException("El campo " + nombreCampo + " no puede estar vacío.");
         }

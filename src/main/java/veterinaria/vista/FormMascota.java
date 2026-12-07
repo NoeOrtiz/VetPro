@@ -70,7 +70,7 @@ public class FormMascota extends javax.swing.JPanel {
     public FormMascota() {
         initComponents();
         veterinaria.util.ui.EstiloHibrido.superficies(panelDatos, jpListaPacientes);
-        veterinaria.util.ui.EstiloHibrido.titulos(jLabel1);
+        veterinaria.util.ui.EstiloHibrido.tituloPrincipal(jLabel1);
         PermisoUI.aplicar(this);
         cargarDatosComboBoxes();
         List<Integer> columnasObjetivo = Arrays.asList(2, 3, 4, 5, 6, 7, 9, 10, 11);
@@ -301,7 +301,7 @@ public class FormMascota extends javax.swing.JPanel {
         btnImprimirLista = new javax.swing.JButton();
 
         jLabel1.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel1.setText("Pacientes");
+        jLabel1.setText("Gestión de mascotas");
 
         javax.swing.GroupLayout panelHadearLayout = new javax.swing.GroupLayout(panelHadear);
         panelHadear.setLayout(panelHadearLayout);
@@ -407,7 +407,7 @@ public class FormMascota extends javax.swing.JPanel {
         );
 
         jLabel2.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel2.setText("Datos del Paciente");
+        jLabel2.setText("Datos de la mascota");
 
         lbNombre.setText("Nombre: *");
 
@@ -596,7 +596,7 @@ public class FormMascota extends javax.swing.JPanel {
         jcbSexo.getAccessibleContext().setAccessibleName("");
 
         lbListaDePacientes.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        lbListaDePacientes.setText("Lista de Pacientes");
+        lbListaDePacientes.setText("Lista de mascotas");
 
         scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
 
@@ -885,7 +885,7 @@ public class FormMascota extends javax.swing.JPanel {
 
             persistirMascota();
             limpiarForm();
-            jLabel1.setText("Pacientes");
+            jLabel1.setText("Gestión de mascotas");
             panelDatos.setVisible(false);
             jpListaPacientes.setVisible(true);
             panelBotones.setVisible(true);
@@ -898,7 +898,7 @@ public class FormMascota extends javax.swing.JPanel {
 
     private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
         limpiarForm();
-        jLabel1.setText("Pacientes");
+        jLabel1.setText("Gestión de mascotas");
         panelDatos.setVisible(false);
         jpListaPacientes.setVisible(true);
         panelBotones.setVisible(true);
@@ -1015,7 +1015,7 @@ public class FormMascota extends javax.swing.JPanel {
         panelBotones.setLayout(new java.awt.BorderLayout(0, 9));
         javax.swing.JPanel superior = new javax.swing.JPanel(new java.awt.GridBagLayout());
         superior.setOpaque(false);
-        lbUsuarioBusqueda.setText("Buscar paciente:");
+        lbUsuarioBusqueda.setText("Buscar mascota:");
         txtBusqueda.setPreferredSize(new java.awt.Dimension(415, 34));
         txtBusqueda.setMinimumSize(new java.awt.Dimension(80, 34));
         txtBusqueda.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
@@ -1025,7 +1025,7 @@ public class FormMascota extends javax.swing.JPanel {
         filtroEstadoMascota.setSelectedItem("Activos");
         filtroEstadoMascota.setPreferredSize(new java.awt.Dimension(110, 34));
         filtroEstadoMascota.addActionListener(e -> cargarDatosTablaMascota());
-        limpiarBusqueda.setToolTipText("Restablecer la vista inicial de pacientes activos");
+        limpiarBusqueda.setToolTipText("Restablecer la vista inicial de mascotas activas");
         limpiarBusqueda.addActionListener(e -> {
             if (!"Activos".equals(filtroEstadoMascota.getSelectedItem())) {
                 filtroEstadoMascota.setSelectedItem("Activos");
@@ -1092,7 +1092,7 @@ public class FormMascota extends javax.swing.JPanel {
         JPanel paciente = new JPanel(new MigLayout("insets 18, fillx, wrap 3, gap 12 8",
                 "[grow,fill][grow,fill][grow,fill]"));
         paciente.putClientProperty("FlatLaf.styleClass", "tarjeta");
-        jLabel2.setText("Datos del paciente");
+        jLabel2.setText("Datos de la mascota");
         paciente.add(jLabel2, "span, wrap, gapbottom 4");
         paciente.add(campoEditor(lbNombre, txtNombre));
         paciente.add(campoEditor(lbEspecie, jcbEspecie));

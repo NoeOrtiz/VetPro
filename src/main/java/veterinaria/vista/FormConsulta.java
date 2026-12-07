@@ -793,7 +793,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         jpHeader.setLayout(new java.awt.BorderLayout(0, 10));
         javax.swing.JPanel titulo = new javax.swing.JPanel(new java.awt.BorderLayout(0, 6));
         titulo.setOpaque(false);
-        lbVisitas.setFont(lbVisitas.getFont().deriveFont(java.awt.Font.BOLD, 18f));
+        veterinaria.util.ui.EstiloHibrido.tituloPrincipal(lbVisitas);
         titulo.add(lbVisitas, java.awt.BorderLayout.NORTH);
         titulo.add(resumenCola, java.awt.BorderLayout.EAST);
         titulo.add(jSeparator1, java.awt.BorderLayout.SOUTH);
@@ -902,7 +902,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
         javax.swing.JPanel cabecera = new javax.swing.JPanel(new java.awt.BorderLayout());
         cabecera.setOpaque(false);
-        lbDatos.setFont(lbDatos.getFont().deriveFont(java.awt.Font.BOLD, 18f));
+        veterinaria.util.ui.EstiloHibrido.tituloPrincipal(lbDatos);
         cabecera.add(lbDatos, java.awt.BorderLayout.WEST);
         javax.swing.JPanel prioridad = new javax.swing.JPanel(new java.awt.FlowLayout(
                 java.awt.FlowLayout.RIGHT, 10, 0));

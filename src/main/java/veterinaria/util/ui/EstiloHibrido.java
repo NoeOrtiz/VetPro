@@ -35,6 +35,12 @@ public final class EstiloHibrido {
         }
     }
 
+    public static void tituloPrincipal(JLabel... etiquetas) {
+        for (JLabel etiqueta : etiquetas) {
+            etiqueta.setFont(etiqueta.getFont().deriveFont(java.awt.Font.BOLD, 18f));
+        }
+    }
+
     public static void titulos(JLabel... etiquetas) {
         if (etiquetas == null) return;
         for (JLabel l : etiquetas) if (l != null) aplicarClase(l, "hibridoTitulo");

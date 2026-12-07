@@ -166,6 +166,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         javax.swing.JPanel selector = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
         selector.setOpaque(false);
         lbConsumos.setText("Historia clínica");
+        EstiloHibrido.tituloPrincipal(lbConsumos);
         lbPaciente.setText("Mascota:");
         lbPaciente.setLabelFor(buscarPaciente);
         buscarPaciente.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,

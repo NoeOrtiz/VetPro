@@ -868,6 +868,7 @@ public class FormUsuario extends javax.swing.JPanel {
                 btnLimpiarBusqueda, btnCancelarSeleccion, btnCancelar, btnLimpiar);
 
         lblGestionUsuarios.setText("Gestión de usuarios");
+        veterinaria.util.ui.EstiloHibrido.tituloPrincipal(lblGestionUsuarios);
         btnNuevo.setText("Nuevo usuario");
         btnVerFicha.setText("Ver ficha");
         btnEditar.setText("Editar");

@@ -8,8 +8,7 @@ import javax.swing.JButton;
 import javax.swing.UIManager;
 
 /**
- * Submenú integrado al lateral. Solo destaca al pasar el mouse con un
- * rectángulo de esquinas redondeadas; nunca deja placas visibles en reposo.
+ * Resalta el submenú activo y la interacción con el mouse.
  * Consulta la paleta de FlatLaf al pintar para respetar los temas existentes.
  */
 public final class MenuHoverButton extends JButton {
@@ -24,9 +23,10 @@ public final class MenuHoverButton extends JButton {
 
     @Override
     protected void paintComponent(Graphics g) {
-        if (getModel().isRollover() || getModel().isPressed()) {
+        if (getModel().isSelected() || getModel().isRollover() || getModel().isPressed()) {
             Color color = UIManager.getColor(getModel().isPressed()
-                    ? "Menu.button.pressedBackground" : "Menu.button.hoverBackground");
+                    ? "Menu.button.pressedBackground" : getModel().isSelected()
+                    ? "Menu.button.selectedBackground" : "Menu.button.hoverBackground");
             if (color != null) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
