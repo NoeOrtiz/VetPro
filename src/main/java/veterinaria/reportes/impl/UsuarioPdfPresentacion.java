@@ -157,20 +157,33 @@ final class UsuarioPdfPresentacion {
                 else continuacion.dibujar();
                 cabeceraTabla(pdf, titulos, posiciones, anchos);
             }
-            float y = pdf.getY();
-            if (nroFila % 2 == 1) {
-                pdf.fillRect(pdf.getMargin(), y - alto + 3f,
-                        pdf.getUsableWidth(), alto, PdfStyle.ZEBRA);
-            }
-            for (int i = 0; i < titulos.length; i++) {
-                for (int l = 0; l < celdas.get(i).size(); l++) {
-                    pdf.text(PdfStyle.TXT_FONT, 8, posiciones[i] + 5f,
-                            y - 11f - l * 11f, celdas.get(i).get(l), PdfStyle.INK);
+            int inicio = 0;
+            while (inicio < cantidadLineas) {
+                float y = pdf.getY();
+                int capacidad = Math.max(1, (int) ((y - pdf.getMargin() - 14f) / 11f));
+                int fin = Math.min(cantidadLineas, inicio + capacidad);
+                float altoBloque = Math.max(20f, 8f + (fin - inicio) * 11f);
+                if (nroFila % 2 == 1) {
+                    pdf.fillRect(pdf.getMargin(), y - altoBloque + 3f,
+                            pdf.getUsableWidth(), altoBloque, PdfStyle.ZEBRA);
+                }
+                for (int i = 0; i < titulos.length; i++) {
+                    for (int l = inicio; l < Math.min(fin, celdas.get(i).size()); l++) {
+                        pdf.text(PdfStyle.TXT_FONT, 8, posiciones[i] + 5f,
+                                y - 11f - (l - inicio) * 11f, celdas.get(i).get(l), PdfStyle.INK);
+                    }
+                }
+                pdf.hline(pdf.getMargin(), pdf.getPageW() - pdf.getMargin(),
+                        y - altoBloque + 3f, PdfStyle.HAIR, 0.4f);
+                pdf.down(altoBloque);
+                inicio = fin;
+                if (inicio < cantidadLineas) {
+                    pdf.nuevaPagina();
+                    if (continuacion == null) pdf.down(8f);
+                    else continuacion.dibujar();
+                    cabeceraTabla(pdf, titulos, posiciones, anchos);
                 }
             }
-            pdf.hline(pdf.getMargin(), pdf.getPageW() - pdf.getMargin(),
-                    y - alto + 3f, PdfStyle.HAIR, 0.4f);
-            pdf.down(alto);
             nroFila++;
         }
     }

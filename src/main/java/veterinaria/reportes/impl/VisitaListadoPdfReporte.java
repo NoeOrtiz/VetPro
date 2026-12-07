@@ -27,7 +27,7 @@ public class VisitaListadoPdfReporte extends AbstractPdfReporte {
         List<String[]> filas = new ArrayList<>();
         for (Object entrada : fuente) {
             if (!(entrada instanceof String[] fila)) continue;
-            String[] copia = java.util.Arrays.copyOf(fila, 8);
+            String[] copia = java.util.Arrays.copyOf(fila, 9);
             copia[7] = fechaLegible(copia[7]);
             filas.add(copia);
         }
@@ -37,8 +37,8 @@ public class VisitaListadoPdfReporte extends AbstractPdfReporte {
                 new String[]{"Filtro", filtro == null ? "Todas" : filtro});
         UsuarioPdfPresentacion.tabla(pdf,
                 new String[]{"N.º", "Paciente", "Responsable", "Motivo",
-                    "Estado", "Veterinario", "Prioridad", "Fecha"},
-                new float[]{5, 11, 16, 20, 11, 16, 10, 11}, filas,
+                    "Estado", "Veterinario", "Prioridad", "Fecha", "Tratamiento"},
+                new float[]{4, 8, 14, 13, 10, 12, 8, 10, 21}, filas,
                 () -> renderHeader(pdf, request));
     }
 

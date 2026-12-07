@@ -41,20 +41,23 @@ public class VisitaRegistroPdfReporte extends AbstractPdfReporte {
         UsuarioPdfPresentacion.resumen(pdf,
                 new String[]{"Consulta N.º", texto(v.getIdVisita())},
                 new String[]{"Estado", texto(v.getEstado())});
-        UsuarioPdfPresentacion.seccion(pdf, "Datos de la atención");
+        UsuarioPdfPresentacion.seccion(pdf, "Paciente y responsable");
         UsuarioPdfPresentacion.campos(pdf, new String[][]{
             {"Paciente", mascota == null ? "-" : texto(mascota.getNombre())},
+            {"Responsable", responsable},
             {"Especie", texto(v.getEspecieConsulta() == null
                     ? (mascota == null ? null : mascota.getEspecie()) : v.getEspecieConsulta())},
             {"Raza", texto(v.getRazaConsulta() == null
                     ? (mascota == null ? null : mascota.getRaza()) : v.getRazaConsulta())},
             {"Peso de esta consulta", v.getPesoConsulta() == null ? "No registrado"
                     : v.getPesoConsulta().toPlainString().replace('.', ',') + " kg"},
-            {"Responsable", responsable}, {"Fecha y hora", fecha + "  " + hora},
-            {"Motivo de consulta", texto(v.getMotivoVisita())},
+        }, 3);
+        UsuarioPdfPresentacion.seccion(pdf, "Datos de la atención");
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{
+            {"Fecha y hora", fecha + "  " + hora},
             {"Veterinario", texto(v.getUsuarioAtiende())},
             {"Prioridad", texto(v.getPrioridadAtencion())}
-        }, 2);
+        }, 3);
         if (v.getIdConsultaOrigen() != null || v.getProximoControlRecomendado() != null) {
             UsuarioPdfPresentacion.seccion(pdf, "Seguimiento");
             UsuarioPdfPresentacion.campos(pdf, new String[][]{
@@ -65,7 +68,8 @@ public class VisitaRegistroPdfReporte extends AbstractPdfReporte {
                                 DateTimeFormatter.ofPattern("dd/MM/yyyy"))}
             }, 2);
         }
-        UsuarioPdfPresentacion.seccion(pdf, "Información clínica");
+        UsuarioPdfPresentacion.seccion(pdf, "Motivo, diagnóstico y tratamiento");
+        campo(pdf, request, "Motivo de consulta", texto(v.getMotivoVisita()));
         campo(pdf, request, "Diagnóstico", texto(v.getPatologia()));
         campo(pdf, request, "Evolución y tratamiento", texto(v.getTratamiento()));
         pdf.down(14f);

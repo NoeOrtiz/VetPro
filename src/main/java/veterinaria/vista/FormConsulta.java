@@ -96,7 +96,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     public FormConsulta() {
         initComponents();
         veterinaria.util.ui.EstiloHibrido.superficies(jpDatos, jpListaVisitas);
-        veterinaria.util.ui.EstiloHibrido.titulos(lbDatos, lbListaDeVisitas);
+        veterinaria.util.ui.EstiloHibrido.titulos(lbListaDeVisitas);
         configurarPresentacionConsultas();
         PermisoUI.aplicar(this);
         configurarAccionesPorRol();
@@ -793,6 +793,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         jpHeader.setLayout(new java.awt.BorderLayout(0, 10));
         javax.swing.JPanel titulo = new javax.swing.JPanel(new java.awt.BorderLayout(0, 6));
         titulo.setOpaque(false);
+        lbVisitas.setFont(lbVisitas.getFont().deriveFont(java.awt.Font.BOLD, 18f));
         titulo.add(lbVisitas, java.awt.BorderLayout.NORTH);
         titulo.add(resumenCola, java.awt.BorderLayout.EAST);
         titulo.add(jSeparator1, java.awt.BorderLayout.SOUTH);
@@ -875,11 +876,11 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
     private javax.swing.JPanel campoConsulta(javax.swing.JLabel etiqueta,
             java.awt.Component control) {
-        javax.swing.JPanel campo = new javax.swing.JPanel(new java.awt.BorderLayout(0, 5));
+        javax.swing.JPanel campo = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, fillx, wrap 1, gapy 3", "[grow,fill]"));
         campo.setOpaque(false);
-        campo.add(etiqueta, java.awt.BorderLayout.NORTH);
-        campo.add(control, java.awt.BorderLayout.CENTER);
-        campo.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        campo.add(etiqueta);
+        campo.add(control, control instanceof javax.swing.JPanel ? "" : "height 34!");
         return campo;
     }
 
@@ -901,6 +902,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
         javax.swing.JPanel cabecera = new javax.swing.JPanel(new java.awt.BorderLayout());
         cabecera.setOpaque(false);
+        lbDatos.setFont(lbDatos.getFont().deriveFont(java.awt.Font.BOLD, 18f));
         cabecera.add(lbDatos, java.awt.BorderLayout.WEST);
         javax.swing.JPanel prioridad = new javax.swing.JPanel(new java.awt.FlowLayout(
                 java.awt.FlowLayout.RIGHT, 10, 0));
@@ -924,7 +926,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
         javax.swing.JPanel centro = new javax.swing.JPanel();
         centro.setLayout(new net.miginfocom.swing.MigLayout(
-                "insets 0, gapy 10, fillx, wrap 1, hidemode 3", "[grow,fill]"));
+                "insets 0, gapy 8, fillx, wrap 1, hidemode 3", "[grow,fill]"));
         centro.setOpaque(false);
 
         javax.swing.JPanel paciente = tarjetaConsulta("Paciente");
@@ -955,22 +957,15 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         centro.add(paciente);
 
         javax.swing.JPanel atencion = tarjetaConsulta("Atención");
-        javax.swing.JPanel filaAsignacion = new javax.swing.JPanel(new java.awt.GridLayout(1, 2, 14, 0));
+        javax.swing.JPanel filaAsignacion = new javax.swing.JPanel(new java.awt.GridLayout(1, 3, 14, 0));
         filaAsignacion.setOpaque(false);
         filaAsignacion.add(campoConsultaAlineado(lbVeterinarioAsignado, jcbVeterinario));
         filaAsignacion.add(campoConsultaAlineado(lbEstado, jcbEstado));
+        filaAsignacion.add(campoConsultaAlineado(lbMotivo, comboConOpcionOtro(jcbMotivo, txtOtroMotivo)));
         atencion.add(filaAsignacion);
-
-        javax.swing.JPanel filaClinica = new javax.swing.JPanel(new java.awt.GridLayout(1, 2, 14, 0));
-        filaClinica.setOpaque(false);
-        filaClinica.add(campoConsultaAlineado(lbMotivo, comboConOpcionOtro(jcbMotivo, txtOtroMotivo)));
-        filaClinica.add(campoConsultaAlineado(lbPatologia, comboConOpcionOtro(jcbPatologia, txtOtraPatologia)));
-        atencion.add(filaClinica);
 
         // Una nueva atención puede vincularse a otra consulta finalizada.
         // La fecha de control solo la recomienda el veterinario, no crea turnos.
-        // Misma grilla de tres columnas y mismos márgenes que las filas anteriores.
-        // Los contenedores conservan su posición aunque su campo esté oculto por rol.
         javax.swing.JPanel filaSeguimiento = new javax.swing.JPanel(
                 new java.awt.GridLayout(1, 3, 18, 0));
         filaSeguimiento.setOpaque(false);
@@ -991,11 +986,9 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         javax.swing.JPanel columnaFechaControl = new javax.swing.JPanel(new java.awt.BorderLayout());
         columnaFechaControl.setOpaque(false);
         columnaFechaControl.add(panelFechaControl, java.awt.BorderLayout.NORTH);
+        filaSeguimiento.add(campoConsultaAlineado(lbPatologia, comboConOpcionOtro(jcbPatologia, txtOtraPatologia)));
         filaSeguimiento.add(columnaOrigen);
         filaSeguimiento.add(columnaFechaControl);
-        javax.swing.JPanel espacioSeguimiento = new javax.swing.JPanel();
-        espacioSeguimiento.setOpaque(false);
-        filaSeguimiento.add(espacioSeguimiento);
         atencion.add(filaSeguimiento);
         centro.add(atencion);
 
@@ -1007,7 +1000,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         javax.swing.JPanel evolucion = tarjetaConsulta("Tratamiento");
         evolucion.add(campoConsulta(lbTratamiento, textoEvolucion));
         panelEvolucionConsulta = evolucion;
-        jScrollPane1.setPreferredSize(new java.awt.Dimension(450, 142));
+        jScrollPane1.setPreferredSize(new java.awt.Dimension(450, 90));
         jScrollPane1.setMinimumSize(new java.awt.Dimension(0, 64));
         centro.add(evolucion);
         jpDatos.add(centro, java.awt.BorderLayout.CENTER);
@@ -1041,10 +1034,11 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
     private javax.swing.JPanel tarjetaConsulta(String titulo) {
         javax.swing.JPanel panel = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
-                "insets 10 14, fillx, wrap 1, gapy 7, hidemode 3", "[grow,fill]"));
+                "insets 0, fillx, wrap 1, gapy 4, hidemode 3", "[grow,fill]"));
         panel.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 14, 8, 14));
         javax.swing.JLabel encabezado = new javax.swing.JLabel(titulo);
-        encabezado.setFont(encabezado.getFont().deriveFont(java.awt.Font.BOLD));
+        encabezado.setFont(encabezado.getFont().deriveFont(java.awt.Font.BOLD, 14f));
         panel.add(encabezado);
         return panel;
     }
@@ -1058,8 +1052,8 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         javax.swing.JPanel panel = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
                 "insets 0, wrap 1, fillx, gapy 5, hidemode 3", "[grow,fill]"));
         panel.setOpaque(false);
-        panel.add(combo);
-        panel.add(detalle);
+        panel.add(combo, "height 34!");
+        panel.add(detalle, "height 34!");
         detalle.setVisible(false);
         return panel;
     }
@@ -1923,9 +1917,9 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                         && ("EN_ESPERA".equals(estado) || "ATENDIENDO".equals(estado)
                             || "OBSERVACION".equals(estado)));
             if (!incluir) continue;
-            String[] fila = new String[8];
+            int[] columnas = {1, 2, 3, 4, 8, 9, 10, 7, 6};
+            String[] fila = new String[columnas.length];
             for (int j = 0; j < fila.length; j++) {
-                int[] columnas = {1, 2, 3, 4, 8, 9, 10, 7};
                 Object valor = modelo.getValueAt(i, columnas[j]);
                 fila[j] = valor == null ? "" : String.valueOf(valor);
             }
