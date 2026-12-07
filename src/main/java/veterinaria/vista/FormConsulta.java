@@ -855,6 +855,8 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
         jpListaVisitas.removeAll();
         jpListaVisitas.setLayout(new java.awt.BorderLayout());
+        jpListaVisitas.setOpaque(false);
+        jpListaVisitas.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 6, 12));
         tablaPaginada.setOpaque(false);
         jpListaVisitas.add(tablaPaginada, java.awt.BorderLayout.CENTER);
         jpHeader.add(herramientas, java.awt.BorderLayout.CENTER);
