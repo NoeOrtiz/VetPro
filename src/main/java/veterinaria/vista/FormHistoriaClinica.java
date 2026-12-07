@@ -74,7 +74,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
 
     private void initListeners() {
 
-        btnImprimirEvento.addActionListener(e -> imprimirResumenHistoria(true));
+        btnImprimirEvento.addActionListener(e -> imprimirEventoClinico());
         btnBuscarPaciente.addActionListener(e -> abrirSelectorPaciente());
         buscarPaciente.addActionListener(e -> abrirSelectorPaciente());
 
@@ -266,7 +266,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         paginada.add(paginacionHistoria.getControles(), java.awt.BorderLayout.SOUTH);
         contenido.add(paginada, java.awt.BorderLayout.CENTER);
         jPanel2.add(contenido, java.awt.BorderLayout.CENTER);
-        javax.swing.SwingUtilities.invokeLater(() -> paginacionHistoria.activarTamanoAdaptable());
+        javax.swing.SwingUtilities.invokeLater(() -> paginacionHistoria.activarFilasMultilinea(this::alturaRegistro));
 
         jPanel3.removeAll();
         jPanel3.setLayout(new java.awt.BorderLayout());
@@ -334,7 +334,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                                         + escaparHtml(prefijo) + "</span>"
                                         + escaparHtml(resto).replace("\n", "<br>");
                             }
-                            setText("<html><nobr>" + html.replace("<br>", " ") + "</nobr></html>");
+                            setText(textoRegistroMultilinea(html, tabla.getColumnModel().getColumn(columnaVista).getWidth()));
                             setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 9, 6, 9));
                             setToolTipText(texto.isBlank() ? null : "<html><div style='width:420px'>"
                                     + html + "</div></html>");
@@ -379,6 +379,26 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         } catch (Exception ex) {
             return valor;
         }
+    }
+
+    private String textoRegistroMultilinea(String html, int anchoColumna) {
+        return "<html><div style='width:" + Math.max(12, anchoColumna - 24)
+                + "px'>" + html + "</div></html>";
+    }
+
+    private int alturaRegistro(int filaModelo) {
+        int altura = tableHistoriaClinica.getRowHeight();
+        javax.swing.JLabel medida = new javax.swing.JLabel();
+        medida.setFont(tableHistoriaClinica.getFont());
+        for (int vista = 1; vista < tableHistoriaClinica.getColumnCount(); vista++) {
+            int columna = tableHistoriaClinica.convertColumnIndexToModel(vista);
+            Object valor = tableHistoriaClinica.getModel().getValueAt(filaModelo, columna);
+            String html = escaparHtml(valor == null ? "" : valor.toString()).replace("\n", "<br>");
+            int ancho = tableHistoriaClinica.getColumnModel().getColumn(vista).getWidth();
+            medida.setText(textoRegistroMultilinea(html, ancho));
+            altura = Math.max(altura, medida.getPreferredSize().height + 16);
+        }
+        return altura;
     }
 
     private String escaparHtml(String texto) {
@@ -1119,7 +1139,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
     }//GEN-LAST:event_btnImprimirHistoriaActionPerformed
 
     private void btnImprimirListaHistoriasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnImprimirListaHistoriasActionPerformed
-        imprimirResumenHistoria(false);
+        imprimirResumenHistoria();
     }//GEN-LAST:event_btnImprimirListaHistoriasActionPerformed
 
     private void btnVerRegistrosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnVerRegistrosActionPerformed
@@ -1131,23 +1151,34 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         return sesion != null && sesion.getUsuario() != null && sesion.puede("FormHistoriaClinica.IMPRIMIR");
     }
 
-    private void imprimirResumenHistoria(boolean soloEvento) {
+    private void imprimirEventoClinico() {
+        int fila = tableHistoriaClinica.getSelectedRow();
+        if (!puedeImprimirEvento() || mascotaSeleccionada == null || fila < 0) return;
+        try {
+            int filaModelo = tableHistoriaClinica.convertRowIndexToModel(fila);
+            Object id = tableHistoriaClinica.getModel().getValueAt(filaModelo, 1);
+            HistoriaEvento evento = historiaEventoControlador.buscarPorId(Integer.valueOf(id.toString()));
+            ReporteRequest req = new ReporteRequest().put("evento", evento).put("mascota", mascotaSeleccionada);
+            ReporteEjecutor.configurarPdfYEjecutar(this, "Imprimir evento clínico", ReporteTipo.HISTORIA_EVENTO, req);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Error al imprimir", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void imprimirResumenHistoria() {
         try {
             if (mascotaSeleccionada == null) {
                 JOptionPane.showMessageDialog(this, "Seleccione una mascota.", "Imprimir", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
-            int filaSeleccionada = tableHistoriaClinica.getSelectedRow();
-            if (soloEvento && (!puedeImprimirEvento() || filaSeleccionada < 0)) return;
             var origen = tableHistoriaClinica.getModel();
             DefaultTableModel copia = new DefaultTableModel();
             for (int columna = 0; columna < origen.getColumnCount(); columna++) {
                 copia.addColumn(origen.getColumnName(columna));
             }
-            int filaEvento = soloEvento ? tableHistoriaClinica.convertRowIndexToModel(filaSeleccionada) : -1;
             String texto = buscarRegistros.getText().trim().toLowerCase(java.util.Locale.ROOT);
             for (int fila = 0; fila < origen.getRowCount(); fila++) {
-                if (soloEvento ? fila != filaEvento : !coincideInforme(origen, fila, texto)) continue;
+                if (!coincideInforme(origen, fila, texto)) continue;
                 Object[] valores = new Object[origen.getColumnCount()];
                 for (int columna = 0; columna < valores.length; columna++) {
                     valores[columna] = origen.getValueAt(fila, columna);
@@ -1162,7 +1193,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                     .put("tabla", new JTable(copia))
                     .put("mascota", mascotaSeleccionada);
             ReporteEjecutor.configurarPdfYEjecutar(this,
-                    soloEvento ? "Imprimir evento clínico" : "Imprimir listado de historia clínica",
+                    "Imprimir listado de historia clínica",
                     ReporteTipo.HISTORIA_CLINICA_LISTADO, req);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error al imprimir", JOptionPane.ERROR_MESSAGE);

@@ -96,6 +96,20 @@ public final class PaginacionTablas {
      * Activa paginación por altura visible. Es optativa para no modificar
      * el comportamiento de las pantallas que siguen usando tamaño fijo.
      */
+    private java.util.function.IntUnaryOperator alturaFilaModelo;
+    private int paginasMultilinea = 1;
+
+    public void activarFilasMultilinea(java.util.function.IntUnaryOperator alturaFilaModelo) {
+        this.alturaFilaModelo = alturaFilaModelo;
+        activarTamanoAdaptable();
+        tabla.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                programarRecalculo();
+            }
+        });
+        programarRecalculo();
+    }
+
     public void activarTamanoAdaptable() {
         if (adaptable) return;
         adaptable = true;
@@ -224,9 +238,38 @@ public final class PaginacionTablas {
             int total = coincidencias.size();
             int capacidad = filasPorPagina();
             int paginas = Math.max(1, (total + capacidad - 1) / capacidad);
+            int paginaSolicitada = pagina;
             pagina = Math.max(0, Math.min(pagina, paginas - 1));
             int inicio = pagina * capacidad;
             int fin = Math.min(inicio + capacidad, total);
+            java.util.Map<Integer, Integer> alturas = new java.util.HashMap<>();
+            if (alturaFilaModelo != null) {
+                javax.swing.JViewport vista = (javax.swing.JViewport)
+                        SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, tabla);
+                int disponible = vista == null ? 0 : vista.getExtentSize().height;
+                if (disponible > 0) {
+                    List<Integer> cortes = new ArrayList<>();
+                    cortes.add(0);
+                    int ocupado = 0;
+                    int filas = 0;
+                    for (int indice = 0; indice < total; indice++) {
+                        int fila = coincidencias.get(indice);
+                        int alto = Math.min(disponible, Math.max(tabla.getRowHeight(), alturaFilaModelo.applyAsInt(fila)));
+                        alturas.put(fila, alto);
+                        if (filas > 0 && (ocupado + alto > disponible || filas == tamano)) {
+                            cortes.add(indice);
+                            ocupado = 0;
+                            filas = 0;
+                        }
+                        ocupado += alto;
+                        filas++;
+                    }
+                    paginas = cortes.size();
+                    pagina = Math.max(0, Math.min(paginaSolicitada, paginas - 1));
+                    inicio = cortes.get(pagina);
+                    fin = pagina + 1 < paginas ? cortes.get(pagina + 1) : total;
+                }
+            }
             java.util.Set<Integer> visibles = new java.util.HashSet<>(coincidencias.subList(inicio, fin));
             // Al ocultar una fila seleccionada, limpiar ambos estados.
             int columnaSeleccion = -1;
@@ -250,6 +293,13 @@ public final class PaginacionTablas {
                     return visibles.contains(e.getIdentifier());
                 }
             });
+            if (alturaFilaModelo != null) {
+                for (int fila = 0; fila < tabla.getRowCount(); fila++) {
+                    int alto = alturas.getOrDefault(tabla.convertRowIndexToModel(fila), tabla.getRowHeight());
+                    if (tabla.getRowHeight(fila) != alto) tabla.setRowHeight(fila, alto);
+                }
+            }
+            paginasMultilinea = paginas;
             estado.setText("Página " + (pagina + 1) + " de " + paginas);
             primera.setEnabled(pagina > 0);
             anterior.setEnabled(pagina > 0);
@@ -299,6 +349,15 @@ public final class PaginacionTablas {
     }
 
     private void irA(int destino) {
+        if (alturaFilaModelo != null) {
+            int nuevaPagina = Math.max(0, Math.min(destino, paginasMultilinea - 1));
+            if (nuevaPagina != pagina) {
+                limpiarSeleccion();
+                pagina = nuevaPagina;
+                actualizar();
+            }
+            return;
+        }
         int capacidad = filasPorPagina();
         int total = 0;
         TableModel modelo = tabla.getModel();
