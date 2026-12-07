@@ -102,9 +102,9 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
             int lineasObservaciones = pdf.wrapText(PdfStyle.TXT_FONT, 10,
                     safe(ev.getObservaciones()), pdf.getUsableWidth() - 20f).size();
             float reserva = 35f
-                    + (safe(ev.getProfesional()).isBlank() ? 0f : 16f)
-                    + (safe(ev.getResumen()).isBlank() ? 0f : 23f + lineasResumen * 15f)
-                    + (safe(ev.getObservaciones()).isBlank() ? 0f : 23f + lineasObservaciones * 15f)
+                    + (safe(ev.getProfesional()).isBlank() ? 0f : 19f)
+                    + (safe(ev.getResumen()).isBlank() ? 0f : 24f + lineasResumen * 15f)
+                    + (safe(ev.getObservaciones()).isBlank() ? 0f : 24f + lineasObservaciones * 15f)
                     + (buildRef(ev).isBlank() ? 0f : 15f);
             // Evita dejar un evento corto solo en una hoja al calcular de más.
             if (reserva < pdf.getUsableHeight() - 100f
@@ -124,27 +124,24 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
             pdf.down(34f);
 
             if (!safe(ev.getProfesional()).isBlank()) {
-                pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Profesional: " + safe(ev.getProfesional()));
-                pdf.down(15f);
+                pdf.text(PdfStyle.TXT_FONT, 10, x + 10f, pdf.getY(),
+                        "Profesional: " + safe(ev.getProfesional()), PdfStyle.MUTED);
+                pdf.down(19f);
             }
 
             if (!safe(ev.getResumen()).isBlank()) {
-                pdf.text(PDType1Font.HELVETICA_BOLD, 10, x, pdf.getY(), "Resumen:");
-                pdf.down(15f);
-                renderParagraph(pdf, safe(ev.getResumen()), 10);
-                pdf.down(5f);
+                renderTextoClinico(pdf, "Resumen", safe(ev.getResumen()));
             }
 
             if (!safe(ev.getObservaciones()).isBlank()) {
-                pdf.text(PDType1Font.HELVETICA_BOLD, 10, x, pdf.getY(), "Observaciones:");
-                pdf.down(15f);
-                renderParagraph(pdf, importeHistoria(ev.getTipo(), safe(ev.getObservaciones())), 10);
-                pdf.down(5f);
+                renderTextoClinico(pdf, "Observaciones",
+                        importeHistoria(ev.getTipo(), safe(ev.getObservaciones())));
             }
 
             String ref = buildRef(ev);
             if (!ref.isBlank()) {
-                pdf.text(PdfStyle.TXT_FONT, 9, x, pdf.getY(), ref);
+                pdf.ensureSpace(20f);
+                pdf.text(PdfStyle.TXT_FONT, 9, x + 10f, pdf.getY(), ref, PdfStyle.MUTED);
                 pdf.down(14f);
             }
 
@@ -210,18 +207,18 @@ public class HistoriaClinicaPdfReporte extends AbstractPdfReporte {
         pdf.down(9f);
     }
 
-    private void renderParagraph(PdfDocument pdf, String text, int fontSize) throws Exception {
-        float maxW = pdf.getPageW() - (pdf.getMargin() * 2);
-        java.util.List<String> lines = pdf.wrapText(PdfStyle.TXT_FONT, fontSize, text, maxW);
-        final float lineH = 15f;
-        for (int i = 0; i < lines.size(); i++) {
-            String ln = lines.get(i);
-            pdf.ensureSpace(lineH + 7f);
-            pdf.textJustified(PdfStyle.TXT_FONT, fontSize,
-                    pdf.getMargin() + 10f, pdf.getY(), ln, maxW - 20f,
-                    i < lines.size() - 1 && !ln.isBlank());
-            pdf.down(lineH);
+    private void renderTextoClinico(PdfDocument pdf, String etiqueta, String contenido) throws Exception {
+        float x = pdf.getMargin() + 10f;
+        float ancho = pdf.getUsableWidth() - 20f;
+        pdf.ensureSpace(36f);
+        pdf.text(PdfStyle.TXT_BOLD_FONT, 9, x, pdf.getY(), etiqueta, PdfStyle.ACCENT_DARK);
+        pdf.down(16f);
+        for (String linea : pdf.wrapText(PdfStyle.TXT_FONT, 10, contenido, ancho)) {
+            pdf.ensureSpace(17f);
+            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), linea);
+            pdf.down(15f);
         }
+        pdf.down(8f);
     }
 
     private String importeHistoria(String tipo, String valor) {

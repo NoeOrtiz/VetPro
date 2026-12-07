@@ -36,6 +36,8 @@ public class HistoriaEventoPdfReporte extends AbstractPdfReporte {
         par(pdf, "ID DE EVENTO", evento.getIdEvento(), "FECHA Y HORA",
                 evento.getFecha() == null ? null : evento.getFecha().format(FECHA));
         par(pdf, "TIPO", evento.getTipo(), "PROFESIONAL", evento.getProfesional());
+        pdf.down(12f);
+        seccion(pdf, "PACIENTE");
         par(pdf, "PACIENTE", mascota == null ? null : mascota.getNombre(),
                 "ID DE MASCOTA", mascota == null ? null : mascota.getIdMascota());
         par(pdf, "DUEÑO", dueño, "ESPECIE", mascota == null ? null : mascota.getEspecie());
@@ -45,11 +47,12 @@ public class HistoriaEventoPdfReporte extends AbstractPdfReporte {
                 "PESO", mascota == null ? null : mascota.getPeso());
         par(pdf, "TAMAÑO", mascota == null ? null : mascota.getTamano(),
                 "CASTRADO", mascota == null ? null : mascota.getCastrado());
-        par(pdf, "TABLA DE ORIGEN", evento.getRefTabla(), "ID DE ORIGEN", evento.getRefId());
-
-        seccion(pdf, "DETALLE");
+        pdf.down(12f);
+        seccion(pdf, "DETALLE CLÍNICO");
         campoLargo(pdf, "RESUMEN", evento.getResumen());
         campoLargo(pdf, "OBSERVACIONES", evento.getObservaciones());
+        pdf.down(8f);
+        par(pdf, "TABLA DE ORIGEN", evento.getRefTabla(), "ID DE ORIGEN", evento.getRefId());
     }
 
     private void seccion(PdfDocument pdf, String texto) throws Exception {
@@ -67,15 +70,15 @@ public class HistoriaEventoPdfReporte extends AbstractPdfReporte {
         List<String> izq = lineas(pdf, valorIzq, mitad - 22f);
         List<String> der = lineas(pdf, valorDer, mitad - 22f);
         int cantidad = Math.max(izq.size(), der.size());
-        float alto = 17f + 13f * cantidad;
+        float alto = 21f + 14f * cantidad;
         pdf.ensureSpace(alto + 8f);
         float y = pdf.getY();
         fondo(pdf, y, alto);
         pdf.text(PdfStyle.TXT_BOLD_FONT, 9, x, y, izquierda);
         pdf.text(PdfStyle.TXT_BOLD_FONT, 9, x + mitad, y, derecha);
         for (int i = 0; i < Math.max(izq.size(), der.size()); i++) {
-            if (i < izq.size()) pdf.text(PdfStyle.TXT_FONT, 10, x, y - 14f - i * 13f, izq.get(i));
-            if (i < der.size()) pdf.text(PdfStyle.TXT_FONT, 10, x + mitad, y - 14f - i * 13f, der.get(i));
+            if (i < izq.size()) pdf.text(PdfStyle.TXT_FONT, 10, x, y - 16f - i * 14f, izq.get(i));
+            if (i < der.size()) pdf.text(PdfStyle.TXT_FONT, 10, x + mitad, y - 16f - i * 14f, der.get(i));
         }
         pdf.down(alto);
     }
@@ -98,7 +101,7 @@ public class HistoriaEventoPdfReporte extends AbstractPdfReporte {
             pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), linea);
             pdf.down(14f);
         }
-        pdf.down(7f);
+        pdf.down(12f);
     }
 
     private List<String> lineas(PdfDocument pdf, Object valor, float ancho) throws Exception {
