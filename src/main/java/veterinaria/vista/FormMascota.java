@@ -1121,11 +1121,17 @@ public class FormMascota extends javax.swing.JPanel {
         dueñoVisible.setEditable(false);
         dueñoVisible.putClientProperty("JTextField.placeholderText", "Seleccionar dueño");
         JButton buscar = new JButton("Buscar");
-        JButton quitar = new JButton("Quitar selección");
-        EstiloHibrido.botonesSecundarios(buscar, quitar);
-        EstiloHibrido.alturaAcciones(buscar, quitar);
+        JButton limpiarDueño = new JButton("Limpiar");
+        limpiarDueño.setToolTipText("Quitar el dueño seleccionado");
+        EstiloHibrido.botonesPrimarios(buscar);
+        EstiloHibrido.botonesSutiles(limpiarDueño);
+        EstiloHibrido.alturaAcciones(buscar, limpiarDueño);
         EstiloHibrido.iconosBoton("buscar.svg", buscar);
-        EstiloHibrido.iconosBoton("cancelar_usuario.svg", quitar);
+        com.formdev.flatlaf.extras.FlatSVGIcon lupa =
+                (com.formdev.flatlaf.extras.FlatSVGIcon) buscar.getIcon();
+        lupa.setColorFilter(new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(
+                color -> new java.awt.Color(23, 33, 43, color.getAlpha())));
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiarDueño);
         Runnable mostrarDueño = () -> {
             ClienteItem dueño = (ClienteItem) jcbDueño.getSelectedItem();
             boolean seleccionado = dueño != null && dueño.getIdCliente() != 0;
@@ -1133,16 +1139,16 @@ public class FormMascota extends javax.swing.JPanel {
             dueñoVisible.setToolTipText(jcbDueño.isEnabled() ? null
                     : "Para cambiar el propietario, utilice Cambiar dueño desde la lista.");
             buscar.setEnabled(jcbDueño.isEnabled());
-            quitar.setEnabled(jcbDueño.isEnabled() && seleccionado);
+            limpiarDueño.setEnabled(jcbDueño.isEnabled() && seleccionado);
         };
         jcbDueño.addActionListener(e -> mostrarDueño.run());
         jcbDueño.addPropertyChangeListener("enabled", e -> mostrarDueño.run());
         buscar.addActionListener(e -> buscarDueñoEditor());
-        quitar.addActionListener(e -> jcbDueño.setSelectedIndex(0));
+        limpiarDueño.addActionListener(e -> jcbDueño.setSelectedIndex(0));
         mostrarDueño.run();
         propietario.add(campoEditor(lbDueño, dueñoVisible));
         propietario.add(buscar, "aligny bottom");
-        propietario.add(quitar, "aligny bottom");
+        propietario.add(limpiarDueño, "aligny bottom");
         panelDatos.add(propietario);
 
         JPanel acciones = EstiloHibrido.filaAcciones();
