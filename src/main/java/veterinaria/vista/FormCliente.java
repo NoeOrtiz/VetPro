@@ -1248,6 +1248,7 @@ public class FormCliente extends javax.swing.JPanel {
             if (mascotas.isEmpty()) {
                 ficha.add(new javax.swing.JLabel("Sin mascotas registradas"));
             }
+            java.awt.Color verde = new java.awt.Color(66, 190, 115);
             for (veterinaria.entidad.Mascota m : mascotas) {
                 javax.swing.JPanel tarjeta = new javax.swing.JPanel(new java.awt.BorderLayout(10, 0));
                 tarjeta.setBackground(javax.swing.UIManager.getColor("Table.background"));
