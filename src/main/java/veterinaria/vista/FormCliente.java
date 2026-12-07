@@ -179,8 +179,24 @@ public class FormCliente extends javax.swing.JPanel {
         contenido.add(fila, java.awt.BorderLayout.SOUTH);
         panelBotones.add(contenido, java.awt.BorderLayout.CENTER);
         panelLista.removeAll();
-        panelLista.setLayout(new java.awt.BorderLayout(0, 4));
-        panelLista.add(scroll, java.awt.BorderLayout.CENTER);
+        panelLista.setOpaque(false);
+        panelLista.setLayout(new java.awt.BorderLayout(0, 10));
+        javax.swing.JLayer<javax.swing.JScrollPane> marcoTabla = new javax.swing.JLayer<>(
+                scroll, new javax.swing.plaf.LayerUI<javax.swing.JScrollPane>() {
+                    @Override
+                    public void paint(java.awt.Graphics graphics, javax.swing.JComponent capa) {
+                        java.awt.Graphics2D recorte = (java.awt.Graphics2D) graphics.create();
+                        try {
+                            int arco = com.formdev.flatlaf.util.UIScale.scale(12);
+                            recorte.clip(new java.awt.geom.RoundRectangle2D.Float(
+                                    0, 0, capa.getWidth(), capa.getHeight(), arco, arco));
+                            super.paint(recorte, capa);
+                        } finally {
+                            recorte.dispose();
+                        }
+                    }
+                });
+        panelLista.add(marcoTabla, java.awt.BorderLayout.CENTER);
         actualizarAccionesCliente();
     }
 
@@ -801,6 +817,8 @@ public class FormCliente extends javax.swing.JPanel {
         // Un preferredSize fijo de 220 px recortaba los registros al desplazarse.
         tableClientes.getTableHeader().setReorderingAllowed(false);
         scroll.setViewportView(tableClientes);
+        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        scroll.setViewportBorder(null);
         tableClientes.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
         tableClientes.setFillsViewportHeight(true);
         scroll.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
@@ -1212,6 +1230,7 @@ public class FormCliente extends javax.swing.JPanel {
         java.awt.Color verde = new java.awt.Color(66, 190, 115);
         javax.swing.JPanel ficha = new javax.swing.JPanel();
         ficha.setLayout(new javax.swing.BoxLayout(ficha, javax.swing.BoxLayout.Y_AXIS));
+        ficha.putClientProperty("FlatLaf.styleClass", "tarjeta");
         ficha.setBorder(javax.swing.BorderFactory.createEmptyBorder(16, 18, 16, 18));
 
         agregarSeccionFicha(ficha, "DATOS PERSONALES", verde);
@@ -1279,14 +1298,14 @@ public class FormCliente extends javax.swing.JPanel {
     }
 
     private void agregarSeccionFicha(javax.swing.JPanel ficha, String titulo, java.awt.Color verde) {
-        ficha.add(javax.swing.Box.createVerticalStrut(18));
+        ficha.add(javax.swing.Box.createVerticalStrut(10));
         javax.swing.JLabel etiqueta = new javax.swing.JLabel(titulo);
         etiqueta.setFont(etiqueta.getFont().deriveFont(java.awt.Font.BOLD, 12f));
         etiqueta.setForeground(verde);
         etiqueta.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         etiqueta.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         ficha.add(etiqueta);
-        ficha.add(javax.swing.Box.createVerticalStrut(12));
+        ficha.add(javax.swing.Box.createVerticalStrut(6));
     }
 
     private void agregarDatoFicha(javax.swing.JPanel contenedor, String etiqueta, String valor) {
