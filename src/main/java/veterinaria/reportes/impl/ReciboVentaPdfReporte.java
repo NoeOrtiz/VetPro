@@ -114,11 +114,14 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
 
         BigDecimal totalVenta = recibo.getTotalRecibo() == null ? totalProductos : recibo.getTotalRecibo();
         BigDecimal ajuste = totalProductos.subtract(totalVenta);
+        pdf.down(20f);
+        pdf.ensureSpace(70f);
         UsuarioPdfPresentacion.seccionDestacada(pdf, "Métodos de pago");
         if (ajuste.signum() != 0) {
             boolean descuento = ajuste.signum() > 0;
             lineaPago(pdf, descuento ? "Descuento por medio de pago" : "Recargo por medio de pago",
-                    (descuento ? "- " : "+ ") + moneda(ajuste.abs()));
+                    (descuento ? "- " : "+ ") + moneda(ajuste.abs()), true);
+            pdf.down(5f);
         }
 
         BigDecimal totalPagado = BigDecimal.ZERO;
@@ -128,18 +131,20 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
                 String medio = pago.getMetodoPago() == null ? "N/D" : safe(pago.getMetodoPago().getNombre());
                 BigDecimal monto = bd(pago.getMonto());
                 totalPagado = totalPagado.add(monto);
-                lineaPago(pdf, medio, moneda(monto));
+                pdf.ensureSpace(66f);
+                lineaPago(pdf, medio, moneda(monto), false);
                 if ("Efectivo".equalsIgnoreCase(medio) || "Pago efectivo".equalsIgnoreCase(medio)) {
                     mostrarEntregaEfectivo(pdf, pago.getReferencia(), monto);
                 }
+                pdf.down(6f);
             }
         }
         BigDecimal financiado = totalVenta.subtract(totalPagado);
         if (financiado.signum() > 0) {
-            lineaPago(pdf, "Cuenta corriente (saldo financiado)", moneda(financiado));
+            lineaPago(pdf, "Cuenta corriente (saldo financiado)", moneda(financiado), false);
         }
 
-        pdf.down(8f);
+        pdf.down(15f);
         UsuarioPdfPresentacion.importesDestacados(pdf, "Resumen de la compra",
                 new String[][]{{"Total de la compra", moneda(totalVenta)}});
         pdf.ensureSpace(100f);
@@ -247,11 +252,14 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
         }
     }
 
-    private static void lineaPago(PdfDocument pdf, String etiqueta, String valor) throws Exception {
-        pdf.ensureSpace(20f);
-        pdf.text(PdfStyle.TXT_FONT, 10, pdf.getMargin(), pdf.getY(), etiqueta, PdfStyle.INK);
-        pdf.textRight(PdfStyle.TXT_BOLD_FONT, 10, pdf.getPageW() - pdf.getMargin(), valor);
-        pdf.down(16f);
+    private static void lineaPago(PdfDocument pdf, String etiqueta, String valor, boolean detalle) throws Exception {
+        pdf.ensureSpace(22f);
+        var fuente = detalle ? PdfStyle.TXT_FONT : PdfStyle.TXT_BOLD_FONT;
+        int tamano = detalle ? 9 : 10;
+        float x = pdf.getMargin() + (detalle ? 12f : 0f);
+        pdf.text(fuente, tamano, x, pdf.getY(), etiqueta, detalle ? PdfStyle.MUTED : PdfStyle.INK);
+        pdf.textRight(fuente, tamano, pdf.getPageW() - pdf.getMargin(), valor);
+        pdf.down(detalle ? 16f : 20f);
     }
 
     private static void mostrarEntregaEfectivo(PdfDocument pdf, String referencia, BigDecimal monto)
@@ -259,11 +267,11 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
         String detalle = safe(referencia);
         var coincidencia = ENTREGA_EFECTIVO.matcher(detalle);
         if (coincidencia.find()) {
-            lineaPago(pdf, "Efectivo recibido", "$ " + coincidencia.group(1));
-            lineaPago(pdf, "Vuelto", "$ " + coincidencia.group(2));
+            lineaPago(pdf, "Efectivo recibido", "$ " + coincidencia.group(1), true);
+            lineaPago(pdf, "Vuelto", "$ " + coincidencia.group(2), true);
         } else if ("Efectivo exacto".equalsIgnoreCase(detalle.split(" · ", 2)[0])) {
-            lineaPago(pdf, "Efectivo recibido", moneda(monto));
-            lineaPago(pdf, "Vuelto", moneda(BigDecimal.ZERO));
+            lineaPago(pdf, "Efectivo recibido", moneda(monto), true);
+            lineaPago(pdf, "Vuelto", moneda(BigDecimal.ZERO), true);
         }
     }
 
