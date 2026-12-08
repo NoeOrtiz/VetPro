@@ -174,10 +174,17 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         filtros.add(btnFiltrar, "h 34!");
         controles.add(filtros, BorderLayout.CENTER);
         jpMovimientos.add(controles, BorderLayout.NORTH);
-        tableMovimientosCC.getColumnModel().getColumn(2).setPreferredWidth(305);
+        tableMovimientosCC.getColumnModel().getColumn(2).setPreferredWidth(275);
+        var columnaTipo = tableMovimientosCC.getColumnModel().getColumn(4);
+        var encabezado = tableMovimientosCC.getTableHeader();
+        int anchoTituloTipo = encabezado.getDefaultRenderer().getTableCellRendererComponent(
+                tableMovimientosCC, columnaTipo.getHeaderValue(), false, false, -1, 4)
+                .getPreferredSize().width;
+        columnaTipo.setMinWidth(anchoTituloTipo + 16);
+        columnaTipo.setPreferredWidth(Math.max(160, columnaTipo.getMinWidth()));
         var columnaAtraso = tableMovimientosCC.getColumnModel().getColumn(7);
         columnaAtraso.setMinWidth(105);
-        columnaAtraso.setPreferredWidth(115);
+        columnaAtraso.setPreferredWidth(132);
         columnaAtraso.setCellRenderer(new veterinaria.vista.table.TableGradientCell() {
             @Override
             public Component getTableCellRendererComponent(JTable tabla, Object valor,
@@ -356,6 +363,13 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
     }
 
     /** Historial descendente: primero el movimiento más reciente. */
+    private boolean ventaSinDatosDeMora(CuentaCorrienteMovimiento movimiento) {
+        return movimiento.getTipoMovimiento() == CuentaCorrienteMovimiento.TipoMovimiento.DEBITO
+                && java.util.Objects.toString(movimiento.getDescripcion(), "")
+                        .toLowerCase(java.util.Locale.ROOT).startsWith("venta a cuenta corriente")
+                && (movimiento.getFechaVencimiento() == null || movimiento.getCapitalFinanciado() == null);
+    }
+
     private String descripcionConVencimiento(CuentaCorrienteMovimiento movimiento) {
         String descripcion = java.util.Objects.toString(movimiento.getDescripcion(), "");
         return movimiento.getFechaVencimiento() == null ? descripcion
@@ -682,7 +696,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
             }
         ) {
             Class[] types = new Class [] {
-                java.lang.Boolean.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Long.class
+                java.lang.Boolean.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class
             };
             boolean[] canEdit = new boolean [] {
                 true, false, false, false, false, false, false, false
@@ -1294,6 +1308,10 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                     DefaultTableModel modeloMovimientos = (DefaultTableModel) tableMovimientosCC.getModel();
                     modeloMovimientos.setRowCount(0);
                     for (CuentaCorrienteMovimiento movimiento : movimientos) {
+                        Object atraso = atrasos.get(movimiento.getIdMovimiento());
+                        if (atraso == null && ventaSinDatosDeMora(movimiento)) {
+                            atraso = "Sin datos de mora";
+                        }
                         Object[] fila = new Object[]{
                             false,
                             movimiento.getIdMovimiento(),
@@ -1301,7 +1319,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                             movimiento.getFechaMovimiento(),
                             movimiento.getTipoMovimiento(),
                             movimiento.getMonto(),
-                            "", atrasos.get(movimiento.getIdMovimiento())};
+                            "", atraso};
                         modeloMovimientos.addRow(fila);
                     }
 
