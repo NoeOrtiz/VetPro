@@ -376,6 +376,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private Integer productoVentaId;
 
     private final JCheckBox aplicarAjusteVenta = new JCheckBox();
+    private final JCheckBox dividirPagoVenta = new JCheckBox("Pagar con dos medios de pago");
     private final JCheckBox financiarVenta = new JCheckBox("Cargar el saldo pendiente a cuenta corriente");
     private final JLabel disponibilidadCuenta = new JLabel();
     private BigDecimal margenVenta;
@@ -462,12 +463,13 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         jpFormaDePago.add(lbFormaDePago1);
         jpFormaDePago.add(tarjetasPago, "growx, wmin 0");
         jpFormaDePago.add(indicacionPago, "hidemode 3");
-        JPanel entrada = new JPanel(new MigLayout("insets 0", "[pref!]8[120:140:160,fill]8[pref!]"));
+        JPanel entrada = new JPanel(new MigLayout("insets 0", "[pref!]8[120:140:160,fill]8[pref!][pref!]"));
         entrada.add(lbMontoDesc);
         txtMontoFormaDePago.putClientProperty("JTextField.leadingComponent", new JLabel(" $ "));
         entrada.add(txtMontoFormaDePago, alturaControl);
         btnAgregarMetodoPago.setText("Agregar pago");
         entrada.add(btnAgregarMetodoPago, alturaControl);
+        entrada.add(dividirPagoVenta, "gapleft 8");
         jpFormaDePago.add(entrada, "alignx left");
         jpFormaDePago.add(aplicarAjusteVenta);
         jpFormaDePago.add(scroll2, "grow, hmin 75");
@@ -476,7 +478,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         JPanel cuenta = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill]"));
         cuenta.add(financiarVenta, alturaControl);
         cuenta.add(disponibilidadCuenta);
-        saldo.add(cuenta);
+        saldo.add(cuenta, "hidemode 3");
+        cuenta.setVisible(false);
         jpFormaDePago.add(saldo);
 
         JPanel botones = new JPanel(new MigLayout("insets 0, fillx", "[grow][][][]"));
@@ -497,6 +500,10 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         tableVentas.setDefaultRenderer(Object.class, new TableGradientCell(-1));
         tableFormaDePago.setDefaultRenderer(Object.class, new TableGradientCell(-1));
         financiarVenta.addActionListener(e -> actualizarResumenPago());
+        dividirPagoVenta.addActionListener(e -> {
+            actualizarOfertaAjuste();
+            actualizarResumenPago();
+        });
         jcbMetodoDePago.addActionListener(e -> actualizarOfertaAjuste());
         DefaultTableModel pagos = (DefaultTableModel) tableFormaDePago.getModel();
         pagos.addColumn("Importe cubierto");
@@ -617,7 +624,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             aplicarAjusteVenta.setVisible(true);
             return;
         }
-        if (tableFormaDePago.getRowCount() != 0) return;
+        if (dividirPagoVenta.isSelected() || tableFormaDePago.getRowCount() != 0) return;
         if (porcentajes[0].signum() == 0 && porcentajes[1].signum() == 0) return;
         BigDecimal total = MoneyUtil.parse(txtTotalVenta.getText());
         BigDecimal descuento = total.multiply(porcentajes[0]).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
@@ -635,8 +642,10 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         Integer id = obtenerIdClienteVentaSeleccionado();
         CuentaCorrienteControlador cuentas = new CuentaCorrienteControlador();
         CuentaCorriente cuenta = id == null ? null : cuentas.buscarCuentaCorrientePorIdCliente(id);
+        disponibilidadCuenta.getParent().setVisible(cuenta != null);
         if (cuenta == null) {
-            disponibilidadCuenta.setText("Cuenta corriente · El cliente no tiene una cuenta asignada");
+            financiarVenta.setSelected(false);
+            disponibilidadCuenta.setText("");
         } else if (cuenta.getEstado() == null || !cuenta.getEstado().trim().matches("(?i)activ[oa]")) {
             disponibilidadCuenta.setText("Cuenta corriente · " + Objects.toString(cuenta.getEstado(), "Inactiva"));
         } else {
@@ -656,7 +665,13 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 && pendiente.compareTo(margenVenta) <= 0;
         financiarVenta.setEnabled(financiable);
         if (!financiable) financiarVenta.setSelected(false);
-        indicacionPago.setText(pendiente.signum() <= 0
+        int pagosIngresados = tableFormaDePago.getRowCount();
+        dividirPagoVenta.setEnabled(pagosIngresados == 0);
+        indicacionPago.setText(dividirPagoVenta.isSelected() && pagosIngresados < 2
+                ? (pagosIngresados == 0
+                        ? "Elegí el primer medio e ingresá cuánto paga con ese medio."
+                        : "Elegí el segundo medio. Queda por cobrar " + formatoPesos(pendiente) + ".")
+                : pendiente.signum() <= 0
                 ? "Pago completo. Revisá la venta para confirmar."
                 : tableFormaDePago.getRowCount() == 0
                         ? ""
@@ -2544,6 +2559,25 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             if (monto == null || monto.signum() <= 0) {
                 throw new IllegalArgumentException("El monto debe ser mayor a 0.");
             }
+            int pagosIngresados = tableFormaDePago.getRowCount();
+            boolean pagoDividido = dividirPagoVenta.isSelected();
+            if (pagosIngresados >= (pagoDividido ? 2 : 1)) {
+                throw new IllegalArgumentException("Usá Limpiar para volver a elegir cómo pagar.");
+            }
+            if (pagoDividido && pagosIngresados == 1
+                    && mpSeleccionado.toString().equalsIgnoreCase(String.valueOf(tableFormaDePago.getValueAt(0, 0)))) {
+                throw new IllegalArgumentException("Elegí un segundo medio de pago distinto del primero.");
+            }
+            if (pagoDividido && pagosIngresados == 0 && monto.compareTo(pendiente) >= 0) {
+                throw new IllegalArgumentException("Ingresá un importe menor al total para el primer medio de pago.");
+            }
+            if ((!pagoDividido || pagosIngresados == 1) && !financiarVenta.isSelected()
+                    && monto.compareTo(pendiente) < 0) {
+                throw new IllegalArgumentException(pagoDividido
+                        ? "El segundo pago debe cubrir el importe pendiente."
+                        : "Para dividir el importe, marcá Pagar con dos medios de pago."
+                            + (margenVenta != null ? " También podés cargar el saldo pendiente a cuenta corriente." : ""));
+            }
             BigDecimal[] porcentajes = aplicarAjusteVenta.isSelected()
                     ? porcentajesMedioVenta(mpSeleccionado) : null;
             if (porcentajes != null && esDescuentoEfectivoProporcional(mpSeleccionado, porcentajes[0])) {
@@ -2769,7 +2803,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         // Si no se distribuyó el cobro en varios medios, tomar el medio
         // seleccionado directamente sin exigir pulsar "Agregar".
         DefaultTableModel pagosRegistrados = (DefaultTableModel) tableFormaDePago.getModel();
-        if (!financiarVenta.isSelected() && pagosRegistrados.getRowCount() == 0) {
+        if (!dividirPagoVenta.isSelected() && !financiarVenta.isSelected() && pagosRegistrados.getRowCount() == 0) {
             MetodoPagoItem seleccionado = (MetodoPagoItem) jcbMetodoDePago.getSelectedItem();
             BigDecimal importeIngresado;
             try {
@@ -2785,6 +2819,10 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 if (pagosRegistrados.getRowCount() == 0) return;
             }
         }
+        if (dividirPagoVenta.isSelected() && pagosRegistrados.getRowCount() < 2) {
+            JOptionPane.showMessageDialog(this, "Agregá los dos medios de pago antes de revisar la venta.");
+            return;
+        }
         // El pendiente siempre se calcula a partir del total y los pagos,
         // nunca a partir de un valor escrito manualmente en el campo Saldo.
         calcularSaldoFormaDePago();
@@ -2798,7 +2836,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         BigDecimal montoACuenta = BigDecimal.ZERO;
         if (pendiente.signum() > 0) {
             if (!financiarVenta.isSelected()) {
-                JOptionPane.showMessageDialog(this, "Agregá otro medio de pago o marcá la opción para cargar el saldo pendiente a cuenta corriente.");
+                JOptionPane.showMessageDialog(this, dividirPagoVenta.isSelected()
+                        ? "Completá los pagos con los dos medios elegidos."
+                        : "Completá el pago para continuar.");
                 return;
             }
             if (idCliente == null) {
@@ -2961,11 +3001,15 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private void btnLimpiarPagosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarPagosActionPerformed
         DefaultTableModel modelo = (DefaultTableModel) tableFormaDePago.getModel();
         modelo.setRowCount(0);
+        dividirPagoVenta.setSelected(false);
+        dividirPagoVenta.setEnabled(true);
         jcbMetodoDePago.setSelectedIndex(0);
         financiarVenta.setSelected(false);
         revertirDescuentoMetodoPago();
         txtSaldoPendiente.setText(MoneyUtil.format(MoneyUtil.parse(txtTotalVenta.getText())));
         txtMontoFormaDePago.setText(MoneyUtil.format(MoneyUtil.parse(txtTotalVenta.getText())));
+        actualizarOfertaAjuste();
+        actualizarResumenPago();
     }//GEN-LAST:event_btnLimpiarPagosActionPerformed
 
     private void txtSaldoPendienteMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_txtSaldoPendienteMouseClicked
@@ -3737,6 +3781,8 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
         recibo = new Recibo();
         ultimoIdReciboRegistrado = null;
         financiarVenta.setSelected(false);
+        dividirPagoVenta.setSelected(false);
+        dividirPagoVenta.setEnabled(true);
         jcbMetodoDePago.setSelectedIndex(0);
         resumenPago.setText("");
         sincronizarVistaCaja();
