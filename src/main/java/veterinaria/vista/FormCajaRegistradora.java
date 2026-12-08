@@ -2895,7 +2895,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             reiniciarFormulario(true);
             actualizarForm();
             if (mostrarDialogoVenta("Venta registrada", mensajeVentaRegistrada(idReciboRegistrado),
-                    "Continuar", "Abrir comprobante", null)) {
+                    "Continuar", "Abrir comprobante", null, null, true)) {
                 try {
                     Long idReciboLong = idReciboRegistrado;
                     if (idReciboLong == null) {
@@ -2928,20 +2928,26 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
     private boolean mostrarDialogoVenta(String titulo, java.awt.Component contenido,
             String textoVolver, String textoConfirmar, JTextField campoInicial, String notaPie) {
+        return mostrarDialogoVenta(titulo, contenido, textoVolver, textoConfirmar, campoInicial, notaPie, false);
+    }
+
+    private boolean mostrarDialogoVenta(String titulo, java.awt.Component contenido,
+            String textoVolver, String textoConfirmar, JTextField campoInicial, String notaPie,
+            boolean centrarAcciones) {
         java.awt.Window principal = SwingUtilities.getWindowAncestor(this);
         JDialog dialogo = new JDialog(principal, titulo, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         JPanel panel = new JPanel(new MigLayout("insets 14, fill, wrap", "[grow,fill]", "[grow,fill][]"));
         panel.add(contenido);
-        JPanel acciones = new JPanel(new MigLayout("insets 0", "[grow,fill][][]"));
-        acciones.add(new JLabel(notaPie == null ? "" : notaPie));
+        JPanel acciones = new JPanel(new MigLayout("insets 0", centrarAcciones ? "[][]" : "[grow,fill][][]"));
+        if (!centrarAcciones) acciones.add(new JLabel(notaPie == null ? "" : notaPie));
         JButton volver = new JButton(textoVolver);
         JButton confirmar = new JButton(textoConfirmar);
         EstiloHibrido.botonesSecundarios(volver);
         EstiloHibrido.botonesPrimarios(confirmar);
         acciones.add(volver, "h 34px!");
         acciones.add(confirmar, "h 34px!");
-        panel.add(acciones, "growx, gaptop 6");
+        panel.add(acciones, centrarAcciones ? "alignx center, gaptop 6" : "growx, gaptop 6");
         boolean[] aceptado = {false};
         volver.addActionListener(e -> dialogo.dispose());
         confirmar.addActionListener(e -> {
