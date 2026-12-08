@@ -106,14 +106,14 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimirCC, btnImprimirMovimientos);
         EstiloHibrido.iconosBoton("buscar.svg", btnFiltrar);
 
-        int[] anchos = {0, 105, 340, 125, 125, 125, 90};
+        int[] anchos = {96, 105, 320, 125, 125, 125, 90};
         for (int i = 0; i < anchos.length; i++) {
             var columna = tableCCClientes.getColumnModel().getColumn(i);
             columna.setPreferredWidth(anchos[i]);
         }
         var seleccionar = tableCCClientes.getColumnModel().getColumn(0);
-        seleccionar.setMinWidth(0);
-        seleccionar.setMaxWidth(0);
+        seleccionar.setMinWidth(88);
+        seleccionar.setMaxWidth(108);
         tableCCClientes.getColumnModel().getColumn(1).setHeaderValue("N.º de cuenta");
         tableCCClientes.getColumnModel().getColumn(4).setHeaderValue("Último consumo");
         tableCCClientes.getColumnModel().getColumn(5).setHeaderValue("Último pago");
@@ -477,7 +477,8 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
             super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 
             if (value instanceof BigDecimal monto) {
-                setText(formatearMoneda(monto.abs()));
+                boolean apertura = "Apertura".equals(table.getValueAt(row, columnaTipoMovimiento));
+                setText(formatearMoneda(apertura ? monto : monto.abs()));
             }
             Object tipo = table.getValueAt(row, columnaTipoMovimiento);
             if (tipo != null && tipo.toString().toUpperCase(java.util.Locale.ROOT).contains("CREDIT")) {
@@ -844,50 +845,11 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
     }
 
     private void inicializarEventos() {
-
-        // En Swing, el MouseListener puede dispararse antes de que la selección se actualice
-        // (especialmente en el primer click). Por eso usamos el modelo de selección.
-        tableCCClientes.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        // La selección visual y el checkbox deben representar la misma cuenta.
-        // Evita que una fila anterior permanezca resaltada al elegir otra.
-        tableCCClientes.getModel().addTableModelListener(e -> {
-            if (e.getType() != javax.swing.event.TableModelEvent.UPDATE || e.getColumn() != 0) {
-                return;
-            }
-            int filaModelo = e.getFirstRow();
-            if (filaModelo < 0 || filaModelo >= tableCCClientes.getModel().getRowCount()) {
-                return;
-            }
-            boolean marcada = Boolean.TRUE.equals(tableCCClientes.getModel().getValueAt(filaModelo, 0));
-            if (marcada) {
-                int filaVista = tableCCClientes.convertRowIndexToView(filaModelo);
-                if (filaVista >= 0) {
-                    tableCCClientes.setRowSelectionInterval(filaVista, filaVista);
-                }
-            } else if (tableCCClientes.getSelectedRow() >= 0
-                    && tableCCClientes.convertRowIndexToModel(tableCCClientes.getSelectedRow()) == filaModelo) {
-                tableCCClientes.clearSelection();
-            }
-        });
+        instalarSeleccionTabla(tableCCClientes);
+        instalarSeleccionTabla(tableMovimientosCC);
         tableCCClientes.getSelectionModel().addListSelectionListener(e -> {
-            if (e.getValueIsAdjusting()) {
-                return;
-            }
-
-            int selectedRow = tableCCClientes.getSelectedRow();
-            if (selectedRow != -1) {
-                int seleccion = tableCCClientes.convertRowIndexToModel(selectedRow);
-                var cuentas = tableCCClientes.getModel();
-                for (int fila = 0; fila < cuentas.getRowCount(); fila++) {
-                    boolean marcada = fila == seleccion;
-                    if (!Boolean.valueOf(marcada).equals(cuentas.getValueAt(fila, 0))) {
-                        cuentas.setValueAt(marcada, fila, 0);
-                    }
-                }
-                cargarMovimientosDeClienteAsync();
-                btnFiltrar.setEnabled(true);
-            } else {
-                btnFiltrar.setEnabled(false);
+            if (!e.getValueIsAdjusting()) {
+                btnFiltrar.setEnabled(tableCCClientes.getSelectedRow() >= 0);
                 cargarMovimientosDeClienteAsync();
             }
         });
@@ -898,6 +860,41 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
         btnImprimirCC.addActionListener(evt -> {
             imprimirListadoCuentasCorrientes();
+        });
+    }
+
+    private void instalarSeleccionTabla(JTable tabla) {
+        tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        var modelo = tabla.getModel();
+        modelo.addTableModelListener(evento -> {
+            if (evento.getType() != javax.swing.event.TableModelEvent.UPDATE || evento.getColumn() != 0) return;
+            int fila = evento.getFirstRow();
+            if (fila < 0 || fila >= modelo.getRowCount()) return;
+            if (Boolean.TRUE.equals(modelo.getValueAt(fila, 0))) {
+                for (int otra = 0; otra < modelo.getRowCount(); otra++) {
+                    if (otra != fila && Boolean.TRUE.equals(modelo.getValueAt(otra, 0))) {
+                        modelo.setValueAt(false, otra, 0);
+                    }
+                }
+                int vista = tabla.convertRowIndexToView(fila);
+                if (vista >= 0) tabla.setRowSelectionInterval(vista, vista);
+            } else {
+                int seleccion = tabla.getSelectedRow();
+                if (seleccion >= 0 && tabla.convertRowIndexToModel(seleccion) == fila) {
+                    tabla.clearSelection();
+                }
+            }
+            tabla.repaint();
+        });
+        tabla.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent evento) {
+                if (!SwingUtilities.isLeftMouseButton(evento)) return;
+                int fila = tabla.rowAtPoint(evento.getPoint());
+                int columna = tabla.columnAtPoint(evento.getPoint());
+                if (fila >= 0 && columna >= 0 && tabla.convertColumnIndexToModel(columna) != 0) {
+                    modelo.setValueAt(true, tabla.convertRowIndexToModel(fila), 0);
+                }
+            }
         });
     }
 
@@ -1148,7 +1145,8 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                 ordenarMovimientosRecientesPrimero(movimientos);
                 BigDecimal saldoTotal = cuentaActual != null ? cuentaActual.getSaldoActual() : BigDecimal.ZERO;
                 BigDecimal limite = obtenerLimiteCredito(idCuentaCorriente);
-                return new Object[]{movimientos, saldoTotal, limite};
+                return new Object[]{movimientos, saldoTotal, limite,
+                        filaSaldoInicial(cuentaActual, sqlFechaDesde, sqlFechaHasta, tipo)};
             }
 
             @Override
@@ -1181,6 +1179,10 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                         modeloMovimientos.addRow(fila);
                     }
 
+                    if (res[3] instanceof Object[] apertura) {
+                        modeloMovimientos.addRow(apertura);
+                    }
+
                     // Pintar saldo + límite
                     if (saldoTotal == null) {
                         saldoTotal = BigDecimal.ZERO;
@@ -1203,6 +1205,21 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                 }
             }
         }.execute();
+    }
+
+    private Object[] filaSaldoInicial(CuentaCorriente cuenta, java.sql.Date desde,
+            java.sql.Date hasta, String tipo) {
+        if (cuenta == null || cuenta.getSaldoInicial() == null || cuenta.getSaldoInicial().signum() == 0
+                || !"Todos".equals(tipo)) {
+            return null;
+        }
+        java.time.LocalDate fecha = cuenta.getFechaCreacion();
+        if ((desde != null && (fecha == null || fecha.isBefore(desde.toLocalDate())))
+                || (hasta != null && (fecha == null || fecha.isAfter(hasta.toLocalDate())))) {
+            return null;
+        }
+        return new Object[]{false, "—", "Saldo inicial de la cuenta", fecha,
+            "Apertura", cuenta.getSaldoInicial(), ""};
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
