@@ -63,6 +63,11 @@ final class UsuarioPdfPresentacion {
      * Calcula la altura a partir de las líneas reales de texto.
      */
     static void campos(PdfDocument pdf, String[][] datos, int columnas) throws Exception {
+        campos(pdf, datos, columnas, PdfStyle.TXT_FONT);
+    }
+
+    static void campos(PdfDocument pdf, String[][] datos, int columnas,
+            org.apache.pdfbox.pdmodel.font.PDFont fuenteValor) throws Exception {
         if (datos == null || datos.length == 0) return;
         int cols = Math.max(1, columnas);
         float m = pdf.getMargin();
@@ -80,7 +85,7 @@ final class UsuarioPdfPresentacion {
                 int idx = fila * cols + col;
                 String valor = idx < datos.length && datos[idx] != null && datos[idx].length > 1
                         ? txt(datos[idx][1]) : "";
-                List<String> lineas = pdf.wrapText(PdfStyle.TXT_FONT, 10,
+                List<String> lineas = pdf.wrapText(fuenteValor, 10,
                         valor, Math.max(18f, anchoCampo - 4f));
                 lineasMaximas = Math.max(lineasMaximas, lineas.size());
                 valores.add(lineas);
@@ -105,7 +110,7 @@ final class UsuarioPdfPresentacion {
                         etiqueta, PdfStyle.MUTED);
                 List<String> lineas = celdas.get(fila).get(col);
                 for (int l = 0; l < lineas.size(); l++) {
-                    pdf.text(PdfStyle.TXT_FONT, 10, x, cursor - 14f - 13f * l,
+                    pdf.text(fuenteValor, 10, x, cursor - 14f - 13f * l,
                             lineas.get(l), PdfStyle.INK);
                 }
             }

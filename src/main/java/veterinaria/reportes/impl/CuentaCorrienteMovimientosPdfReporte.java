@@ -67,6 +67,6 @@ public class CuentaCorrienteMovimientosPdfReporte extends AbstractPdfReporte {
         pdf.down(8f);
         UsuarioPdfPresentacion.campos(pdf, new String[][]{
             {"Límite", importe(limite)}, {"Saldo", importe(saldo)}
-        }, 2);
+        }, 2, veterinaria.reportes.pdf.PdfStyle.TXT_BOLD_FONT);
     }
 }
