@@ -59,6 +59,7 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
             new String[]{"Todos", "Afecta efectivo", "No afecta efectivo"});
     private final javax.swing.JComboBox<String> filtroOrigen = new javax.swing.JComboBox<>(
             new String[]{"Todos", "Con recibo", "Sin recibo", "Ventas financiadas"});
+    private String filtrosConsultados = "";
     private final javax.swing.JTextField txtNeto = new javax.swing.JTextField(11);
 
 
@@ -161,7 +162,11 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         lbListaDeOperaciones.setText("Operaciones");
         veterinaria.util.ui.EstiloHibrido.botonesPrimarios(btnBuscarMovimientos);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscarMovimientos);
-        veterinaria.util.ui.EstiloHibrido.botonesSecundarios(btnVer, btnImprimir, btnImprimirLista);
+        for (javax.swing.JButton boton : new javax.swing.JButton[]{btnVer, btnImprimir, btnImprimirLista}) {
+            boton.putClientProperty("FlatLaf.styleClass", "hibridoCancelar");
+        }
+        veterinaria.util.ui.EstiloHibrido.iconosBoton("ver_recibo.svg", btnVer);
+        veterinaria.util.ui.EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimir, btnImprimirLista);
 
         jpHeader.removeAll();
         jpHeader.setLayout(new net.miginfocom.swing.MigLayout(
@@ -184,7 +189,17 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         filtros.add(new javax.swing.JLabel("Origen:"), "split 2, flowy");
         filtros.add(filtroOrigen, "h 32!, growx");
         jpHeader.add(filtros, "growx");
-        jpHeader.add(btnBuscarMovimientos, "alignx right, h 34!");
+        javax.swing.JButton limpiar = new javax.swing.JButton("Limpiar");
+        veterinaria.util.ui.EstiloHibrido.botonesSutiles(limpiar);
+        veterinaria.util.ui.EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiar);
+        limpiar.addActionListener(e -> limpiarFiltrosCaja());
+        javax.swing.JPanel accionesFiltro = new javax.swing.JPanel(
+                new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
+        accionesFiltro.setOpaque(false);
+        accionesFiltro.add(limpiar);
+        accionesFiltro.add(btnBuscarMovimientos);
+        veterinaria.util.ui.EstiloHibrido.alturaAcciones(limpiar, btnBuscarMovimientos);
+        jpHeader.add(accionesFiltro, "growx");
 
         jpListaOperaciones.removeAll();
         jpListaOperaciones.setLayout(new java.awt.BorderLayout(0, 6));
@@ -220,7 +235,33 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         return panel;
     }
 
+    private void limpiarFiltrosCaja() {
+        Date hoy = new Date();
+        jdcFechaDesdeFiltro.setDate(hoy);
+        jdcFechaHastaFiltro.setDate(hoy);
+        jcbTipoMovimiento.setSelectedIndex(0);
+        filtroMedio.setSelectedIndex(0);
+        filtroAlcance.setSelectedIndex(0);
+        filtroOrigen.setSelectedIndex(0);
+        filtrosConsultados = "";
+        movimientosActuales.clear();
+        busquedaPaginador.setText("");
+        limpiarSeleccionAlPaginar();
+        limpiarTabla();
+        paginacionMovimientos.actualizar();
+    }
+
     private void initListeners() {
+        btnVer.setEnabled(false);
+        btnImprimir.setEnabled(false);
+        btnImprimirLista.setEnabled(false);
+        tableCajaMovimientos.getSelectionModel().addListSelectionListener(e -> {
+            CajaMovimiento movimiento = getMovimientoSeleccionado();
+            btnVer.setEnabled(tableCajaMovimientos.getSelectedRow() >= 0 && movimiento != null);
+            btnImprimir.setEnabled(btnVer.isEnabled() && !esVentaFinanciada(movimiento));
+        });
+        tableCajaMovimientos.getModel().addTableModelListener(
+                e -> btnImprimirLista.setEnabled(tableCajaMovimientos.getModel().getRowCount() > 0));
         btnBuscarMovimientos.addActionListener(e -> buscarMovimientos());
         tableCajaMovimientos.getModel().addTableModelListener(e -> {
             if (ajustandoSeleccionMovimientos
@@ -371,7 +412,13 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
     private void configurarColumnasInforme() {
         // Priorizar la lectura completa de Tipo y dejar el espacio flexible
         // para Descripción. Método no necesita 190 px en todos los casos.
-        int[] anchos = {102, 116, 230, 125, 145, 165, 140};
+        var seleccionar = tableCajaMovimientos.getColumnModel().getColumn(0);
+        var cabecera = tableCajaMovimientos.getTableHeader();
+        int anchoSeleccionar = cabecera.getDefaultRenderer().getTableCellRendererComponent(
+                tableCajaMovimientos, seleccionar.getHeaderValue(), false, false, -1, 0)
+                .getPreferredSize().width + 16;
+        seleccionar.setMinWidth(anchoSeleccionar);
+        int[] anchos = {Math.max(102, anchoSeleccionar), 116, 230, 125, 145, 165, 140};
         for (int i = 0; i < anchos.length && i < tableCajaMovimientos.getColumnCount() - 1; i++) {
             tableCajaMovimientos.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
         }
@@ -513,6 +560,7 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
             });
             busquedaPaginador.setText("");
             cargarEnTabla(movimientosActuales);
+            filtrosConsultados = buildFiltroTexto();
 
             if (movimientosActuales.isEmpty()) {
                 JOptionPane.showMessageDialog(this, "No se encontraron movimientos con los filtros seleccionados.", "Resultados", JOptionPane.INFORMATION_MESSAGE);
@@ -1009,7 +1057,7 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         }
         ReporteRequest req = new ReporteRequest()
                 .put("tabla", new JTable(copia))
-                .put("filtros", buildFiltroTexto() + " | Reporte=" + filtro)
+                .put("filtros", filtrosConsultados + " | Reporte=" + filtro)
                 .put("FORMATO_REPORTE", formato);
         veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(
                 this, ReporteTipo.CAJA_MOVIMIENTOS_LISTADO, req);
@@ -1019,7 +1067,9 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         String tipo = (jcbTipoMovimiento.getSelectedItem() != null ? jcbTipoMovimiento.getSelectedItem().toString() : "TODOS");
         String desde = formatFecha(jdcFechaDesdeFiltro.getDate());
         String hasta = formatFecha(jdcFechaHastaFiltro.getDate());
-        return "Filtros: Tipo=" + tipo + " | Desde=" + desde + " | Hasta=" + hasta;
+        return "Tipo: " + tipo + " | Desde: " + desde + " | Hasta: " + hasta
+                + " | Medio: " + filtroMedio.getSelectedItem() + " | Alcance: " + filtroAlcance.getSelectedItem()
+                + " | Origen: " + filtroOrigen.getSelectedItem();
     }
 
     /**

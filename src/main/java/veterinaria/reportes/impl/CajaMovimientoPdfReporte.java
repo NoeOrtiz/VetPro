@@ -1,12 +1,9 @@
 package veterinaria.reportes.impl;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 
 import veterinaria.entidad.CajaMovimiento;
 import veterinaria.entidad.MetodoPago;
@@ -17,12 +14,10 @@ import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.pdf.AbstractPdfReporte;
 import veterinaria.reportes.pdf.PdfDocument;
-import veterinaria.reportes.pdf.PdfStyle;
 
 public class CajaMovimientoPdfReporte extends AbstractPdfReporte {
 
     private static final DateTimeFormatter DTF_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DateTimeFormatter DTF_TS = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     @Override
     public ReporteTipo tipo() {
@@ -46,8 +41,6 @@ public class CajaMovimientoPdfReporte extends AbstractPdfReporte {
     protected void renderBody(PdfDocument pdf, ReporteRequest request) throws Exception {
         CajaMovimiento mov = request.get("movimiento", CajaMovimiento.class);
 
-        float x = pdf.getMargin();
-
         String id = mov.getIdMovimiento() != null ? mov.getIdMovimiento().toString() : "-";
         String tipo = mov.getTipoMovimiento() != null ? mov.getTipoMovimiento().name() : "-";
         String fecha = formatFecha(mov.getFecha());
@@ -65,43 +58,17 @@ public class CajaMovimientoPdfReporte extends AbstractPdfReporte {
 
         String desc = safe(mov.getDescripcion());
 
-        pdf.ensureSpace(220f);
+        UsuarioPdfPresentacion.resumen(pdf, new String[]{"Movimiento N.º", id}, new String[]{"Tipo", tipo});
+        UsuarioPdfPresentacion.seccionDestacada(pdf, "Datos del movimiento");
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{
+            {"Fecha", fecha}, {"Tipo", tipo}, {"Usuario", usuario},
+            {"Método de pago", metodo}, {"Recibo / fuente", recibo}
+        }, 3);
 
-        pdf.text(PDType1Font.HELVETICA_BOLD, 12, x, pdf.getY(), "ID Movimiento: " + id);
-        pdf.down(14f);
-
-        pdf.text(PdfStyle.TXT_FONT, 11, x, pdf.getY(), "Fecha: " + fecha);
-        pdf.down(12f);
-
-        pdf.text(PdfStyle.TXT_FONT, 11, x, pdf.getY(), "Tipo: " + tipo);
-        pdf.down(12f);
-
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, x, pdf.getY(), "Monto: $ " + formatMoney(monto));
-        pdf.down(12f);
-
-        pdf.text(PdfStyle.TXT_FONT, 11, x, pdf.getY(), "Usuario: " + usuario);
-        pdf.down(12f);
-
-        pdf.text(PdfStyle.TXT_FONT, 11, x, pdf.getY(), "Método de Pago: " + metodo);
-        pdf.down(12f);
-
-        pdf.text(PdfStyle.TXT_FONT, 11, x, pdf.getY(), "Recibo/Fuente: " + recibo);
-        pdf.down(18f);
-
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, x, pdf.getY(), "Descripción:");
-        pdf.down(12f);
-
-        List<String> lines = pdf.wrapText(PdfStyle.TXT_FONT, 10, desc, pdf.getPageW() - 2 * pdf.getMargin());
-        for (String line : lines) {
-            pdf.ensureSpace(18f);
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), line);
-            pdf.down(12f);
-        }
-
-        pdf.down(10f);
-        pdf.line();
-
-        pdf.text(PDType1Font.HELVETICA_OBLIQUE, 9, x, pdf.getY(), "Generado: " + LocalDateTime.now().format(DTF_TS));
+        UsuarioPdfPresentacion.importesDestacados(pdf, "Importe",
+                new String[][]{{"Monto", "$ " + formatMoney(monto)}});
+        UsuarioPdfPresentacion.seccionDestacada(pdf, "Descripción");
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{{"Detalle", desc}}, 1);
     }
 
     private static String formatFecha(java.util.Date fecha) {

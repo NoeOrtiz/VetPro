@@ -6,8 +6,6 @@ import java.util.Locale;
 import javax.swing.JTable;
 import javax.swing.table.TableModel;
 
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.pdf.AbstractPdfReporte;
@@ -23,7 +21,7 @@ public class CajaMovimientosListadoPdfReporte extends AbstractPdfReporte {
 
     @Override
     protected String titulo() {
-        return "INFORME - MOVIMIENTOS DE CAJA";
+        return "INFORME - MOVIMIENTOS Y COBROS";
     }
 
     @Override
@@ -45,72 +43,39 @@ public class CajaMovimientosListadoPdfReporte extends AbstractPdfReporte {
         TableModel m = tabla.getModel();
 
         String filtros = request.get("filtros", String.class);
-        if (filtros != null && !filtros.trim().isEmpty()) {
-            pdf.text(PdfStyle.TXT_FONT, 10, pdf.getMargin(), pdf.getY(), filtros);
-            pdf.down(16f);
+        UsuarioPdfPresentacion.resumen(pdf, new String[]{"Movimientos", String.valueOf(m.getRowCount())});
+        if (filtros != null && !filtros.isBlank()) {
+            UsuarioPdfPresentacion.seccionDestacada(pdf, "Filtros aplicados");
+            for (String linea : pdf.wrapText(PdfStyle.TXT_FONT, 9, filtros, pdf.getUsableWidth())) {
+                pdf.ensureSpace(15f);
+                pdf.text(PdfStyle.TXT_FONT, 9, pdf.getMargin(), pdf.getY(), linea, PdfStyle.MUTED);
+                pdf.down(13f);
+            }
+            pdf.down(9f);
         }
 
-        // El ID es técnico: no se muestra en el documento.
-        final int[] columnas = {1, 2, 3, 4, 5, 6, 7};
-        final String[] titulos = {"FECHA", "TIPO", "MONTO", "USUARIO", "MÉTODO", "RECIBO", "DESCRIPCIÓN"};
-        final float[] pesos = {75f, 65f, 85f, 95f, 105f, 75f, 210f};
-        final int fontSize = 8;
-        final float lineH = 11f;
-        final float disponible = pdf.getUsableWidth();
-        float suma = 0f;
-        for (float peso : pesos) suma += peso;
-        final float[] w = new float[pesos.length];
-        final float[] cx = new float[pesos.length];
-        float cursor = pdf.getMargin();
-        for (int i = 0; i < pesos.length; i++) {
-            w[i] = pesos[i] * disponible / suma;
-            cx[i] = cursor;
-            cursor += w[i];
-        }
-        pdf.ensureSpace(60f);
-        for (int i = 0; i < titulos.length; i++) {
-            pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[i], pdf.getY(), titulos[i]);
-        }
-        pdf.down(13f);
-        pdf.line();
-
-        BigDecimal totalCreditos = BigDecimal.ZERO;
-        BigDecimal totalDebitos = BigDecimal.ZERO;
-
+        java.util.List<String[]> filas = new java.util.ArrayList<>();
+        BigDecimal ingresos = BigDecimal.ZERO;
+        BigDecimal egresos = BigDecimal.ZERO;
         for (int r = 0; r < m.getRowCount(); r++) {
-            java.util.List<java.util.List<String>> celdas = new java.util.ArrayList<>();
-            int lineas = 1;
-            for (int i = 0; i < columnas.length; i++) {
-                java.util.List<String> lineasCelda = pdf.wrapText(
-                        PdfStyle.TXT_FONT, fontSize, safe(m.getValueAt(r, columnas[i])),
-                        Math.max(20f, w[i] - 6f));
-                celdas.add(lineasCelda);
-                lineas = Math.max(lineas, lineasCelda.size());
-            }
-            pdf.ensureSpace(lineas * lineH + 9f);
-            for (int linea = 0; linea < lineas; linea++) {
-                for (int i = 0; i < columnas.length; i++) {
-                    if (linea < celdas.get(i).size()) {
-                        pdf.text(PdfStyle.TXT_FONT, fontSize, cx[i], pdf.getY(),
-                                celdas.get(i).get(linea));
-                    }
-                }
-                pdf.down(lineH);
-            }
-            pdf.down(3f);
-            BigDecimal monto = parseMoneySafe(safe(m.getValueAt(r, 3)));
-            String tipo = safe(m.getValueAt(r, 2));
-            String normalizado = java.text.Normalizer.normalize(tipo, java.text.Normalizer.Form.NFD)
+            String[] fila = new String[7];
+            for (int i = 0; i < fila.length; i++) fila[i] = safe(m.getValueAt(r, i + 1));
+            filas.add(fila);
+            String tipo = java.text.Normalizer.normalize(fila[1], java.text.Normalizer.Form.NFD)
                     .replaceAll("\\p{M}", "").toUpperCase(Locale.ROOT);
-            if (normalizado.contains("CREDITO")) totalCreditos = totalCreditos.add(monto);
-            if (normalizado.contains("DEBITO")) totalDebitos = totalDebitos.add(monto);
+            if ("CREDITO".equals(tipo)) ingresos = ingresos.add(parseMoneySafe(fila[2]));
+            if ("DEBITO".equals(tipo)) egresos = egresos.add(parseMoneySafe(fila[2]));
         }
-
-        pdf.line();
-        pdf.text(PDType1Font.HELVETICA_BOLD, 10, pdf.getMargin(), pdf.getY(), "Totales:");
-        pdf.down(12f);
-        pdf.text(PdfStyle.TXT_FONT, 10, pdf.getMargin(), pdf.getY(),
-                "Ventas (Créditos): $ " + formatMoney(totalCreditos) + "   |   Compras (Débitos): $ " + formatMoney(totalDebitos));
+        UsuarioPdfPresentacion.seccionDestacada(pdf, "Operaciones");
+        UsuarioPdfPresentacion.tabla(pdf,
+                new String[]{"Fecha", "Tipo", "Monto", "Usuario", "Método", "Recibo", "Descripción"},
+                new float[]{75, 85, 85, 95, 100, 75, 215}, filas, () -> renderHeader(pdf, request));
+        pdf.down(18f);
+        UsuarioPdfPresentacion.importesDestacados(pdf, "Resumen", new String[][]{
+            {"Ingresos", "$ " + formatMoney(ingresos)},
+            {"Egresos", "$ " + formatMoney(egresos)},
+            {"Neto", "$ " + formatMoney(ingresos.subtract(egresos))}
+        });
     }
 
     private static String safe(Object o) {
