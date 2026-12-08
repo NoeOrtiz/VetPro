@@ -118,7 +118,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
             }
         });
         panelHeader.removeAll();
-        panelHeader.setLayout(new MigLayout("insets 8 4 8 14, fillx, wrap", "[grow,fill]"));
+        panelHeader.setLayout(new MigLayout("insets 8 12 8 12, fillx, wrap", "[grow,fill]"));
         jLabel1.setText("Gestión de cuentas corrientes");
         EstiloHibrido.tituloPrincipal(jLabel1);
         panelHeader.add(jLabel1, "gapbottom 7");
@@ -170,7 +170,8 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         for (int i = 1; i < anchos.length; i++) {
             tableCCClientes.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
         }
-        var alturaCliente = EstiloHibrido.envolverColumna(tableCCClientes, 2);
+        var alturaCliente = EstiloHibrido.envolverColumna(tableCCClientes, 2, txtBusqueda);
+        EstiloHibrido.envolverColumna(tableCCClientes, 1, txtBusqueda);
         tableCCClientes.getColumnModel().getColumn(1).setHeaderValue("N.º de cuenta");
         tableCCClientes.getColumnModel().getColumn(4).setHeaderValue("Límite");
         tableCCClientes.getColumnModel().getColumn(5).setHeaderValue("Fecha de creación");
@@ -180,22 +181,18 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         JPanel resumen = new JPanel(new BorderLayout());
         resumen.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12));
         resumen.add(jLabel2, BorderLayout.CENTER);
-        EstiloHibrido.superficies(resumen);
+        resumen.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        jLabel2.setFont(jLabel2.getFont().deriveFont(java.awt.Font.PLAIN));
         panelLista.add(resumen, BorderLayout.NORTH);
         panelLista.setOpaque(false);
         tableCCClientes.setFillsViewportHeight(true);
-        ajustarAlturaListaCuentas();
-        tableCCClientes.getModel().addTableModelListener(evento -> {
-            if (evento.getType() != javax.swing.event.TableModelEvent.UPDATE) {
-                ajustarAlturaListaCuentas();
-            }
-        });
+        panelLista.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 8, 12));
         scroll.setMinimumSize(new java.awt.Dimension(0, 0));
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setWheelScrollingEnabled(false);
         panelLista.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
-        paginasCuentas = new PaginacionTablas(tableCCClientes, txtBusqueda, 8, 1, 2);
+        paginasCuentas = new PaginacionTablas(tableCCClientes, txtBusqueda, 15, 1, 2);
         paginasCuentas.preservarRenderizadoresPersonalizados();
         panelLista.add(paginasCuentas.getControles(), BorderLayout.SOUTH);
         SwingUtilities.invokeLater(() -> paginasCuentas.activarFilasMultilinea(alturaCliente));
@@ -210,15 +207,6 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         actualizarAcciones();
         panelHeader.revalidate();
         panelHeader.repaint();
-    }
-
-    private void ajustarAlturaListaCuentas() {
-        int filas = Math.max(1, Math.min(8, tableCCClientes.getModel().getRowCount()));
-        java.awt.Dimension medida = new java.awt.Dimension(780, filas * tableCCClientes.getRowHeight() + 4);
-        if (!medida.equals(tableCCClientes.getPreferredScrollableViewportSize())) {
-            tableCCClientes.setPreferredScrollableViewportSize(medida);
-            panelLista.revalidate();
-        }
     }
 
     /** Saldos numéricos, sin descripciones dentro de las celdas. */
@@ -588,8 +576,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jpDatosCuentaCorriente, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(panelLista, 0, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(0, 0, Short.MAX_VALUE))
+                .addComponent(panelLista, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
     }// </editor-fold>//GEN-END:initComponents
 
@@ -992,9 +979,9 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 }
             }
         }
-        jLabel2.setText("Cuentas: " + filas.size()
-                + "   |   Con deuda: " + conDeuda
-                + "   |   Con saldo a favor: " + conSaldoAFavor);
+        jLabel2.setText("<html>Cuentas con este estado: &nbsp;<b>" + filas.size()
+                + "</b> &nbsp;–&nbsp; Con deuda: &nbsp;<b>" + conDeuda
+                + "</b> &nbsp;–&nbsp; Con saldo a favor: &nbsp;<b>" + conSaldoAFavor + "</b></html>");
         jLabel2.setToolTipText("Resumen de las cuentas cargadas, sin modificar los saldos");
     }
 

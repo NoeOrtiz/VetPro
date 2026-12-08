@@ -85,7 +85,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
         jpBuscar.removeAll();
         jpBuscar.setOpaque(false);
-        jpBuscar.setLayout(new MigLayout("insets 0, fillx, wrap 3", "[][grow,fill][]"));
+        jpBuscar.setLayout(new MigLayout("insets 0, fillx, wrap 4", "[][fill][][grow]"));
         lbMovimientoCC.setText("Movimientos de cuenta corriente");
         EstiloHibrido.tituloPrincipal(lbMovimientoCC);
         jpBuscar.add(lbMovimientoCC, "span, gapbottom 4");
@@ -97,7 +97,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         EstiloHibrido.botonesSutiles(limpiar);
         EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiar);
         jpBuscar.add(lbUsuarioBusqueda);
-        jpBuscar.add(txtBusqueda, "w 0:180, h 34!");
+        jpBuscar.add(txtBusqueda, "w 160:415:415, h 34!");
         jpBuscar.add(limpiar, "h 34!");
 
         btnImprimirCC.setText("Imprimir cuentas");
@@ -117,7 +117,8 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         tableCCClientes.getColumnModel().getColumn(1).setHeaderValue("N.º de cuenta");
         tableCCClientes.getColumnModel().getColumn(4).setHeaderValue("Último consumo");
         tableCCClientes.getColumnModel().getColumn(5).setHeaderValue("Último pago");
-        var alturaCliente = EstiloHibrido.envolverColumna(tableCCClientes, 2);
+        var alturaCliente = EstiloHibrido.envolverColumna(tableCCClientes, 2, txtBusqueda);
+        EstiloHibrido.envolverColumna(tableCCClientes, 1, txtBusqueda);
         jLabel2.setText("Cuentas corrientes");
         jpCuentaCorriente.removeAll();
         jpCuentaCorriente.setOpaque(false);
@@ -132,12 +133,12 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         SwingUtilities.invokeLater(() -> cuentas.activarFilasMultilinea(alturaCliente));
 
         jpBotonesInferior.removeAll();
-        jpBotonesInferior.setLayout(new MigLayout("insets 7 10, fillx", "[][][105:170,grow,fill][][105:170,grow,fill]"));
+        jpBotonesInferior.setLayout(new MigLayout("insets 7 10, fillx, gapx 10", "[][][110:175:190,fill][][110:175:190,fill][grow]"));
         jpBotonesInferior.putClientProperty("FlatLaf.styleClass", "tarjeta");
         jpBotonesInferior.setBorder(javax.swing.BorderFactory.createEmptyBorder());
         JLabel cuentaSeleccionada = new JLabel("Cuenta seleccionada");
         EstiloHibrido.titulos(cuentaSeleccionada);
-        jpBotonesInferior.add(cuentaSeleccionada);
+        jpBotonesInferior.add(cuentaSeleccionada, "gapright 10");
         jpBotonesInferior.add(lbSaldoCC);
         jpBotonesInferior.add(txtSaldoCC, "h 34!");
         jpBotonesInferior.add(lbLimiteCC);

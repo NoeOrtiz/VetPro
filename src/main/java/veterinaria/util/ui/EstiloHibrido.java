@@ -153,6 +153,11 @@ public final class EstiloHibrido {
     }
 
     public static java.util.function.IntUnaryOperator envolverColumna(JTable tabla, int columna) {
+        return envolverColumna(tabla, columna, null);
+    }
+
+    public static java.util.function.IntUnaryOperator envolverColumna(JTable tabla, int columna,
+            javax.swing.JTextField busqueda) {
         javax.swing.table.TableColumn datos = tabla.getColumnModel().getColumn(columna);
         datos.setCellRenderer(new veterinaria.vista.table.TableGradientCell() {
             @Override
@@ -160,7 +165,9 @@ public final class EstiloHibrido {
                     boolean seleccionado, boolean foco, int fila, int columnaVista) {
                 super.getTableCellRendererComponent(tabla, valor, seleccionado, foco, fila, columnaVista);
                 setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-                setText(textoEnLineas(valor, datos.getWidth()));
+                String consulta = busqueda == null ? "" : busqueda.getText().trim();
+                boolean prefijo = Boolean.TRUE.equals(tabla.getClientProperty("vetpro.busqueda.soloPrefijo"));
+                setText(textoEnLineas(valor, datos.getWidth(), consulta, prefijo));
                 setToolTipText(valor == null ? null : textoEnLineas(valor, 440));
                 return this;
             }
@@ -168,15 +175,44 @@ public final class EstiloHibrido {
         JLabel medida = new JLabel();
         return fila -> {
             medida.setFont(tabla.getFont());
-            medida.setText(textoEnLineas(tabla.getModel().getValueAt(fila, datos.getModelIndex()), datos.getWidth()));
+            String consulta = busqueda == null ? "" : busqueda.getText().trim();
+            boolean prefijo = Boolean.TRUE.equals(tabla.getClientProperty("vetpro.busqueda.soloPrefijo"));
+            medida.setText(textoEnLineas(tabla.getModel().getValueAt(fila, datos.getModelIndex()),
+                    datos.getWidth(), consulta, prefijo));
             return Math.max(tabla.getRowHeight(), medida.getPreferredSize().height + 10);
         };
     }
 
     private static String textoEnLineas(Object valor, int ancho) {
-        String texto = java.util.Objects.toString(valor, "").replace("&", "&amp;")
-                .replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
-        return "<html><div style='width:" + Math.max(12, ancho - 20) + "px'>" + texto + "</div></html>";
+        return textoEnLineas(valor, ancho, "", false);
+    }
+
+    private static String textoEnLineas(Object valor, int ancho, String consulta, boolean prefijo) {
+        String texto = java.util.Objects.toString(valor, "");
+        String html = escaparTextoTabla(texto);
+        if (!consulta.isEmpty()) {
+            String normalizado = normalizarCoincidencia(texto);
+            String criterio = normalizarCoincidencia(consulta);
+            int inicio = criterio.isEmpty() ? -1 : normalizado.indexOf(criterio);
+            int fin = inicio + consulta.length();
+            if (inicio >= 0 && (!prefijo || inicio == 0) && fin <= texto.length()) {
+                html = escaparTextoTabla(texto.substring(0, inicio))
+                        + "<span style='color:#FFA500;font-weight:bold'>"
+                        + escaparTextoTabla(texto.substring(inicio, fin)) + "</span>"
+                        + escaparTextoTabla(texto.substring(fin));
+            }
+        }
+        return "<html><div style='width:" + Math.max(12, ancho - 20) + "px'>" + html + "</div></html>";
+    }
+
+    private static String normalizarCoincidencia(String texto) {
+        return java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static String escaparTextoTabla(String texto) {
+        return texto.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\n", "<br>");
     }
 
     public static javax.swing.JLayer<JScrollPane> tablaRedondeada(JScrollPane scroll) {
