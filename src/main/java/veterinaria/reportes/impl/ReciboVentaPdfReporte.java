@@ -7,8 +7,10 @@ import java.text.DecimalFormatSymbols;
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 
 import veterinaria.entidad.Cliente;
@@ -29,10 +31,9 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
     private static final SimpleDateFormat FECHA_HORA = new SimpleDateFormat("dd/MM/yyyy HH:mm");
     private static final DateTimeFormatter TS_LOCAL = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
-    private static final float MARGIN = 50f;
-    private static final float BOX_H = 56f;
-    private static final int MAX_PRODUCTO_LEN = 38;
-    private static final int MAX_CODIGO_LEN = 10;
+    private static final Pattern ENTREGA_EFECTIVO = Pattern.compile(
+            "^Recibido[:\\s]+\\$\\s*([\\d.]+,\\d{2})\\s*[·—–-]\\s*Vuelto[:\\s]+\\$\\s*([\\d.]+,\\d{2})(?:\\s|$)",
+            Pattern.CASE_INSENSITIVE);
 
     private final ReciboDAO reciboDAO = new ReciboDAO();
 
@@ -76,143 +77,73 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
             }
             request.put("emisor", emisor);
         }
-        String nroVisual = nroVisual(recibo);
-
         super.renderHeader(pdf, request);
-        float nroWidth = pdf.textWidth(PDType1Font.HELVETICA_BOLD, 16, nroVisual);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 16,
-                (pdf.getPageW() - nroWidth) / 2f, pdf.getY(), nroVisual);
-        pdf.down(22f);
     }
 
     @Override
     protected void renderBody(PdfDocument pdf, ReporteRequest request) throws Exception {
         Recibo recibo = getRecibo(request);
-        float pageW = pdf.getPageW();
-        float y = pdf.getY();
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{
+            {"Comprobante", nroVisual(recibo)},
+            {"Fecha", recibo.getFecha() == null ? "" : FECHA_HORA.format(recibo.getFecha())},
+            {"Cliente", clienteTexto(recibo.getCliente())}
+        }, 3);
 
-        String nroVisual = nroVisual(recibo);
-        String fecha = recibo.getFecha() != null ? FECHA_HORA.format(recibo.getFecha()) : "";
-        String clienteTxt = clienteTexto(recibo.getCliente());
-
-        float boxW = pageW - 2 * MARGIN;
-        pdf.rect(MARGIN, y - BOX_H, boxW, BOX_H);
-        pdf.text(PdfStyle.TXT_FONT, 10, MARGIN + 10f, y - 18f, "Recibo: " + nroVisual);
-        pdf.text(PdfStyle.TXT_FONT, 10, MARGIN + 10f, y - 32f, "Fecha: " + fecha);
-        pdf.text(PdfStyle.TXT_FONT, 10, MARGIN + 260f, y - 18f, "Cliente: " + clienteTxt);
-        pdf.setY(y - BOX_H - 16f);
-
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, MARGIN, pdf.getY(), "DETALLE DE PRODUCTOS");
-        pdf.down(16f);
-
-        float xCod = MARGIN;
-        float xProd = MARGIN + 40f;
-        float xCant = MARGIN + 280f;
-        float xUnit = MARGIN + 320f;
-        float xIva = MARGIN + 370f;
-        float xTot = MARGIN + 440f;
-
-        pdf.text(PDType1Font.HELVETICA_BOLD, 9, xCod, pdf.getY(), "COD");
-        pdf.text(PDType1Font.HELVETICA_BOLD, 9, xProd, pdf.getY(), "PRODUCTO");
-        pdf.text(PDType1Font.HELVETICA_BOLD, 9, xCant, pdf.getY(), "CANT");
-        pdf.text(PDType1Font.HELVETICA_BOLD, 9, xUnit, pdf.getY(), "P.BRUTO");
-        pdf.text(PDType1Font.HELVETICA_BOLD, 9, xIva, pdf.getY(), "IVA");
-        pdf.text(PDType1Font.HELVETICA_BOLD, 9, xTot, pdf.getY(), "TOTAL");
-        pdf.down(10f);
-        pdf.line();
-
-        BigDecimal totalCalculado = BigDecimal.ZERO;
+        List<String[]> filas = new ArrayList<>();
+        BigDecimal totalProductos = BigDecimal.ZERO;
         List<ReciboProductos> productos = recibo.getProductos();
         if (productos != null) {
             for (ReciboProductos rp : productos) {
-                String cod = rp.getProducto() != null ? safe(rp.getProducto().getCodigo()) : "";
-                String nom = rp.getProducto() != null
-                        ? safe(rp.getProducto().getNombre() != null ? rp.getProducto().getNombre() : rp.getProducto().getDescripcion())
-                        : "";
-
-                BigDecimal cant = bd(rp.getCantidad());
-                BigDecimal unit = bd(rp.getPrecioUnitario());
+                String codigo = rp.getProducto() == null ? "" : safe(rp.getProducto().getCodigo());
+                String nombre = rp.getProducto() == null ? "" : safe(rp.getProducto().getNombre() != null
+                        ? rp.getProducto().getNombre() : rp.getProducto().getDescripcion());
+                BigDecimal cantidad = bd(rp.getCantidad());
+                BigDecimal bruto = bd(rp.getPrecioUnitario()).add(bd(rp.getGananciaUnitario()));
                 BigDecimal iva = bd(rp.getIvaUnitario());
-                BigDecimal ganancia = bd(rp.getGananciaUnitario());
-                BigDecimal precioBruto = unit.add(ganancia);
-                BigDecimal precioTotal = unit.add(iva).add(ganancia);
-                // El importe persistido incluye los descuentos de promoción del producto.
-                BigDecimal totalLinea = rp.getTotalCantidad() != null
-                        ? bd(rp.getTotalCantidad()) : precioTotal.multiply(cant);
-                totalCalculado = totalCalculado.add(totalLinea);
+                BigDecimal totalLinea = rp.getTotalCantidad() == null
+                        ? bruto.add(iva).multiply(cantidad) : bd(rp.getTotalCantidad());
+                totalProductos = totalProductos.add(totalLinea);
+                filas.add(new String[]{codigo, nombre, MONEDA.format(cantidad), moneda(bruto),
+                    moneda(iva), moneda(totalLinea)});
+            }
+        }
+        UsuarioPdfPresentacion.seccionDestacada(pdf, "Detalle de productos");
+        UsuarioPdfPresentacion.tabla(pdf,
+                new String[]{"Código", "Producto", "Cant.", "P. bruto", "IVA", "Total"},
+                new float[]{11, 32, 9, 16, 15, 17}, filas, () -> renderHeader(pdf, request));
 
-                pdf.text(PdfStyle.TXT_FONT, 9, xCod, pdf.getY(), recortar(cod, MAX_CODIGO_LEN));
-                pdf.text(PdfStyle.TXT_FONT, 9, xProd, pdf.getY(), recortar(nom, MAX_PRODUCTO_LEN));
-                pdf.text(PdfStyle.TXT_FONT, 9, xCant, pdf.getY(), MONEDA.format(cant));
-                pdf.text(PdfStyle.TXT_FONT, 9, xUnit, pdf.getY(), "$ " + MONEDA.format(precioBruto));
-                pdf.text(PdfStyle.TXT_FONT, 9, xIva, pdf.getY(), "$ " + MONEDA.format(iva));
-                pdf.text(PdfStyle.TXT_FONT, 9, xTot, pdf.getY(), "$ " + MONEDA.format(totalLinea));
-                pdf.down(12f);
+        BigDecimal totalVenta = recibo.getTotalRecibo() == null ? totalProductos : recibo.getTotalRecibo();
+        BigDecimal ajuste = totalProductos.subtract(totalVenta);
+        UsuarioPdfPresentacion.seccionDestacada(pdf, "Métodos de pago");
+        if (ajuste.signum() != 0) {
+            boolean descuento = ajuste.signum() > 0;
+            lineaPago(pdf, descuento ? "Descuento por medio de pago" : "Recargo por medio de pago",
+                    (descuento ? "- " : "+ ") + moneda(ajuste.abs()));
+        }
 
-                if (pdf.getY() < 140f) {
-                    pdf.text(PdfStyle.TXT_FONT, 9, MARGIN, pdf.getY(),
-                            "(...) Continuación no soportada en 1 página. Reduzca items o solicite multipágina.");
-                    pdf.down(14f);
-                    break;
+        BigDecimal totalPagado = BigDecimal.ZERO;
+        List<ReciboMetodoPago> pagos = recibo.getMetodosPago();
+        if (pagos != null) {
+            for (ReciboMetodoPago pago : pagos) {
+                String medio = pago.getMetodoPago() == null ? "N/D" : safe(pago.getMetodoPago().getNombre());
+                BigDecimal monto = bd(pago.getMonto());
+                totalPagado = totalPagado.add(monto);
+                lineaPago(pdf, medio, moneda(monto));
+                if ("Efectivo".equalsIgnoreCase(medio) || "Pago efectivo".equalsIgnoreCase(medio)) {
+                    mostrarEntregaEfectivo(pdf, pago.getReferencia(), monto);
                 }
             }
         }
+        BigDecimal financiado = totalVenta.subtract(totalPagado);
+        if (financiado.signum() > 0) {
+            lineaPago(pdf, "Cuenta corriente (saldo financiado)", moneda(financiado));
+        }
 
-        pdf.down(6f);
-        pdf.line();
         pdf.down(8f);
-
-        List<ReciboMetodoPago> metodosPago = recibo.getMetodosPago();
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, MARGIN, pdf.getY(), "MÉTODOS DE PAGO");
-        pdf.down(16f);
-
-        BigDecimal totalRecibo = recibo.getTotalRecibo() != null ? recibo.getTotalRecibo() : totalCalculado;
-        BigDecimal descuentoPorPago = totalCalculado.subtract(totalRecibo);
-        if (descuentoPorPago.signum() > 0) {
-            pdf.text(PdfStyle.TXT_FONT, 10, MARGIN, pdf.getY(), "Descuento por medio de pago");
-            pdf.textRight(PdfStyle.TXT_FONT, 10, pageW - MARGIN,
-                    "- $ " + MONEDA.format(descuentoPorPago));
-            pdf.down(16f);
-        } else if (descuentoPorPago.signum() < 0) {
-            pdf.text(PdfStyle.TXT_FONT, 10, MARGIN, pdf.getY(), "Recargo por medio de pago");
-            pdf.textRight(PdfStyle.TXT_FONT, 10, pageW - MARGIN,
-                    "+ $ " + MONEDA.format(descuentoPorPago.abs()));
-            pdf.down(16f);
-        }
-        BigDecimal totalCobrado = BigDecimal.ZERO;
-        if (metodosPago != null) {
-            for (ReciboMetodoPago mp : metodosPago) {
-                String metodo = mp.getMetodoPago() != null ? safe(mp.getMetodoPago().getNombre()) : "N/D";
-                BigDecimal monto = bd(mp.getMonto());
-                totalCobrado = totalCobrado.add(monto);
-                pdf.text(PdfStyle.TXT_FONT, 10, MARGIN, pdf.getY(), "• " + metodo);
-                pdf.textRight(PdfStyle.TXT_FONT, 10, pageW - MARGIN, "$ " + MONEDA.format(monto));
-                pdf.down(14f);
-            }
-        }
-        // La financiación no figura entre los métodos de pago: es la parte
-        // del total de la venta que no se cobró al emitir el comprobante.
-        BigDecimal montoFinanciado = totalRecibo.subtract(totalCobrado);
-        if (montoFinanciado.signum() > 0) {
-            pdf.text(PdfStyle.TXT_FONT, 10, MARGIN, pdf.getY(), "• Cuenta Corriente (saldo financiado)");
-            pdf.textRight(PdfStyle.TXT_FONT, 10, pageW - MARGIN, "$ " + MONEDA.format(montoFinanciado));
-            pdf.down(14f);
-        }
-
-        pdf.down(2f);
-        pdf.line();
-        pdf.down(16f);
-
-        pdf.text(PDType1Font.HELVETICA_BOLD, 14, MARGIN, pdf.getY(), "TOTAL DE LA VENTA");
-        pdf.textRight(PDType1Font.HELVETICA_BOLD, 14, pageW - MARGIN, "$ " + MONEDA.format(totalRecibo));
-        pdf.down(22f);
-
-        pdf.down(40f);
-
-        String linea = "______________________";
-        float anchoLinea = pdf.textWidth(PDType1Font.HELVETICA, 10, linea);
-        pdf.text(PDType1Font.HELVETICA, 10, (pdf.getPageW() - anchoLinea) / 2, pdf.getY(), linea);
-        pdf.down(15f);
+        UsuarioPdfPresentacion.importesDestacados(pdf, "Resumen de la compra",
+                new String[][]{{"Total de la compra", moneda(totalVenta)}});
+        pdf.ensureSpace(100f);
+        pdf.down(10f);
 
         String firma = "Dra. Carolina Paola Boede";
         float anchoFirma = pdf.textWidth(PDType1Font.HELVETICA_BOLD, 10, firma);
@@ -224,7 +155,7 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
         pdf.text(PDType1Font.HELVETICA, 9, (pdf.getPageW() - anchoCargo) / 2, pdf.getY(), cargo);
         pdf.down(25f);
 
-        String avisoFiscal = "NO VALIDO COMO FACTURA";
+        String avisoFiscal = "NO VÁLIDO COMO FACTURA";
         float anchoAviso = pdf.textWidth(PDType1Font.HELVETICA_BOLD, 11, avisoFiscal);
         pdf.text(PDType1Font.HELVETICA_BOLD, 11, (pdf.getPageW() - anchoAviso) / 2,
                 pdf.getY(), avisoFiscal);
@@ -316,11 +247,27 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
         }
     }
 
-    private static String recortar(String value, int max) {
-        String txt = safe(value);
-        if (txt.length() <= max) {
-            return txt;
+    private static void lineaPago(PdfDocument pdf, String etiqueta, String valor) throws Exception {
+        pdf.ensureSpace(20f);
+        pdf.text(PdfStyle.TXT_FONT, 10, pdf.getMargin(), pdf.getY(), etiqueta, PdfStyle.INK);
+        pdf.textRight(PdfStyle.TXT_BOLD_FONT, 10, pdf.getPageW() - pdf.getMargin(), valor);
+        pdf.down(16f);
+    }
+
+    private static void mostrarEntregaEfectivo(PdfDocument pdf, String referencia, BigDecimal monto)
+            throws Exception {
+        String detalle = safe(referencia);
+        var coincidencia = ENTREGA_EFECTIVO.matcher(detalle);
+        if (coincidencia.find()) {
+            lineaPago(pdf, "Efectivo recibido", "$ " + coincidencia.group(1));
+            lineaPago(pdf, "Vuelto", "$ " + coincidencia.group(2));
+        } else if ("Efectivo exacto".equalsIgnoreCase(detalle.split(" · ", 2)[0])) {
+            lineaPago(pdf, "Efectivo recibido", moneda(monto));
+            lineaPago(pdf, "Vuelto", moneda(BigDecimal.ZERO));
         }
-        return txt.substring(0, Math.max(0, max - 1)) + "…";
+    }
+
+    private static String moneda(BigDecimal importe) {
+        return "$ " + MONEDA.format(importe);
     }
 }
