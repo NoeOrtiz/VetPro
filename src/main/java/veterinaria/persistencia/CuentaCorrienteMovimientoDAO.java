@@ -128,6 +128,30 @@ public class CuentaCorrienteMovimientoDAO {
         }
     }
 
+    public CuentaCorrienteMovimiento obtenerUltimoPago(Integer idCuentaCorriente) {
+        EntityManager em = getEntityManager();
+        try {
+            TypedQuery<CuentaCorrienteMovimiento> query = em.createQuery(
+                "SELECT m FROM CuentaCorrienteMovimiento m WHERE m.tipoMovimiento = :tipo AND m.idCuentaCorriente.idCuentaCorriente = :idCuentaCorriente "
+                        + "AND m.movimientoRevertido IS NULL "
+                        + "AND (m.recibo IS NOT NULL OR LOWER(m.descripcion) LIKE 'pago%' OR LOWER(m.descripcion) LIKE 'cobro%') "
+                        + "AND NOT EXISTS (SELECT r FROM CuentaCorrienteMovimiento r WHERE r.movimientoRevertido = m) "
+                        + "ORDER BY m.fechaMovimiento DESC, m.idMovimiento DESC",
+                CuentaCorrienteMovimiento.class
+            );
+            query.setParameter("idCuentaCorriente", idCuentaCorriente);
+            query.setParameter("tipo", CuentaCorrienteMovimiento.TipoMovimiento.CREDITO);
+            query.setMaxResults(1);
+            return query.getSingleResult();
+        } catch (NoResultException e) {
+            return null;
+        } finally {
+            if (em != null) {
+                em.close();
+            }
+        }
+    }
+
     public CuentaCorrienteMovimiento obtenerUltimoDebito(Integer idCuentaCorriente) {
         EntityManager em = getEntityManager();
         try {

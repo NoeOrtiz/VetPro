@@ -48,6 +48,8 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
     // 🚀 REEMPLAZÁ TU LÍNEA POR ESTA:
 
     // --- Control de alertas de límite (evita spam) ---
+    private final JButton btnVerUltimoPago = new JButton("Ver último pago");
+    private final JButton btnVerMovimiento = new JButton("Ver movimiento");
     private int versionCargaMovimientos;
     private Integer ultimaCuentaAlertada = null;
     private boolean ultimoEstadoExcedeLimite = false;
@@ -123,7 +125,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         jpCuentaCorriente.removeAll();
         jpCuentaCorriente.setOpaque(false);
         jpCuentaCorriente.setLayout(new BorderLayout(0, 4));
-        jpCuentaCorriente.add(encabezadoTabla(jLabel2, btnImprimirCC), BorderLayout.NORTH);
+        jpCuentaCorriente.add(encabezadoTabla(jLabel2, btnVerUltimoPago, btnImprimirCC), BorderLayout.NORTH);
         tableCCClientes.setPreferredScrollableViewportSize(new java.awt.Dimension(
                 760, 3 * tableCCClientes.getRowHeight() + 4));
         PaginacionTablas cuentas = new PaginacionTablas(tableCCClientes, txtBusqueda, 3, 1, 2);
@@ -157,7 +159,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         JPanel controles = new JPanel(new BorderLayout(0, 4));
         controles.setOpaque(false);
         jLabel3.setText("Movimientos");
-        controles.add(encabezadoTabla(jLabel3, btnImprimirMovimientos), BorderLayout.NORTH);
+        controles.add(encabezadoTabla(jLabel3, btnVerMovimiento, btnImprimirMovimientos), BorderLayout.NORTH);
         JPanel filtros = new JPanel(new MigLayout("insets 0", "[][][][][][][]"));
         filtros.setOpaque(false);
         jdcDesde.setDateFormatString("dd/MM/yyyy");
@@ -180,12 +182,12 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         add(jpMovimientos, BorderLayout.CENTER);
     }
 
-    private JPanel encabezadoTabla(JLabel titulo, JButton imprimir) {
-        JPanel panel = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][]"));
+    private JPanel encabezadoTabla(JLabel titulo, JButton... acciones) {
+        JPanel panel = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][][]"));
         panel.setOpaque(false);
         EstiloHibrido.titulos(titulo);
         panel.add(titulo);
-        panel.add(imprimir, "h 34!");
+        for (JButton accion : acciones) panel.add(accion, "h 34!");
         return panel;
     }
 
@@ -251,7 +253,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                             ? (cliente.getPersona().getNombre() + " " + cliente.getPersona().getApellido())
                             : "";
                     CuentaCorrienteMovimiento ultimoDebito = operarCCMovimientos.obtenerUltimoDebito(cc.getIdCuentaCorriente());
-                    CuentaCorrienteMovimiento ultimoCredito = operarCCMovimientos.obtenerUltimoCredito(cc.getIdCuentaCorriente());
+                    CuentaCorrienteMovimiento ultimoCredito = operarCCMovimientos.obtenerUltimoPago(cc.getIdCuentaCorriente());
                     Object fechaUltimoDebito = (ultimoDebito != null) ? ultimoDebito.getFechaMovimiento() : null;
                     Object fechaUltimoCredito = (ultimoCredito != null) ? ultimoCredito.getFechaMovimiento() : null;
 
@@ -847,9 +849,20 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
     private void inicializarEventos() {
         instalarSeleccionTabla(tableCCClientes);
         instalarSeleccionTabla(tableMovimientosCC);
+        EstiloHibrido.botonesSecundarios(btnVerUltimoPago, btnVerMovimiento);
+        EstiloHibrido.iconosBoton("ver_recibo.svg", btnVerUltimoPago, btnVerMovimiento);
+        btnVerUltimoPago.setEnabled(false);
+        btnVerMovimiento.setEnabled(false);
+        btnVerUltimoPago.addActionListener(e -> abrirDetalleMovimiento(true));
+        btnVerMovimiento.addActionListener(e -> abrirDetalleMovimiento(false));
+        tableMovimientosCC.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) btnVerMovimiento.setEnabled(tableMovimientosCC.getSelectedRow() >= 0);
+        });
         tableCCClientes.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                btnFiltrar.setEnabled(tableCCClientes.getSelectedRow() >= 0);
+                int fila = tableCCClientes.getSelectedRow();
+                btnFiltrar.setEnabled(fila >= 0);
+                btnVerUltimoPago.setEnabled(fila >= 0 && tableCCClientes.getValueAt(fila, 5) != null);
                 cargarMovimientosDeClienteAsync();
             }
         });
@@ -861,6 +874,100 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         btnImprimirCC.addActionListener(evt -> {
             imprimirListadoCuentasCorrientes();
         });
+    }
+
+    private void abrirDetalleMovimiento(boolean ultimoPago) {
+        int filaCuenta = tableCCClientes.getSelectedRow();
+        int filaMovimiento = tableMovimientosCC.getSelectedRow();
+        if (filaCuenta < 0 || (!ultimoPago && filaMovimiento < 0)) return;
+        Integer cuenta = (Integer) tableCCClientes.getValueAt(filaCuenta, 1);
+        String cliente = String.valueOf(tableCCClientes.getValueAt(filaCuenta, 2));
+        Object id = ultimoPago ? null : tableMovimientosCC.getValueAt(filaMovimiento, 1);
+        if (!ultimoPago && !(id instanceof Integer)) {
+            var fecha = tableMovimientosCC.getValueAt(filaMovimiento, 3);
+            mostrarDetalle("Ver movimiento", cliente, new MoraCuentaCorrienteService.DetalleMovimiento(
+                    null, fecha instanceof java.time.LocalDate dia ? dia : null, "Apertura",
+                    String.valueOf(tableMovimientosCC.getValueAt(filaMovimiento, 2)),
+                    (BigDecimal) tableMovimientosCC.getValueAt(filaMovimiento, 5), null, null, 0, "", false));
+            return;
+        }
+
+        new SwingWorker<MoraCuentaCorrienteService.DetalleMovimiento, Void>() {
+            @Override protected MoraCuentaCorrienteService.DetalleMovimiento doInBackground() {
+                Integer movimientoId = (Integer) id;
+                if (ultimoPago) {
+                    var pago = operarCCMovimientos.obtenerUltimoPago(cuenta);
+                    if (pago == null) return null;
+                    movimientoId = pago.getIdMovimiento();
+                }
+                return new MoraCuentaCorrienteService().consultarMovimiento(
+                        movimientoId, cuenta, java.time.LocalDate.now());
+            }
+
+            @Override protected void done() {
+                int actual = tableCCClientes.getSelectedRow();
+                if (!isShowing() || actual < 0 || !cuenta.equals(tableCCClientes.getValueAt(actual, 1))) return;
+                if (!ultimoPago) {
+                    int movimientoActual = tableMovimientosCC.getSelectedRow();
+                    if (movimientoActual < 0 || !java.util.Objects.equals(
+                            id, tableMovimientosCC.getValueAt(movimientoActual, 1))) return;
+                }
+                try {
+                    var detalle = get();
+                    if (detalle == null) {
+                        JOptionPane.showMessageDialog(FormCuentaCorrienteMovimientos.this,
+                                "El movimiento no está disponible.");
+                    } else {
+                        mostrarDetalle(ultimoPago ? "Ver último pago" : "Ver movimiento", cliente, detalle);
+                    }
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    JOptionPane.showMessageDialog(FormCuentaCorrienteMovimientos.this,
+                            "No se pudo consultar el movimiento.", "Cuenta corriente", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    private void mostrarDetalle(String titulo, String cliente, MoraCuentaCorrienteService.DetalleMovimiento detalle) {
+        JPanel campos = new JPanel(new java.awt.GridBagLayout());
+        var formato = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        agregarCampoDetalle(campos, 0, "Movimiento", detalle.id() == null ? "Apertura" : "N.º " + detalle.id());
+        agregarCampoDetalle(campos, 1, "Fecha", detalle.fecha() == null ? null : detalle.fecha().format(formato));
+        agregarCampoDetalle(campos, 2, "Tipo", detalle.tipo());
+        agregarCampoDetalle(campos, 3, "Importe", formatearMoneda(detalle.monto()));
+        agregarCampoDetalle(campos, 4, "Descripción", detalle.descripcion());
+        if (detalle.vencimiento() != null) {
+            agregarCampoDetalle(campos, 5, "Vencimiento", detalle.vencimiento().format(formato));
+        }
+        if (detalle.capitalPendiente() != null) {
+            agregarCampoDetalle(campos, 6, "Capital pendiente", formatearMoneda(detalle.capitalPendiente()));
+            agregarCampoDetalle(campos, 7, "Días de atraso", Long.toString(detalle.diasAtraso()));
+        }
+        JButton[] acciones = {};
+        if (detalle.comprobante()) {
+            agregarCampoDetalle(campos, 8, "Medio de pago",
+                    detalle.medioPago().isBlank() ? "No registrado" : detalle.medioPago());
+            JButton comprobante = new JButton("Ver comprobante");
+            EstiloHibrido.botonesSecundarios(comprobante);
+            comprobante.addActionListener(e -> {
+                try {
+                    var servicio = new veterinaria.servicio.ComprobantePdfService();
+                    servicio.abrirArchivo(servicio.generarComprobanteCobroCuentaCorrientePdf(detalle.id()));
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(comprobante, "No se pudo abrir el comprobante.",
+                            "Cuenta corriente", JOptionPane.ERROR_MESSAGE);
+                }
+            });
+            acciones = new JButton[]{comprobante};
+        }
+        new veterinaria.vista.application.form.FichaDialog(SwingUtilities.getWindowAncestor(this),
+                titulo, cliente, null, null, campos, 520, acciones).setVisible(true);
+    }
+
+    private void agregarCampoDetalle(JPanel campos, int fila, String etiqueta, String valor) {
+        veterinaria.vista.application.form.FichaDialog.agregarCampo(campos, fila, etiqueta, valor);
     }
 
     private void instalarSeleccionTabla(JTable tabla) {
@@ -1041,7 +1148,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
             cliente = operarClientes.buscarPorId(cuentaCorrienteBucle.getCliente().getIdCliente());
             Object nombreCliente = cliente.getPersona().getNombre() + " " + cliente.getPersona().getApellido();
             CuentaCorrienteMovimiento ultimoDebito = operarCCMovimientos.obtenerUltimoDebito(cuentaCorrienteBucle.getIdCuentaCorriente());
-            CuentaCorrienteMovimiento ultimoCredito = operarCCMovimientos.obtenerUltimoCredito(cuentaCorrienteBucle.getIdCuentaCorriente());
+            CuentaCorrienteMovimiento ultimoCredito = operarCCMovimientos.obtenerUltimoPago(cuentaCorrienteBucle.getIdCuentaCorriente());
             Object fechaUltimoDebito = (ultimoDebito != null) ? ultimoDebito.getFechaMovimiento() : null;
             Object fechaUltimoCredito = (ultimoCredito != null) ? ultimoCredito.getFechaMovimiento() : null;
             Object[] fila = new Object[]{

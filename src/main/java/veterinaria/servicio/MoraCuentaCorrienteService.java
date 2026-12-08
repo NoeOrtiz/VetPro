@@ -166,22 +166,76 @@ public final class MoraCuentaCorrienteService {
                 .setParameter("cuenta", cuenta).getResultList();
         List<Deuda> resultado = new ArrayList<>(ventas.size());
         for (CuentaCorrienteMovimiento venta : ventas) {
-            Object[] aplicado = (Object[]) em.createNativeQuery(
-                    "SELECT COALESCE(SUM(i.capitalAplicado), 0), COALESCE(SUM(i.interesAplicado), 0) "
-                    + "FROM cuentacorriente_imputacion i WHERE i.idMovimientoDeuda = :id "
-                    + "AND NOT EXISTS (SELECT 1 FROM cuentacorrientemovimiento r "
-                    + "WHERE r.idMovimientoRevertido = i.idMovimientoPago)")
-                    .setParameter("id", venta.getIdMovimiento()).getSingleResult();
-            BigDecimal intereses = (BigDecimal) em.createNativeQuery(
-                    "SELECT COALESCE(SUM(m.monto), 0) FROM cuentacorriente_cargo_mora c "
-                    + "JOIN cuentacorrientemovimiento m ON m.idMovimiento = c.idMovimientoCargo "
-                    + "WHERE c.idMovimientoDeuda = :id")
-                    .setParameter("id", venta.getIdMovimiento()).getSingleResult();
-            resultado.add(new Deuda(venta,
-                    venta.getCapitalFinanciado().subtract((BigDecimal) aplicado[0]).max(CERO),
-                    intereses.subtract((BigDecimal) aplicado[1]).max(CERO)));
+            resultado.add(calcularDeuda(em, venta));
         }
         return resultado;
+    }
+
+    private static Deuda calcularDeuda(EntityManager em, CuentaCorrienteMovimiento venta) {
+        Object[] aplicado = (Object[]) em.createNativeQuery(
+                "SELECT COALESCE(SUM(i.capitalAplicado), 0), COALESCE(SUM(i.interesAplicado), 0) "
+                + "FROM cuentacorriente_imputacion i WHERE i.idMovimientoDeuda = :id "
+                + "AND NOT EXISTS (SELECT 1 FROM cuentacorrientemovimiento r "
+                + "WHERE r.idMovimientoRevertido = i.idMovimientoPago)")
+                .setParameter("id", venta.getIdMovimiento()).getSingleResult();
+        BigDecimal intereses = (BigDecimal) em.createNativeQuery(
+                "SELECT COALESCE(SUM(m.monto), 0) FROM cuentacorriente_cargo_mora c "
+                + "JOIN cuentacorrientemovimiento m ON m.idMovimiento = c.idMovimientoCargo "
+                + "WHERE c.idMovimientoDeuda = :id")
+                .setParameter("id", venta.getIdMovimiento()).getSingleResult();
+        return new Deuda(venta,
+                venta.getCapitalFinanciado().subtract((BigDecimal) aplicado[0]).max(CERO),
+                intereses.subtract((BigDecimal) aplicado[1]).max(CERO));
+    }
+
+    public record DetalleMovimiento(Integer id, LocalDate fecha, String tipo, String descripcion,
+            BigDecimal monto, LocalDate vencimiento, BigDecimal capitalPendiente,
+            long diasAtraso, String medioPago, boolean comprobante) {}
+
+    public DetalleMovimiento consultarMovimiento(Integer id, Integer cuentaId, LocalDate hoy) {
+        return tx.runInTx(em -> {
+            CuentaCorrienteMovimiento movimiento = em.find(CuentaCorrienteMovimiento.class, id);
+            if (movimiento == null || !cuentaId.equals(movimiento.getCuentaCorriente().getIdCuentaCorriente())) {
+                return null;
+            }
+            boolean revertido = !em.createQuery(
+                    "SELECT r.idMovimiento FROM CuentaCorrienteMovimiento r WHERE r.movimientoRevertido = :movimiento",
+                    Integer.class).setParameter("movimiento", movimiento).setMaxResults(1).getResultList().isEmpty();
+            LocalDate vence = movimiento.getFechaVencimiento();
+            BigDecimal capital = null;
+            long atraso = 0;
+            if (vence != null && movimiento.getCapitalFinanciado() != null
+                    && movimiento.getCapitalFinanciado().signum() > 0) {
+                Deuda deuda = revertido ? null : calcularDeuda(em, movimiento);
+                capital = deuda == null ? CERO : deuda.capital();
+                if (deuda != null && (capital.signum() > 0 || deuda.interes().signum() > 0)) {
+                    atraso = Math.max(0, ChronoUnit.DAYS.between(vence, hoy));
+                }
+            }
+            String descripcion = java.util.Objects.toString(movimiento.getDescripcion(), "");
+            boolean esCredito = movimiento.getTipoMovimiento() == CuentaCorrienteMovimiento.TipoMovimiento.CREDITO;
+            boolean esPago = esCredito && movimiento.getMovimientoRevertido() == null
+                    && (movimiento.getRecibo() != null || descripcion.toLowerCase(java.util.Locale.ROOT).startsWith("pago")
+                        || descripcion.toLowerCase(java.util.Locale.ROOT).startsWith("cobro"));
+            String medio = esPago ? medioPago(em, movimiento) : "";
+            return new DetalleMovimiento(id, movimiento.getFechaMovimiento(),
+                    java.util.Objects.toString(movimiento.getTipoMovimiento(), ""), descripcion,
+                    movimiento.getMonto(), vence, capital, atraso, medio, esPago && !revertido);
+        });
+    }
+
+    private static String medioPago(EntityManager em, CuentaCorrienteMovimiento movimiento) {
+        List<String> medios = em.createQuery(
+                "SELECT m.metodoPago.nombre FROM CajaMovimiento m WHERE m.descripcion = :descripcion "
+                + "AND m.anulado = false AND m.eliminado = false", String.class)
+                .setParameter("descripcion", "Cobro cuenta corriente N.º " + movimiento.getIdMovimiento())
+                .setMaxResults(1).getResultList();
+        if (!medios.isEmpty()) return medios.get(0);
+        if (movimiento.getRecibo() == null) return "";
+        return String.join(", ", em.createQuery(
+                "SELECT DISTINCT p.metodoPago.nombre FROM ReciboMetodoPago p WHERE p.recibo = :recibo "
+                + "AND LOWER(p.metodoPago.nombre) NOT LIKE '%cuenta corriente%'", String.class)
+                .setParameter("recibo", movimiento.getRecibo()).getResultList());
     }
 
     static BigDecimal saldo(CuentaCorriente cuenta) {
