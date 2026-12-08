@@ -136,6 +136,7 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         javax.swing.JTabbedPane secciones = new javax.swing.JTabbedPane();
         secciones.addTab("Movimientos y cobros", panelMovimientos);
         secciones.addTab("Ventas y recibos", new PanelRecibosVenta());
+        secciones.addTab("Pagos a proveedores", new PanelInformePagosProveedores());
         // Al salir de Movimientos, no conservar una operación marcada al regresar.
         secciones.addChangeListener(e -> {
             if (secciones.getSelectedIndex() != 0) {

@@ -64,7 +64,7 @@ public class PagoProveedorService {
             CajaMovimiento caja = new CajaMovimiento(); Date ahora = new Date();
             caja.setCajaSesion(sesion); caja.setTipoMovimiento(CajaMovimiento.TipoMovimiento.DEBITO); caja.setMonto(monto);
             caja.setFecha(ahora); caja.setFechaHora(ahora); caja.setUsuario(u); caja.setMetodoPago(mp);
-            caja.setAfectaEfectivo(mp.isAfectaEfectivo()); caja.setDescripcion("Pago de deuda a proveedor"); caja.setClaveOperacion(clave);
+            caja.setAfectaEfectivo(mp.isAfectaEfectivo()); caja.setDescripcion("Pago de deuda a proveedor - Cuenta N.º " + idCuenta); caja.setClaveOperacion(clave);
             em.persist(caja); em.flush();
             return movCC.getIdMovimiento();
         });
