@@ -57,6 +57,37 @@ public final class DateChooserThemeSupport {
         }
     }
 
+    public static void estiloInforme(JDateChooser chooser) {
+        chooser.setDateFormatString("dd/MM/yyyy");
+        var boton = chooser.getCalendarButton();
+        boton.setIcon(new javax.swing.Icon() {
+            @Override public int getIconWidth() { return 16; }
+            @Override public int getIconHeight() { return 16; }
+            @Override public void paintIcon(Component componente, java.awt.Graphics grafico, int x, int y) {
+                java.awt.Graphics2D g = (java.awt.Graphics2D) grafico.create();
+                try {
+                    g.translate(x, y);
+                    g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                            java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    Color color = javax.swing.UIManager.getColor("Label.foreground");
+                    g.setColor(color == null ? componente.getForeground() : color);
+                    g.setStroke(new java.awt.BasicStroke(1.2f));
+                    g.drawRoundRect(2, 4, 12, 10, 2, 2);
+                    g.drawLine(2, 7, 14, 7);
+                    g.drawLine(5, 2, 5, 5);
+                    g.drawLine(11, 2, 11, 5);
+                } finally {
+                    g.dispose();
+                }
+            }
+        });
+        boton.putClientProperty(com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE,
+                com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE_BORDERLESS);
+        boton.setMargin(new java.awt.Insets(0, 8, 0, 8));
+        boton.setToolTipText("Abrir calendario");
+        aplicarChooser(chooser);
+    }
+
     private static final String LISTENER_INSTALADO =
             "vetpro.dateChooser.themeListenerInstalled";
 

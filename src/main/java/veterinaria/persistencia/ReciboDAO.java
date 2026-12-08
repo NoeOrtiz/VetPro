@@ -103,6 +103,11 @@ public class ReciboDAO {
      * asociaciones LAZY y no modificar registros de ventas.
      */
     public List<Object[]> buscarRecibos(String texto) {
+        return buscarRecibos(texto, null, null, null);
+    }
+
+    public List<Object[]> buscarRecibos(String texto, java.util.Date inicio,
+            java.util.Date finExclusivo, String medio) {
         EntityManager em = getEntityManager();
         try {
             String filtro = texto == null ? "" : texto.trim().toLowerCase(java.util.Locale.ROOT);
@@ -125,10 +130,19 @@ public class ReciboDAO {
                 jpql += "AND (LOWER(COALESCE(p.nombre, '')) LIKE :texto "
                         + "OR LOWER(COALESCE(p.apellido, '')) LIKE :texto) ";
             }
+            if (inicio != null) jpql += "AND r.fecha >= :inicio ";
+            if (finExclusivo != null) jpql += "AND r.fecha < :fin ";
+            if (medio != null) {
+                jpql += "AND EXISTS (SELECT pago FROM ReciboMetodoPago pago "
+                        + "WHERE pago.recibo = r AND pago.metodoPago.nombre = :medio) ";
+            }
             jpql += "ORDER BY r.fecha DESC, r.idRecibo DESC";
             javax.persistence.TypedQuery<Object[]> query = em.createQuery(jpql, Object[].class);
             if (id != null) query.setParameter("id", id);
             else if (!filtro.isEmpty()) query.setParameter("texto", "%" + filtro + "%");
+            if (inicio != null) query.setParameter("inicio", inicio);
+            if (finExclusivo != null) query.setParameter("fin", finExclusivo);
+            if (medio != null) query.setParameter("medio", medio);
             return query.setMaxResults(500).getResultList();
         } finally {
             em.close();

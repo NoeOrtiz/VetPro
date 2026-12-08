@@ -8,8 +8,6 @@ import java.util.Date;
 import java.util.List;
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
-import javax.swing.JTextArea;
-import javax.swing.table.TableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import veterinaria.controlador.CajaMovimientoControlador;
@@ -155,8 +153,8 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
     /** Sustituye las restricciones fijas del diseñador por una composición adaptable. */
     /** Layout flexible sin perder las fechas completas ni los separadores. */
     private void organizarPantalla() {
-        jdcFechaDesdeFiltro.setDateFormatString("dd/MM/yyyy");
-        jdcFechaHastaFiltro.setDateFormatString("dd/MM/yyyy");
+        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(jdcFechaDesdeFiltro);
+        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(jdcFechaHastaFiltro);
         veterinaria.util.ui.EstiloHibrido.tituloPrincipal(lbInformeDeCreditosyDebitos);
         veterinaria.util.ui.EstiloHibrido.titulos(lbListaDeOperaciones);
         lbListaDeOperaciones.setText("Operaciones");
@@ -174,20 +172,20 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         jpHeader.add(lbInformeDeCreditosyDebitos);
         javax.swing.JPanel periodo = panelFiltrosCaja();
         periodo.add(lbTipoMovimiento, "split 2, flowy");
-        periodo.add(jcbTipoMovimiento, "h 32!, growx");
+        periodo.add(jcbTipoMovimiento, "h 34!, growx, wmin 0");
         periodo.add(lbFechaDesde, "split 2, flowy");
-        periodo.add(jdcFechaDesdeFiltro, "h 32!, growx");
+        periodo.add(jdcFechaDesdeFiltro, "h 34!, growx, wmin 0");
         periodo.add(lbFechaHasta, "split 2, flowy");
-        periodo.add(jdcFechaHastaFiltro, "h 32!, growx");
+        periodo.add(jdcFechaHastaFiltro, "h 34!, growx, wmin 0");
         jpHeader.add(periodo, "growx");
 
         javax.swing.JPanel filtros = panelFiltrosCaja();
         filtros.add(new javax.swing.JLabel("Medio de pago:"), "split 2, flowy");
-        filtros.add(filtroMedio, "h 32!, growx");
+        filtros.add(filtroMedio, "h 34!, growx, wmin 0");
         filtros.add(new javax.swing.JLabel("Alcance:"), "split 2, flowy");
-        filtros.add(filtroAlcance, "h 32!, growx");
+        filtros.add(filtroAlcance, "h 34!, growx, wmin 0");
         filtros.add(new javax.swing.JLabel("Origen:"), "split 2, flowy");
-        filtros.add(filtroOrigen, "h 32!, growx");
+        filtros.add(filtroOrigen, "h 34!, growx, wmin 0");
         jpHeader.add(filtros, "growx");
         javax.swing.JButton limpiar = new javax.swing.JButton("Limpiar");
         veterinaria.util.ui.EstiloHibrido.botonesSutiles(limpiar);
@@ -230,7 +228,7 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
 
     private javax.swing.JPanel panelFiltrosCaja() {
         javax.swing.JPanel panel = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
-                "insets 8 12, fillx, wrap 3", "[grow 1,fill][grow 1,fill][grow 1,fill]"));
+                "insets 8 12, fillx, wrap 3", "[grow 1,fill,sg filtro][grow 1,fill,sg filtro][grow 1,fill,sg filtro]"));
         panel.setBackground(tableCajaMovimientos.getBackground());
         return panel;
     }
@@ -422,77 +420,10 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         for (int i = 0; i < anchos.length && i < tableCajaMovimientos.getColumnCount() - 1; i++) {
             tableCajaMovimientos.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
         }
-        // Tipo (p. ej. Cuenta Corriente informativa) y Descripción admiten varias líneas.
-        tableCajaMovimientos.getColumnModel().getColumn(2)
-                .setCellRenderer(new RendererMovimientoMultilinea());
+        veterinaria.util.ui.EstiloHibrido.envolverColumna(tableCajaMovimientos, 2);
         int descripcion = tableCajaMovimientos.getColumnCount() - 1;
-        tableCajaMovimientos.getColumnModel().getColumn(descripcion)
-                .setCellRenderer(new RendererMovimientoMultilinea());
+        veterinaria.util.ui.EstiloHibrido.envolverColumna(tableCajaMovimientos, descripcion);
         tableCajaMovimientos.getColumnModel().getColumn(descripcion).setPreferredWidth(480);
-    }
-
-
-    /**
-     * Renderizador de texto multilínea recuperado del historial del proyecto.
-     * No modifica la altura durante el pintado: se calcula por separado.
-     */
-    private static final class RendererMovimientoMultilinea extends javax.swing.JPanel implements TableCellRenderer {
-        private final JTextArea texto = new JTextArea();
-        private boolean resaltada;
-        private int desplazamientoX;
-        private int anchoTabla;
-        private java.awt.Color inicio;
-        private java.awt.Color fin;
-
-        RendererMovimientoMultilinea() {
-            super(new java.awt.BorderLayout());
-            setOpaque(false);
-            texto.setLineWrap(true);
-            texto.setWrapStyleWord(true);
-            texto.setEditable(false);
-            texto.setOpaque(false);
-            texto.setBorder(javax.swing.BorderFactory.createEmptyBorder(3, 5, 3, 5));
-            add(texto, java.awt.BorderLayout.CENTER);
-        }
-
-        @Override
-        public java.awt.Component getTableCellRendererComponent(JTable tabla, Object valor,
-                boolean seleccionado, boolean foco, int fila, int columna) {
-            texto.setText(valor == null ? "" : valor.toString());
-            texto.setFont(tabla.getFont());
-            resaltada = Boolean.TRUE.equals(tabla.getValueAt(fila, 0));
-            java.awt.Color fondo = javax.swing.UIManager.getColor("Panel.background");
-            boolean oscuro = fondo != null
-                    && (fondo.getRed() * 299 + fondo.getGreen() * 587
-                    + fondo.getBlue() * 114) / 1000 < 128;
-            inicio = oscuro ? new java.awt.Color(169, 65, 44) : new java.awt.Color(255, 210, 157);
-            fin = oscuro ? new java.awt.Color(44, 105, 177) : new java.awt.Color(174, 207, 245);
-            texto.setForeground(resaltada
-                    ? (oscuro ? java.awt.Color.WHITE : new java.awt.Color(35, 39, 45))
-                    : tabla.getForeground());
-            setBackground(tabla.getBackground());
-            java.awt.Rectangle celda = tabla.getCellRect(fila, columna, true);
-            desplazamientoX = -celda.x;
-            anchoTabla = Math.max(1, tabla.getWidth());
-            int ancho = Math.max(1, tabla.getColumnModel().getColumn(columna).getWidth());
-            texto.setSize(Math.max(1, ancho - 10), Short.MAX_VALUE);
-            setSize(ancho, texto.getPreferredSize().height);
-            return this;
-        }
-
-        @Override
-        protected void paintComponent(java.awt.Graphics g) {
-            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-            if (resaltada) {
-                g2.setPaint(new java.awt.GradientPaint(desplazamientoX, 0, inicio,
-                        desplazamientoX + anchoTabla, 0, fin));
-            } else {
-                g2.setColor(getBackground());
-            }
-            g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.dispose();
-            super.paintComponent(g);
-        }
     }
 
     /** Ajusta únicamente las filas visibles; no altera el paginador compartido. */

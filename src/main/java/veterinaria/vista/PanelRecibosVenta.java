@@ -1,6 +1,11 @@
 package veterinaria.vista;
 
-import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.toedter.calendar.JDateChooser;
+import java.util.Date;
+import java.time.ZoneId;
+import net.miginfocom.swing.MigLayout;
+import veterinaria.util.ui.EstiloHibrido;
+import veterinaria.util.ui.DateChooserThemeSupport;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.io.File;
@@ -32,6 +37,9 @@ public class PanelRecibosVenta extends JPanel {
             "#,##0.00", new DecimalFormatSymbols(new Locale("es", "AR")));
     private final ReciboDAO reciboDAO = new ReciboDAO();
     private final ComprobantePdfService pdfService = new ComprobantePdfService();
+    private final JDateChooser desde = new JDateChooser();
+    private final JDateChooser hasta = new JDateChooser();
+    private final javax.swing.JComboBox<String> medio = new javax.swing.JComboBox<>(new String[]{"Todos"});
     private final JTextField buscar = new JTextField(25);
     private final DefaultTableModel modelo = new DefaultTableModel(
             new Object[]{"Seleccionar", "Recibo", "Fecha", "Cliente", "Importe total"}, 0) {
@@ -48,30 +56,38 @@ public class PanelRecibosVenta extends JPanel {
         super(new BorderLayout(6, 6));
         setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        JPanel encabezado = new JPanel(new BorderLayout(8, 4));
-        JLabel titulo = new JLabel("Recibos de Venta");
-        titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 15f));
-        encabezado.add(titulo, BorderLayout.NORTH);
+        JPanel encabezado = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill]"));
+        JLabel titulo = new JLabel("Ventas y recibos");
+        EstiloHibrido.tituloPrincipal(titulo);
+        encabezado.add(titulo);
 
-        JPanel barra = new JPanel(new BorderLayout(10, 0));
-        JPanel busqueda = new JPanel(new BorderLayout(0, 2));
-        busqueda.add(new JLabel("BUSCAR RECIBO"), BorderLayout.NORTH);
-        JPanel campo = new JPanel(new BorderLayout(6, 0));
-        JLabel lupa = new JLabel(new FlatSVGIcon("veterinaria/icon/svg/buscar.svg", 1f));
-        lupa.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 6, 0, 4));
-        campo.add(lupa, BorderLayout.WEST);
+        JPanel filtros = new JPanel(new MigLayout("insets 8 12, fillx, wrap 2",
+                "[grow,fill,sg filtro][grow,fill,sg filtro]"));
+        filtros.setBackground(tabla.getBackground());
+        DateChooserThemeSupport.estiloInforme(desde);
+        DateChooserThemeSupport.estiloInforme(hasta);
+        filtros.add(new JLabel("Desde:"));
+        filtros.add(new JLabel("Hasta:"));
+        filtros.add(desde, "h 34!, wmin 0");
+        filtros.add(hasta, "h 34!, wmin 0");
+        filtros.add(new JLabel("Medio de pago:"));
+        filtros.add(new JLabel("Cliente / recibo:"));
+        filtros.add(medio, "h 34!, wmin 0");
         buscar.setToolTipText("Escribí el número de recibo o el nombre del cliente");
-        campo.add(buscar, BorderLayout.CENTER);
-        busqueda.add(campo, BorderLayout.CENTER);
-        barra.add(busqueda, BorderLayout.WEST);
+        filtros.add(buscar, "h 34!, wmin 0");
+        encabezado.add(filtros, "growx");
 
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
+        JButton btnBuscar = new JButton("Buscar");
+        EstiloHibrido.botonesPrimarios(btnBuscar);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
         JButton btnVer = new JButton("Ver recibo");
-        btnVer.setPreferredSize(new java.awt.Dimension(105, 29));
-        btnVer.setToolTipText("Abrir el PDF del recibo seleccionado");
+        EstiloHibrido.botonesSecundarios(btnVer);
+        EstiloHibrido.iconosBoton("ver_recibo.svg", btnVer);
+        EstiloHibrido.alturaAcciones(btnVer, btnBuscar);
         acciones.add(btnVer);
-        barra.add(acciones, BorderLayout.EAST);
-        encabezado.add(barra, BorderLayout.SOUTH);
+        acciones.add(btnBuscar);
+        encabezado.add(acciones, "growx");
         add(encabezado, BorderLayout.NORTH);
 
         tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
@@ -154,7 +170,17 @@ public class PanelRecibosVenta extends JPanel {
                 }
             }
         });
-        SwingUtilities.invokeLater(this::cargar);
+        btnBuscar.addActionListener(e -> cargar());
+        SwingUtilities.invokeLater(() -> {
+            try {
+                new veterinaria.controlador.MetodoPagoControlador().obtenerTodosLosMetodosPago().stream()
+                        .map(veterinaria.entidad.MetodoPago::getNombre)
+                        .filter(java.util.Objects::nonNull).distinct().sorted().forEach(medio::addItem);
+            } catch (Exception ex) {
+                veterinaria.util.AppLog.warn(PanelRecibosVenta.class, "No se pudieron cargar los medios de pago", ex);
+            }
+            cargar();
+        });
     }
 
     private void seleccionarUnico(int filaModelo) {
@@ -179,7 +205,15 @@ public class PanelRecibosVenta extends JPanel {
 
     private void cargar() {
         try {
-            List<Object[]> filas = reciboDAO.buscarRecibos("");
+            Date inicio = inicioDia(desde.getDate(), 0);
+            Date fin = inicioDia(hasta.getDate(), 1);
+            if (inicio != null && fin != null && !inicio.before(fin)) {
+                JOptionPane.showMessageDialog(this, "La fecha Desde debe ser anterior o igual a Hasta.");
+                return;
+            }
+            String seleccionado = (String) medio.getSelectedItem();
+            List<Object[]> filas = reciboDAO.buscarRecibos("", inicio, fin,
+                    "Todos".equals(seleccionado) ? null : seleccionado);
             modelo.setRowCount(0);
             SimpleDateFormat fecha = new SimpleDateFormat("dd/MM/yyyy HH:mm");
             for (Object[] r : filas) {
@@ -198,6 +232,13 @@ public class PanelRecibosVenta extends JPanel {
                     "No se pudieron consultar los recibos: " + ex.getMessage(),
                     "Recibos de venta", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private static Date inicioDia(Date fecha, int dias) {
+        if (fecha == null) return null;
+        ZoneId zona = ZoneId.systemDefault();
+        return Date.from(java.time.Instant.ofEpochMilli(fecha.getTime()).atZone(zona).toLocalDate()
+                .plusDays(dias).atStartOfDay(zona).toInstant());
     }
 
     private void abrirRecibo() {

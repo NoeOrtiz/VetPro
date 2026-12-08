@@ -59,27 +59,27 @@ final class PanelInformePagosProveedores extends JPanel {
         JPanel cabecera = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill]"));
         cabecera.add(titulo);
         JPanel filtros = new JPanel(new MigLayout("insets 8 12, fillx, wrap 3",
-                "[grow,fill][grow,fill][grow,fill]"));
-        desde.setDateFormatString("dd/MM/yyyy");
-        hasta.setDateFormatString("dd/MM/yyyy");
+                "[grow,fill,sg filtro][grow,fill,sg filtro][grow,fill,sg filtro]"));
+        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(desde);
+        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(hasta);
         LocalDate hoy = LocalDate.now();
         desde.setDate(inicioDia(hoy.withDayOfMonth(1)));
         hasta.setDate(inicioDia(hoy));
         filtros.add(new JLabel("Desde:"));
         filtros.add(new JLabel("Hasta:"));
         filtros.add(new JLabel("Medio de pago:"));
-        filtros.add(desde, "h 32!");
-        filtros.add(hasta, "h 32!");
-        filtros.add(medio, "h 32!");
+        filtros.add(desde, "h 34!");
+        filtros.add(hasta, "h 34!");
+        filtros.add(medio, "h 34!");
         filtros.add(new JLabel("Proveedor:"));
         filtros.add(new JLabel("Referencia:"), "span 2");
-        filtros.add(proveedor, "h 32!");
-        filtros.add(referencia, "h 32!, span 2, growx");
+        filtros.add(proveedor, "h 34!");
+        filtros.add(referencia, "h 34!, span 2, growx");
         cabecera.add(filtros, "growx");
         JPanel acciones = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][][]"));
         acciones.add(estado);
-        acciones.add(detalle, "h 32!");
-        acciones.add(buscar, "h 32!");
+        acciones.add(detalle, "h 34!");
+        acciones.add(buscar, "h 34!");
         cabecera.add(acciones, "growx");
         add(cabecera, BorderLayout.NORTH);
 
