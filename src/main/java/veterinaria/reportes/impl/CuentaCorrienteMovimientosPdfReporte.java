@@ -41,7 +41,7 @@ public class CuentaCorrienteMovimientosPdfReporte extends AbstractPdfReporte {
         String filtros = request.get("filtros", String.class);
         String saldo = request.get("saldo", String.class);
         String limite = request.get("limite", String.class);
-        UsuarioPdfPresentacion.seccion(pdf, "Cuenta corriente");
+        UsuarioPdfPresentacion.seccionDestacada(pdf, "Cuenta corriente");
         UsuarioPdfPresentacion.campos(pdf, new String[][]{
             {"Cliente", cliente}, {"Cuenta", cuenta}
         }, 2);
@@ -61,12 +61,12 @@ public class CuentaCorrienteMovimientosPdfReporte extends AbstractPdfReporte {
             filas.add(new String[]{safe(modelo.getValueAt(r, 3)), safe(modelo.getValueAt(r, 4)),
                 importe(modelo.getValueAt(r, 5)), safe(modelo.getValueAt(r, 2))});
         }
-        UsuarioPdfPresentacion.seccion(pdf, "Movimientos");
+        UsuarioPdfPresentacion.seccionDestacada(pdf, "Movimientos");
         UsuarioPdfPresentacion.tabla(pdf, new String[]{"Fecha", "Tipo", "Monto", "Descripción"},
                 new float[]{14, 14, 17, 55}, filas, () -> renderHeader(pdf, request));
         pdf.down(8f);
-        UsuarioPdfPresentacion.campos(pdf, new String[][]{
+        UsuarioPdfPresentacion.importesDestacados(pdf, "Resumen de la cuenta", new String[][]{
             {"Límite", importe(limite)}, {"Saldo", importe(saldo)}
-        }, 2, veterinaria.reportes.pdf.PdfStyle.TXT_BOLD_FONT);
+        });
     }
 }

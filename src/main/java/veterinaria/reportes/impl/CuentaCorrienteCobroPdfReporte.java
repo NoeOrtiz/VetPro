@@ -13,7 +13,6 @@ import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.pdf.AbstractPdfReporte;
 import veterinaria.reportes.pdf.PdfDocument;
-import veterinaria.reportes.pdf.PdfStyle;
 
 public class CuentaCorrienteCobroPdfReporte extends AbstractPdfReporte {
 
@@ -55,15 +54,18 @@ public class CuentaCorrienteCobroPdfReporte extends AbstractPdfReporte {
         CuentaCorriente cc = mov.getCuentaCorriente();
         Cliente cli = cc != null ? cc.getCliente() : null;
 
-        UsuarioPdfPresentacion.seccion(pdf, "Cuenta corriente");
+        UsuarioPdfPresentacion.seccionDestacada(pdf, "Cuenta corriente");
         UsuarioPdfPresentacion.campos(pdf, new String[][]{
             {"Cliente", cli == null ? "" : nombreCliente(cli)},
-            {"Cuenta N.º", cc == null ? "" : safe(cc.getIdCuentaCorriente())},
+            {"Cuenta N.º", cc == null ? "" : safe(cc.getIdCuentaCorriente())}
+        }, 2);
+
+        UsuarioPdfPresentacion.seccionDestacada(pdf, "Movimiento");
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{
             {"Movimiento N.º", safe(mov.getIdMovimiento())},
             {"Fecha del pago", mov.getFechaMovimiento() == null ? "" : mov.getFechaMovimiento().format(FECHA)}
         }, 2);
 
-        UsuarioPdfPresentacion.seccion(pdf, "Detalle del cobro");
         UsuarioPdfPresentacion.campos(pdf, new String[][]{
             {"Concepto", safe(mov.getDescripcion())}
         }, 1);
@@ -79,7 +81,7 @@ public class CuentaCorrienteCobroPdfReporte extends AbstractPdfReporte {
         } else {
             importes = new String[][]{{"Importe pagado", monto}};
         }
-        UsuarioPdfPresentacion.campos(pdf, importes, importes.length, PdfStyle.TXT_BOLD_FONT);
+        UsuarioPdfPresentacion.importesDestacados(pdf, "Importes del cobro", importes);
     }
 
     private CuentaCorrienteMovimiento getMovimiento(ReporteRequest request) throws Exception {

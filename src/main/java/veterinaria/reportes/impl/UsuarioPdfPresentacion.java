@@ -47,13 +47,21 @@ final class UsuarioPdfPresentacion {
     }
 
     static void seccion(PdfDocument pdf, String nombre) throws Exception {
+        seccion(pdf, nombre, 9);
+    }
+
+    static void seccionDestacada(PdfDocument pdf, String nombre) throws Exception {
+        seccion(pdf, nombre, 11);
+    }
+
+    private static void seccion(PdfDocument pdf, String nombre, int tamano) throws Exception {
         pdf.ensureSpace(38f);
         float m = pdf.getMargin();
         float y = pdf.getY();
         String texto = txt(nombre).toUpperCase(Locale.ROOT);
         pdf.fillRect(m, y - 4f, 3f, 11f, PdfStyle.ACCENT);
-        pdf.text(PdfStyle.TXT_BOLD_FONT, 9, m + 11f, y, texto, PdfStyle.INK);
-        float fin = m + 24f + pdf.textWidth(PdfStyle.TXT_BOLD_FONT, 9, texto);
+        pdf.text(PdfStyle.TXT_BOLD_FONT, tamano, m + 11f, y, texto, PdfStyle.INK);
+        float fin = m + 24f + pdf.textWidth(PdfStyle.TXT_BOLD_FONT, tamano, texto);
         pdf.hline(fin, pdf.getPageW() - m, y + 2f, PdfStyle.HAIR, 0.65f);
         pdf.down(23f);
     }
@@ -68,6 +76,17 @@ final class UsuarioPdfPresentacion {
 
     static void campos(PdfDocument pdf, String[][] datos, int columnas,
             org.apache.pdfbox.pdmodel.font.PDFont fuenteValor) throws Exception {
+        campos(pdf, datos, columnas, fuenteValor, 10);
+    }
+
+    static void importesDestacados(PdfDocument pdf, String titulo, String[][] datos) throws Exception {
+        pdf.ensureSpace(110f);
+        seccionDestacada(pdf, titulo);
+        campos(pdf, datos, datos.length, PdfStyle.TXT_BOLD_FONT, 14);
+    }
+
+    private static void campos(PdfDocument pdf, String[][] datos, int columnas,
+            org.apache.pdfbox.pdmodel.font.PDFont fuenteValor, int tamanoValor) throws Exception {
         if (datos == null || datos.length == 0) return;
         int cols = Math.max(1, columnas);
         float m = pdf.getMargin();
@@ -77,6 +96,7 @@ final class UsuarioPdfPresentacion {
         int filas = (datos.length + cols - 1) / cols;
         List<List<List<String>>> celdas = new ArrayList<>();
         List<Float> alturas = new ArrayList<>();
+        float paso = Math.max(13f, tamanoValor + 3f);
         float alto = 23f;
         for (int fila = 0; fila < filas; fila++) {
             List<List<String>> valores = new ArrayList<>();
@@ -85,12 +105,12 @@ final class UsuarioPdfPresentacion {
                 int idx = fila * cols + col;
                 String valor = idx < datos.length && datos[idx] != null && datos[idx].length > 1
                         ? txt(datos[idx][1]) : "";
-                List<String> lineas = pdf.wrapText(fuenteValor, 10,
+                List<String> lineas = pdf.wrapText(fuenteValor, tamanoValor,
                         valor, Math.max(18f, anchoCampo - 4f));
                 lineasMaximas = Math.max(lineasMaximas, lineas.size());
                 valores.add(lineas);
             }
-            float altoFila = 22f + 13f * lineasMaximas;
+            float altoFila = 22f + paso * lineasMaximas;
             alturas.add(altoFila);
             celdas.add(valores);
             alto += altoFila;
@@ -110,7 +130,7 @@ final class UsuarioPdfPresentacion {
                         etiqueta, PdfStyle.MUTED);
                 List<String> lineas = celdas.get(fila).get(col);
                 for (int l = 0; l < lineas.size(); l++) {
-                    pdf.text(fuenteValor, 10, x, cursor - 14f - 13f * l,
+                    pdf.text(fuenteValor, tamanoValor, x, cursor - paso - 1f - paso * l,
                             lineas.get(l), PdfStyle.INK);
                 }
             }
