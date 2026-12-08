@@ -50,7 +50,6 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
     // --- Control de alertas de límite (evita spam) ---
     private final JButton btnVerUltimoPago = new JButton("Ver último pago");
     private final JButton btnVerMovimiento = new JButton("Ver movimiento");
-    private final JLabel avisoMovimientos = new JLabel("", javax.swing.SwingConstants.CENTER);
     private int versionCargaMovimientos;
     private Integer ultimaCuentaAlertada = null;
     private boolean ultimoEstadoExcedeLimite = false;
@@ -174,9 +173,6 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         filtros.add(jcbTipoMovimiento, "w 135!, h 34!");
         filtros.add(btnFiltrar, "h 34!");
         controles.add(filtros, BorderLayout.CENTER);
-        avisoMovimientos.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        avisoMovimientos.setVisible(false);
-        controles.add(avisoMovimientos, BorderLayout.SOUTH);
         jpMovimientos.add(controles, BorderLayout.NORTH);
         tableMovimientosCC.getColumnModel().getColumn(2).setPreferredWidth(275);
         var columnaTipo = tableMovimientosCC.getColumnModel().getColumn(4);
@@ -1245,7 +1241,6 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
      */
     private void cargarMovimientosDeClienteAsync() {
         int version = ++versionCargaMovimientos;
-        avisoMovimientos.setVisible(false);
         ((DefaultTableModel) tableMovimientosCC.getModel()).setRowCount(0);
         int filaSeleccionada = tableCCClientes.getSelectedRow();
         if (filaSeleccionada == -1) {
@@ -1325,15 +1320,6 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                         modeloMovimientos.addRow(apertura);
                     }
 
-                    if (modeloMovimientos.getRowCount() == 0) {
-                        boolean hayFiltros = sqlFechaDesde != null || sqlFechaHasta != null
-                                || (tipo != null && !"Todos".equalsIgnoreCase(tipo));
-                        avisoMovimientos.setText(hayFiltros
-                                ? "No hay movimientos que coincidan con los filtros aplicados."
-                                : "La cuenta corriente no registra movimientos para mostrar");
-                        avisoMovimientos.setVisible(true);
-                    }
-
                     // Pintar saldo + límite
                     if (saldoTotal == null) {
                         saldoTotal = BigDecimal.ZERO;
@@ -1351,6 +1337,21 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                     txtLimiteCC.setForeground(colorSaldoTema());
 
                     verificarYAlertarLimite(idCuentaCorriente, saldoTotal);
+                    if (modeloMovimientos.getRowCount() == 0) {
+                        boolean hayFiltros = sqlFechaDesde != null || sqlFechaHasta != null
+                                || (tipo != null && !"Todos".equalsIgnoreCase(tipo));
+                        String mensaje = hayFiltros
+                                ? "No hay movimientos que coincidan con los filtros aplicados."
+                                : "La cuenta corriente no registra movimientos para mostrar";
+                        SwingUtilities.invokeLater(() -> {
+                            if (version == versionCargaMovimientos && isShowing()) {
+                                JOptionPane.showOptionDialog(FormCuentaCorrienteMovimientos.this,
+                                        mensaje, "Movimientos de cuenta corriente",
+                                        JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                                        null, new Object[]{"Cerrar"}, "Cerrar");
+                            }
+                        });
+                    }
                 } finally {
                     setBusy(false);
                 }
