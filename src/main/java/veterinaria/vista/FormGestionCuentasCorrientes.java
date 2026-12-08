@@ -166,6 +166,11 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         EstiloHibrido.tablaClientes(tableCCClientes, 7);
         tableCCClientes.getColumnModel().getColumn(0).setMinWidth(0);
         tableCCClientes.getColumnModel().getColumn(0).setMaxWidth(0);
+        int[] anchos = {0, 105, 320, 115, 115, 130, 120, 85};
+        for (int i = 1; i < anchos.length; i++) {
+            tableCCClientes.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
+        }
+        var alturaCliente = EstiloHibrido.envolverColumna(tableCCClientes, 2);
         tableCCClientes.getColumnModel().getColumn(1).setHeaderValue("N.º de cuenta");
         tableCCClientes.getColumnModel().getColumn(4).setHeaderValue("Límite");
         tableCCClientes.getColumnModel().getColumn(5).setHeaderValue("Fecha de creación");
@@ -193,7 +198,7 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         paginasCuentas = new PaginacionTablas(tableCCClientes, txtBusqueda, 8, 1, 2);
         paginasCuentas.preservarRenderizadoresPersonalizados();
         panelLista.add(paginasCuentas.getControles(), BorderLayout.SOUTH);
-        SwingUtilities.invokeLater(paginasCuentas::activarTamanoAdaptable);
+        SwingUtilities.invokeLater(() -> paginasCuentas.activarFilasMultilinea(alturaCliente));
         // La opción debe estar disponible para el Administrador, incluso si
         // el mapeo heredado de ELIMINAR fue ocultado por PermisoUI.
         permitirCambiarEstado = sesion != null

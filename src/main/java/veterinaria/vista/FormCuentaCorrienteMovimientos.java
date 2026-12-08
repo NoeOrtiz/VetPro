@@ -1,6 +1,16 @@
 package veterinaria.vista;
 
 import java.awt.Color;
+import java.awt.BorderLayout;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import net.miginfocom.swing.MigLayout;
+import veterinaria.util.PaginacionTablas;
+import veterinaria.util.ui.EstiloHibrido;
 import java.math.BigDecimal;
 import java.util.List;
 import javax.swing.JOptionPane;
@@ -38,6 +48,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
     // 🚀 REEMPLAZÁ TU LÍNEA POR ESTA:
 
     // --- Control de alertas de límite (evita spam) ---
+    private int versionCargaMovimientos;
     private Integer ultimaCuentaAlertada = null;
     private boolean ultimoEstadoExcedeLimite = false;
 
@@ -58,12 +69,136 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         configurarCampoSaldo();
         configurarCampoLimite();
         ocultarColumnaSaldoResultante();
+        configurarPresentacion();
         jpMovimientos.setVisible(true);
         jpCuentaCorriente.setVisible(true);
         btnFiltrar.setEnabled(false);
         // Evitar congelamientos: carga inicial y recalculado masivo fuera del EDT.
         cargarInicialAsync();
         inicializarEventos();
+    }
+
+    private void configurarPresentacion() {
+        removeAll();
+        setLayout(new BorderLayout(0, 8));
+        setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 14, 8, 14));
+
+        jpBuscar.removeAll();
+        jpBuscar.setOpaque(false);
+        jpBuscar.setLayout(new MigLayout("insets 0, fillx, wrap 3", "[][grow,fill][]"));
+        lbMovimientoCC.setText("Movimientos de cuenta corriente");
+        EstiloHibrido.tituloPrincipal(lbMovimientoCC);
+        jpBuscar.add(lbMovimientoCC, "span, gapbottom 4");
+        lbUsuarioBusqueda.setText("Buscar cuenta:");
+        lbUsuarioBusqueda.setLabelFor(txtBusqueda);
+        txtBusqueda.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
+                "Número de cuenta o datos del titular");
+        JButton limpiar = new JButton("Limpiar");
+        EstiloHibrido.botonesSutiles(limpiar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiar);
+        jpBuscar.add(lbUsuarioBusqueda);
+        jpBuscar.add(txtBusqueda, "w 0:180, h 34!");
+        jpBuscar.add(limpiar, "h 34!");
+
+        btnImprimirCC.setText("Imprimir cuentas");
+        btnImprimirMovimientos.setText("Imprimir movimientos");
+        EstiloHibrido.botonesSecundarios(btnImprimirCC, btnImprimirMovimientos, btnFiltrar);
+        EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimirCC, btnImprimirMovimientos);
+        EstiloHibrido.iconosBoton("buscar.svg", btnFiltrar);
+
+        int[] anchos = {0, 105, 340, 125, 125, 125, 90};
+        for (int i = 0; i < anchos.length; i++) {
+            var columna = tableCCClientes.getColumnModel().getColumn(i);
+            columna.setPreferredWidth(anchos[i]);
+        }
+        var seleccionar = tableCCClientes.getColumnModel().getColumn(0);
+        seleccionar.setMinWidth(0);
+        seleccionar.setMaxWidth(0);
+        tableCCClientes.getColumnModel().getColumn(1).setHeaderValue("N.º de cuenta");
+        tableCCClientes.getColumnModel().getColumn(4).setHeaderValue("Último consumo");
+        tableCCClientes.getColumnModel().getColumn(5).setHeaderValue("Último pago");
+        var alturaCliente = EstiloHibrido.envolverColumna(tableCCClientes, 2);
+        jLabel2.setText("Cuentas corrientes");
+        jpCuentaCorriente.removeAll();
+        jpCuentaCorriente.setOpaque(false);
+        jpCuentaCorriente.setLayout(new BorderLayout(0, 4));
+        jpCuentaCorriente.add(encabezadoTabla(jLabel2, btnImprimirCC), BorderLayout.NORTH);
+        tableCCClientes.setPreferredScrollableViewportSize(new java.awt.Dimension(
+                760, 3 * tableCCClientes.getRowHeight() + 4));
+        PaginacionTablas cuentas = new PaginacionTablas(tableCCClientes, txtBusqueda, 3, 1, 2);
+        cuentas.activarBusquedaPorPrefijo();
+        limpiar.addActionListener(e -> cuentas.limpiarBusqueda());
+        instalarTablaPaginada(jpCuentaCorriente, scroll, cuentas);
+        SwingUtilities.invokeLater(() -> cuentas.activarFilasMultilinea(alturaCliente));
+
+        jpBotonesInferior.removeAll();
+        jpBotonesInferior.setLayout(new MigLayout("insets 7 10, fillx", "[][][105:170,grow,fill][][105:170,grow,fill]"));
+        jpBotonesInferior.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        jpBotonesInferior.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        JLabel cuentaSeleccionada = new JLabel("Cuenta seleccionada");
+        EstiloHibrido.titulos(cuentaSeleccionada);
+        jpBotonesInferior.add(cuentaSeleccionada);
+        jpBotonesInferior.add(lbSaldoCC);
+        jpBotonesInferior.add(txtSaldoCC, "h 34!");
+        jpBotonesInferior.add(lbLimiteCC);
+        jpBotonesInferior.add(txtLimiteCC, "h 34!");
+
+        JPanel superior = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 6", "[grow,fill]"));
+        superior.setOpaque(false);
+        superior.add(jpBuscar);
+        superior.add(jpCuentaCorriente);
+        superior.add(jpBotonesInferior);
+        add(superior, BorderLayout.NORTH);
+
+        jpMovimientos.removeAll();
+        jpMovimientos.setOpaque(false);
+        jpMovimientos.setLayout(new BorderLayout(0, 4));
+        JPanel controles = new JPanel(new BorderLayout(0, 4));
+        controles.setOpaque(false);
+        jLabel3.setText("Movimientos");
+        controles.add(encabezadoTabla(jLabel3, btnImprimirMovimientos), BorderLayout.NORTH);
+        JPanel filtros = new JPanel(new MigLayout("insets 0", "[][][][][][][]"));
+        filtros.setOpaque(false);
+        jdcDesde.setDateFormatString("dd/MM/yyyy");
+        jdcHasta.setDateFormatString("dd/MM/yyyy");
+        btnFiltrar.setText("Buscar");
+        filtros.add(lbDesde);
+        filtros.add(jdcDesde, "w 140!, h 34!");
+        filtros.add(lbHasta);
+        filtros.add(jdcHasta, "w 140!, h 34!");
+        filtros.add(lbTipoMovimiento);
+        filtros.add(jcbTipoMovimiento, "w 135!, h 34!");
+        filtros.add(btnFiltrar, "h 34!");
+        controles.add(filtros, BorderLayout.CENTER);
+        jpMovimientos.add(controles, BorderLayout.NORTH);
+        tableMovimientosCC.getColumnModel().getColumn(2).setPreferredWidth(305);
+        var alturaDescripcion = EstiloHibrido.envolverColumna(tableMovimientosCC, 2);
+        PaginacionTablas movimientos = new PaginacionTablas(tableMovimientosCC, new JTextField(), 12);
+        instalarTablaPaginada(jpMovimientos, scroll1, movimientos);
+        SwingUtilities.invokeLater(() -> movimientos.activarFilasMultilinea(alturaDescripcion));
+        add(jpMovimientos, BorderLayout.CENTER);
+    }
+
+    private JPanel encabezadoTabla(JLabel titulo, JButton imprimir) {
+        JPanel panel = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][]"));
+        panel.setOpaque(false);
+        EstiloHibrido.titulos(titulo);
+        panel.add(titulo);
+        panel.add(imprimir, "h 34!");
+        return panel;
+    }
+
+    private void instalarTablaPaginada(JPanel panel, JScrollPane vista, PaginacionTablas paginas) {
+        JTable tabla = (JTable) vista.getViewport().getView();
+        tabla.setFillsViewportHeight(true);
+        tabla.setMinimumSize(new java.awt.Dimension(0, 0));
+        vista.setMinimumSize(new java.awt.Dimension(0, 0));
+        vista.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        vista.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        vista.setWheelScrollingEnabled(false);
+        paginas.preservarRenderizadoresPersonalizados();
+        panel.add(EstiloHibrido.tablaRedondeada(vista), BorderLayout.CENTER);
+        panel.add(paginas.getControles(), BorderLayout.SOUTH);
     }
 
     private void setBusy(boolean busy) {
@@ -387,7 +522,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         jLabel3 = new javax.swing.JLabel();
         jSeparator5 = new javax.swing.JSeparator();
         scroll1 = new javax.swing.JScrollPane();
-        tableMovimientosCC = new veterinaria.vista.table.AutoTable();
+        tableMovimientosCC = new javax.swing.JTable();
         lbDesde = new javax.swing.JLabel();
         jdcDesde = new com.toedter.calendar.JDateChooser();
         lbHasta = new javax.swing.JLabel();
@@ -479,7 +614,6 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
             }
         });
         tableCCClientes.setMinimumSize(new java.awt.Dimension(848, 220));
-        tableCCClientes.setPreferredSize(new java.awt.Dimension(848, 220));
         tableCCClientes.getTableHeader().setReorderingAllowed(false);
         scroll.setViewportView(tableCCClientes);
 
@@ -546,7 +680,6 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
             }
         });
         tableMovimientosCC.setMinimumSize(new java.awt.Dimension(848, 220));
-        tableMovimientosCC.setPreferredSize(new java.awt.Dimension(848, 220));
         tableMovimientosCC.getTableHeader().setReorderingAllowed(false);
         scroll1.setViewportView(tableMovimientosCC);
 
@@ -742,10 +875,19 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
             int selectedRow = tableCCClientes.getSelectedRow();
             if (selectedRow != -1) {
+                int seleccion = tableCCClientes.convertRowIndexToModel(selectedRow);
+                var cuentas = tableCCClientes.getModel();
+                for (int fila = 0; fila < cuentas.getRowCount(); fila++) {
+                    boolean marcada = fila == seleccion;
+                    if (!Boolean.valueOf(marcada).equals(cuentas.getValueAt(fila, 0))) {
+                        cuentas.setValueAt(marcada, fila, 0);
+                    }
+                }
                 cargarMovimientosDeClienteAsync();
                 btnFiltrar.setEnabled(true);
             } else {
                 btnFiltrar.setEnabled(false);
+                cargarMovimientosDeClienteAsync();
             }
         });
 
@@ -973,6 +1115,8 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
      * Carga movimientos + saldo fuera del EDT para evitar congelamientos.
      */
     private void cargarMovimientosDeClienteAsync() {
+        int version = ++versionCargaMovimientos;
+        ((DefaultTableModel) tableMovimientosCC.getModel()).setRowCount(0);
         int filaSeleccionada = tableCCClientes.getSelectedRow();
         if (filaSeleccionada == -1) {
             // Sin selección: dejamos el saldo en cero
@@ -980,6 +1124,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
             txtSaldoCC.setForeground(colorSaldoTema());
             txtLimiteCC.setText(formatearMoneda(BigDecimal.ZERO));
             txtLimiteCC.setForeground(colorSaldoTema());
+            setBusy(false);
             ultimaCuentaAlertada = null;
             ultimoEstadoExcedeLimite = false;
             return;
@@ -1008,6 +1153,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
             @Override
             @SuppressWarnings("unchecked")
             protected void done() {
+                if (version != versionCargaMovimientos) return;
                 try {
                     Object[] res;
                     try {

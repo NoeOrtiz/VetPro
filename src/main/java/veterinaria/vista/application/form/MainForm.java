@@ -423,6 +423,7 @@ public class MainForm extends JLayeredPane {
         // Estos formularios gestionan su propio desplazamiento interno.
         // Evitar un scroll externo que desplaza los controles fuera de pantalla.
         if (component instanceof FormInformesCajaMovimientos
+                || component instanceof FormCuentaCorrienteMovimientos
                 || component instanceof FormGestionCuentasCorrientes
                 || component instanceof FormHistoriaClinica
                 || component instanceof FormBienvenida

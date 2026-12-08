@@ -152,6 +152,33 @@ public final class EstiloHibrido {
         }
     }
 
+    public static java.util.function.IntUnaryOperator envolverColumna(JTable tabla, int columna) {
+        javax.swing.table.TableColumn datos = tabla.getColumnModel().getColumn(columna);
+        datos.setCellRenderer(new veterinaria.vista.table.TableGradientCell() {
+            @Override
+            public Component getTableCellRendererComponent(JTable tabla, Object valor,
+                    boolean seleccionado, boolean foco, int fila, int columnaVista) {
+                super.getTableCellRendererComponent(tabla, valor, seleccionado, foco, fila, columnaVista);
+                setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+                setText(textoEnLineas(valor, datos.getWidth()));
+                setToolTipText(valor == null ? null : textoEnLineas(valor, 440));
+                return this;
+            }
+        });
+        JLabel medida = new JLabel();
+        return fila -> {
+            medida.setFont(tabla.getFont());
+            medida.setText(textoEnLineas(tabla.getModel().getValueAt(fila, datos.getModelIndex()), datos.getWidth()));
+            return Math.max(tabla.getRowHeight(), medida.getPreferredSize().height + 10);
+        };
+    }
+
+    private static String textoEnLineas(Object valor, int ancho) {
+        String texto = java.util.Objects.toString(valor, "").replace("&", "&amp;")
+                .replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
+        return "<html><div style='width:" + Math.max(12, ancho - 20) + "px'>" + texto + "</div></html>";
+    }
+
     public static javax.swing.JLayer<JScrollPane> tablaRedondeada(JScrollPane scroll) {
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setViewportBorder(null);
