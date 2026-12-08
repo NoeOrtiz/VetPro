@@ -164,10 +164,9 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         panelHeader.add(filaAcciones);
 
         EstiloHibrido.tablaClientes(tableCCClientes, 7);
-        tableCCClientes.getColumnModel().getColumn(0).setMinWidth(0);
-        tableCCClientes.getColumnModel().getColumn(0).setMaxWidth(0);
-        int[] anchos = {0, 105, 320, 115, 115, 130, 120, 85};
-        for (int i = 1; i < anchos.length; i++) {
+        tableCCClientes.getColumnModel().getColumn(0).setMinWidth(88);
+        int[] anchos = {96, 105, 300, 115, 115, 130, 120, 85};
+        for (int i = 0; i < anchos.length; i++) {
             tableCCClientes.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
         }
         var alturaCliente = EstiloHibrido.envolverColumna(tableCCClientes, 2, txtBusqueda);
@@ -182,7 +181,6 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
         resumen.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12));
         resumen.add(jLabel2, BorderLayout.CENTER);
         resumen.putClientProperty("FlatLaf.styleClass", "tarjeta");
-        jLabel2.setFont(jLabel2.getFont().deriveFont(java.awt.Font.PLAIN));
         panelLista.add(resumen, BorderLayout.NORTH);
         panelLista.setOpaque(false);
         tableCCClientes.setFillsViewportHeight(true);
@@ -979,9 +977,9 @@ public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
                 }
             }
         }
-        jLabel2.setText("<html>Cuentas con este estado: &nbsp;<b>" + filas.size()
-                + "</b> &nbsp;–&nbsp; Con deuda: &nbsp;<b>" + conDeuda
-                + "</b> &nbsp;–&nbsp; Con saldo a favor: &nbsp;<b>" + conSaldoAFavor + "</b></html>");
+        jLabel2.setText("Total de Cuentas: " + filas.size()
+                + " - Con Deudas: " + conDeuda
+                + " - Con Saldo a Favor: " + conSaldoAFavor);
         jLabel2.setToolTipText("Resumen de las cuentas cargadas, sin modificar los saldos");
     }
 
