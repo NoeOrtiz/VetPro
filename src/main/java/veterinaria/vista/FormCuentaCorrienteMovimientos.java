@@ -104,9 +104,10 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
         btnImprimirCC.setText("Imprimir cuentas");
         btnImprimirMovimientos.setText("Imprimir movimientos");
-        EstiloHibrido.botonesSecundarios(btnImprimirCC, btnImprimirMovimientos, btnFiltrar);
+        EstiloHibrido.botonesSecundarios(btnImprimirCC, btnImprimirMovimientos);
+        EstiloHibrido.botonesPrimarios(btnFiltrar);
         EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimirCC, btnImprimirMovimientos);
-        EstiloHibrido.iconosBoton("buscar.svg", btnFiltrar);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", btnFiltrar);
 
         int[] anchos = {96, 105, 320, 125, 125, 125, 90};
         for (int i = 0; i < anchos.length; i++) {
