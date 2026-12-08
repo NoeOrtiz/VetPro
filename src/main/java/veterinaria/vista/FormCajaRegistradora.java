@@ -2734,7 +2734,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
     private String solicitarEfectivoRecibido(BigDecimal cubierto, BigDecimal aCobrar,
             BigDecimal descuento) {
-        JPanel panel = new JPanel(new MigLayout("insets 12, fillx, wrap 2", "[][190,grow,fill]"));
+        JPanel panel = new JPanel(new MigLayout("insets 6, fillx, wrap 2", "[]12[310:460,grow,fill]"));
         JTextField recibido = new JTextField(MoneyUtil.format(aCobrar));
         agruparMilesAlEscribir(recibido);
         recibido.putClientProperty("JTextField.leadingComponent", new JLabel(" $ "));
@@ -2753,30 +2753,46 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             public void removeUpdate(javax.swing.event.DocumentEvent e) { calcular.run(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { calcular.run(); }
         });
-        panel.add(new JLabel("Importe a cubrir"));
-        panel.add(new JLabel(formatoPesos(cubierto)));
+        JLabel encabezadoImporte = new JLabel("Importe del pago");
+        EstiloHibrido.titulos(encabezadoImporte);
+        panel.add(encabezadoImporte, "span");
+        panel.add(new JLabel("Importe a cubrir (solo lectura)"));
+        JTextField importeCubierto = new JTextField(MoneyUtil.format(cubierto));
+        importeCubierto.setEditable(false);
+        importeCubierto.setFocusable(false);
+        panel.add(importeCubierto, "h 34px!");
         if (descuento.signum() > 0) {
-            panel.add(new JLabel("Descuento en efectivo"));
+            panel.add(new JLabel("Descuento del método"));
             panel.add(new JLabel(formatoPesos(descuento)));
         }
         panel.add(new JLabel("Importe a cobrar"));
         JLabel importe = new JLabel(formatoPesos(aCobrar));
         importe.setFont(importe.getFont().deriveFont(java.awt.Font.BOLD, 23f));
         panel.add(importe);
-        panel.add(new JLabel("Efectivo recibido"));
+        JLabel encabezadoOperacion = new JLabel("Datos de la operación");
+        EstiloHibrido.titulos(encabezadoOperacion);
+        panel.add(encabezadoOperacion, "span, gaptop 8");
+        panel.add(new JLabel("Efectivo recibido: *"));
         panel.add(recibido, "h 34px!");
         panel.add(new JLabel("Vuelto a entregar"));
         panel.add(vuelto);
+        JTextField observacion = new JTextField();
+        panel.add(new JLabel("Observación:"));
+        panel.add(observacion, "h 34px!");
         while (true) {
-            if (!mostrarDialogoVenta("Agregar pago en efectivo", panel, "Cancelar", "Aceptar pago", recibido)) {
+            if (!mostrarDialogoVenta("Agregar pago — Efectivo", panel, "Cancelar", "Aceptar pago", recibido)) {
                 return null;
             }
             try {
                 BigDecimal entregado = leerImporteAgrupado(recibido).setScale(2, RoundingMode.UNNECESSARY);
                 if (entregado.compareTo(aCobrar) >= 0) {
                     BigDecimal cambio = entregado.subtract(aCobrar);
-                    return cambio.signum() == 0 ? "Efectivo exacto"
+                    String detalle = cambio.signum() == 0 ? "Efectivo exacto"
                             : "Recibido " + formatoPesos(entregado) + " · Vuelto " + formatoPesos(cambio);
+                    if (!observacion.getText().isBlank()) detalle += " · " + observacion.getText().strip();
+                    if (detalle.length() <= 255) return detalle;
+                    JOptionPane.showMessageDialog(this, "El detalle de la operación admite hasta 255 caracteres.");
+                    continue;
                 }
             } catch (IllegalArgumentException | ArithmeticException ex) {
                 // El campo conserva el importe ingresado para corregirlo.
@@ -2945,13 +2961,18 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         JLabel titulo = new JLabel("Revisá tu venta");
         titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 22f));
         panel.add(titulo, "span");
-        panel.add(new JLabel("Cliente: " + titularVenta.getText()), "span");
+        panel.add(new JLabel("Cliente — " + titularVenta.getText()), "span");
+        panel.add(new JLabel("Comprobá los productos y la distribución del pago antes de registrar."), "span, gapbottom 8");
 
         JPanel detalle = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill]"));
-        detalle.add(new JLabel("Productos"));
-        int ancho = Math.max(350, Math.min(810, getWidth() - 250));
+        JLabel productos = new JLabel("Productos");
+        EstiloHibrido.titulos(productos);
+        detalle.add(productos);
+        int ancho = Math.max(480, Math.min(790, getWidth() - 220));
         detalle.add(tablaRevision(tableVentas, 0, 1, 5, 2, 3, 4, 6), "w " + ancho + "!");
-        detalle.add(new JLabel("Pagos ingresados"));
+        JLabel distribucion = new JLabel("Distribución del pago");
+        EstiloHibrido.titulos(distribucion);
+        detalle.add(distribucion, "gaptop 8");
         detalle.add(tablaRevision(tableFormaDePago, 0, 3, 4, 1, 2));
         panel.add(detalle, "aligny top");
 
@@ -2959,12 +2980,21 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         resumen.setBorder(javax.swing.BorderFactory.createLineBorder(Objects.requireNonNullElse(javax.swing.UIManager.getColor("Separator.foreground"), java.awt.Color.GRAY)));
         JLabel total = new JLabel(formatoPesos(MoneyUtil.parse(txtTotalVenta.getText())));
         total.setFont(total.getFont().deriveFont(java.awt.Font.BOLD, 21f));
-        resumen.add(new JLabel("Total de la venta"));
+        JLabel encabezadoResumen = new JLabel("Resumen de la venta");
+        EstiloHibrido.titulos(encabezadoResumen);
+        resumen.add(encabezadoResumen);
         resumen.add(total);
+        resumen.add(new JLabel("Total final"));
         if (descuentoMetodoPagoVenta.signum() > 0 || recargoMetodoPagoVenta.signum() > 0) {
             BigDecimal importeOriginal = MoneyUtil.parse(txtTotalVenta.getText())
                     .add(descuentoMetodoPagoVenta).subtract(recargoMetodoPagoVenta);
             resumen.add(new JLabel("Importe antes del ajuste " + formatoPesos(importeOriginal)));
+        }
+        if (descuentoMetodoPagoVenta.signum() > 0) {
+            resumen.add(new JLabel("Descuento por pago − " + formatoPesos(descuentoMetodoPagoVenta)));
+        }
+        if (recargoMetodoPagoVenta.signum() > 0) {
+            resumen.add(new JLabel("Recargo por pago " + formatoPesos(recargoMetodoPagoVenta)));
         }
         String[] datos = resumenPago.getText().split("   \\|   ");
         for (int i = 1; i < datos.length; i++) resumen.add(new JLabel(datos[i]));
@@ -2973,7 +3003,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 "Volver a métodos de pago", "Confirmar venta", null);
     }
 
-    private JScrollPane tablaRevision(JTable origen, int... columnas) {
+    private JPanel tablaRevision(JTable origen, int... columnas) {
         DefaultTableModel modelo = new DefaultTableModel();
         for (int columna : columnas) modelo.addColumn(origen.getModel().getColumnName(columna));
         for (int fila = 0; fila < origen.getRowCount(); fila++) {
@@ -2992,10 +3022,18 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         for (int i = 0; i < anchos.length; i++) {
             vista.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
         }
-        int filasVisibles = Math.max(1, Math.min(origen.getRowCount(), origen == tableVentas ? 4 : 3));
+        int filasPorPagina = origen == tableVentas ? 4 : 2;
+        int filasVisibles = Math.max(1, Math.min(origen.getRowCount(), filasPorPagina));
         vista.setPreferredScrollableViewportSize(new java.awt.Dimension(0, filasVisibles * vista.getRowHeight()));
-        return new JScrollPane(vista, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+        JScrollPane contenedor = new JScrollPane(vista, JScrollPane.VERTICAL_SCROLLBAR_NEVER,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        JPanel panel = new JPanel(new java.awt.BorderLayout());
+        panel.add(contenedor, java.awt.BorderLayout.CENTER);
+        if (origen.getRowCount() > filasPorPagina) {
+            PaginacionTablas paginas = new PaginacionTablas(vista, new JTextField(), filasPorPagina);
+            panel.add(paginas.getControles(), java.awt.BorderLayout.SOUTH);
+        }
+        return panel;
     }
 
     private void btnLimpiarPagosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarPagosActionPerformed
