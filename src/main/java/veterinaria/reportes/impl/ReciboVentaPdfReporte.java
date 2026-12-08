@@ -147,8 +147,11 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
         pdf.down(15f);
         UsuarioPdfPresentacion.importesDestacados(pdf, "Resumen de la compra",
                 new String[][]{{"Total de la compra", moneda(totalVenta)}});
-        pdf.ensureSpace(100f);
-        pdf.down(10f);
+        pdf.ensureSpace(112f);
+        pdf.down(16f);
+        float centro = pdf.getPageW() / 2f;
+        pdf.hline(centro - 95f, centro + 95f, pdf.getY(), PdfStyle.MUTED, 0.55f);
+        pdf.down(15f);
 
         String firma = "Dra. Carolina Paola Boede";
         float anchoFirma = pdf.textWidth(PDType1Font.HELVETICA_BOLD, 10, firma);
@@ -157,18 +160,21 @@ public class ReciboVentaPdfReporte extends AbstractPdfReporte {
 
         String cargo = "Médica Veterinaria";
         float anchoCargo = pdf.textWidth(PDType1Font.HELVETICA, 9, cargo);
-        pdf.text(PDType1Font.HELVETICA, 9, (pdf.getPageW() - anchoCargo) / 2, pdf.getY(), cargo);
+        pdf.text(PDType1Font.HELVETICA, 9, (pdf.getPageW() - anchoCargo) / 2, pdf.getY(), cargo, PdfStyle.MUTED);
         pdf.down(25f);
 
         String avisoFiscal = "NO VÁLIDO COMO FACTURA";
         float anchoAviso = pdf.textWidth(PDType1Font.HELVETICA_BOLD, 11, avisoFiscal);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, (pdf.getPageW() - anchoAviso) / 2,
-                pdf.getY(), avisoFiscal);
-        pdf.down(20f);
+        float anchoRecuadro = anchoAviso + 32f;
+        pdf.roundRect(centro - anchoRecuadro / 2f, pdf.getY() - 7f, anchoRecuadro, 23f,
+                11.5f, null, PdfStyle.MUTED, 0.75f);
+        pdf.text(PDType1Font.HELVETICA_BOLD, 11, centro - anchoAviso / 2f,
+                pdf.getY(), avisoFiscal, PdfStyle.INK);
+        pdf.down(27f);
 
         String mensaje = "Gracias por confiar en Dogtor Cat";
         float anchoMensaje = pdf.textWidth(PDType1Font.HELVETICA, 9, mensaje);
-        pdf.text(PDType1Font.HELVETICA, 9, (pdf.getPageW() - anchoMensaje) / 2, pdf.getY(), mensaje);
+        pdf.text(PDType1Font.HELVETICA, 9, (pdf.getPageW() - anchoMensaje) / 2, pdf.getY(), mensaje, PdfStyle.ACCENT_DARK);
     }
 
     private Recibo getRecibo(ReporteRequest request) throws Exception {
