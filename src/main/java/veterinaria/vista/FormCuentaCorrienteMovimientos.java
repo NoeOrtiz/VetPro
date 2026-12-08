@@ -344,10 +344,15 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
     /** Historial descendente: primero el movimiento más reciente. */
     private String descripcionConVencimiento(CuentaCorrienteMovimiento movimiento) {
+        return descripcionConVencimiento(movimiento, 0);
+    }
+
+    private String descripcionConVencimiento(CuentaCorrienteMovimiento movimiento, long dias) {
         String descripcion = java.util.Objects.toString(movimiento.getDescripcion(), "");
         return movimiento.getFechaVencimiento() == null ? descripcion
                 : descripcion + " · Vence: " + movimiento.getFechaVencimiento()
-                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + (dias == 0 ? "" : " · " + dias + (dias == 1 ? " día de atraso" : " días de atraso"));
     }
 
     private void ordenarMovimientosRecientesPrimero(List<CuentaCorrienteMovimiento> movimientos) {
@@ -1252,8 +1257,13 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                 ordenarMovimientosRecientesPrimero(movimientos);
                 BigDecimal saldoTotal = cuentaActual != null ? cuentaActual.getSaldoActual() : BigDecimal.ZERO;
                 BigDecimal limite = obtenerLimiteCredito(idCuentaCorriente);
+                java.time.LocalDate hoy = java.time.LocalDate.now();
+                boolean hayVentasVencidas = movimientos.stream().anyMatch(movimiento ->
+                        movimiento.getFechaVencimiento() != null && movimiento.getFechaVencimiento().isBefore(hoy));
+                java.util.Map<Integer, Long> atrasos = hayVentasVencidas && cuentaActual != null
+                        ? new MoraCuentaCorrienteService().consultarAtrasos(idCuentaCorriente, hoy) : java.util.Map.of();
                 return new Object[]{movimientos, saldoTotal, limite,
-                        filaSaldoInicial(cuentaActual, sqlFechaDesde, sqlFechaHasta, tipo)};
+                        filaSaldoInicial(cuentaActual, sqlFechaDesde, sqlFechaHasta, tipo), atrasos};
             }
 
             @Override
@@ -1271,6 +1281,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                     List<CuentaCorrienteMovimiento> movimientos = (List<CuentaCorrienteMovimiento>) res[0];
                     BigDecimal saldoTotal = (BigDecimal) res[1];
                     BigDecimal limite = (BigDecimal) res[2];
+                    var atrasos = (java.util.Map<Integer, Long>) res[4];
 
                     DefaultTableModel modeloMovimientos = (DefaultTableModel) tableMovimientosCC.getModel();
                     modeloMovimientos.setRowCount(0);
@@ -1278,7 +1289,8 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                         Object[] fila = new Object[]{
                             false,
                             movimiento.getIdMovimiento(),
-                            descripcionConVencimiento(movimiento),
+                            descripcionConVencimiento(movimiento,
+                                    atrasos.getOrDefault(movimiento.getIdMovimiento(), 0L)),
                             movimiento.getFechaMovimiento(),
                             movimiento.getTipoMovimiento(),
                             movimiento.getMonto(),

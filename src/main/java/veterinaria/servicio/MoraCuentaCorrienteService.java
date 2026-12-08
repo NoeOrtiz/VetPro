@@ -188,6 +188,24 @@ public final class MoraCuentaCorrienteService {
                 intereses.subtract((BigDecimal) aplicado[1]).max(CERO));
     }
 
+    /** Días vencidos por movimiento con capital o intereses pendientes. */
+    public java.util.Map<Integer, Long> consultarAtrasos(Integer cuentaId, LocalDate hoy) {
+        return tx.runInTx(em -> {
+            var resultado = new java.util.HashMap<Integer, Long>();
+            CuentaCorriente cuenta = em.getReference(CuentaCorriente.class, cuentaId);
+            for (Deuda deuda : deudas(em, cuenta)) {
+                long dias = diasAtraso(deuda, hoy);
+                if (dias > 0) resultado.put(deuda.movimiento().getIdMovimiento(), dias);
+            }
+            return resultado;
+        });
+    }
+
+    private static long diasAtraso(Deuda deuda, LocalDate hoy) {
+        if (deuda == null || (deuda.capital().signum() <= 0 && deuda.interes().signum() <= 0)) return 0;
+        return Math.max(0, ChronoUnit.DAYS.between(deuda.movimiento().getFechaVencimiento(), hoy));
+    }
+
     public record DetalleMovimiento(Integer id, LocalDate fecha, String tipo, String descripcion,
             BigDecimal monto, LocalDate vencimiento, BigDecimal capitalPendiente,
             long diasAtraso, String medioPago, boolean comprobante) {}
@@ -208,9 +226,7 @@ public final class MoraCuentaCorrienteService {
                     && movimiento.getCapitalFinanciado().signum() > 0) {
                 Deuda deuda = revertido ? null : calcularDeuda(em, movimiento);
                 capital = deuda == null ? CERO : deuda.capital();
-                if (deuda != null && (capital.signum() > 0 || deuda.interes().signum() > 0)) {
-                    atraso = Math.max(0, ChronoUnit.DAYS.between(vence, hoy));
-                }
+                atraso = diasAtraso(deuda, hoy);
             }
             String descripcion = java.util.Objects.toString(movimiento.getDescripcion(), "");
             boolean esCredito = movimiento.getTipoMovimiento() == CuentaCorrienteMovimiento.TipoMovimiento.CREDITO;
