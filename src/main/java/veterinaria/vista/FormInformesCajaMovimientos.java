@@ -639,23 +639,15 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
             Recibo r = m.getRecibo();
             String recibo = (r != null && r.getIdRecibo() != null) ? ("Recibo N.º " + r.getIdRecibo()) : "-";
 
-            String desc = informativoCC
-                    ? "Venta a Cuenta Corriente - " + recibo
-                    : normalizarDescripcion(safe(m.getDescripcion()), r);
+            Recibo detalle = null;
             if (r != null && r.getIdRecibo() != null) {
                 try {
-                    Recibo detalle = reciboDAO.obtenerReciboConDetalles(r.getIdRecibo());
-                    if (detalle != null && detalle.getCliente() != null && detalle.getCliente().getPersona() != null) {
-                        Persona persona = detalle.getCliente().getPersona();
-                        String nombreCliente = (safe(persona.getNombre()) + " " + safe(persona.getApellido())).trim();
-                        if (!nombreCliente.isEmpty() && !desc.contains(nombreCliente)) {
-                            desc += " - Cliente: " + nombreCliente;
-                        }
-                    }
+                    detalle = reciboDAO.obtenerReciboConDetalles(r.getIdRecibo());
                 } catch (Exception ex) {
                     AppLog.warn(FormInformesCajaMovimientos.class, "No se pudo recuperar el cliente del recibo para el informe de caja", ex);
                 }
             }
+            String desc = descripcionMovimiento(m, detalle, informativoCC);
 
             desc = agregarClienteCuentaCorriente(desc);
 
@@ -725,12 +717,13 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         sb.append("Monto: $ ").append(formatMoney(mov.getMonto())).append("\n");
         sb.append("Usuario (movimiento): ").append(nombreUsuario(mov.getUsuario())).append("\n");
         sb.append("Método (movimiento): ").append(mov.getMetodoPago() != null ? safe(mov.getMetodoPago().getNombre()) : "N/A").append("\n");
-        sb.append("Descripción: ").append(safe(mov.getDescripcion())).append("\n");
+        Recibo recibo = mov.getRecibo();
+        Long idRecibo = recibo == null ? null : recibo.getIdRecibo();
+        Recibo reciboDet = idRecibo == null ? null : reciboDAO.obtenerReciboConDetalles(idRecibo);
+        sb.append("Descripción: ").append(descripcionMovimiento(mov, reciboDet, false)).append("\n");
 
         // Si hay recibo asociado, mostrar detalle de la operación (venta/devolución)
-        if (mov.getRecibo() != null && mov.getRecibo().getIdRecibo() != null) {
-            Long idRecibo = mov.getRecibo().getIdRecibo();
-            Recibo reciboDet = reciboDAO.obtenerReciboConDetalles(idRecibo);
+        if (idRecibo != null) {
             sb.append("\n");
             sb.append("==============================\n");
             sb.append("Detalle de Recibo #").append(idRecibo).append("\n");
@@ -997,27 +990,31 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         }
     }
 
-    private static String normalizarDescripcion(String descripcion, Recibo recibo) {
-        if (recibo != null && recibo.getIdRecibo() != null && descripcion != null
-                && descripcion.toLowerCase(java.util.Locale.ROOT).contains("venta")) {
-            String cliente = "Consumidor Final";
-            try {
-                // El recibo de la tabla puede estar desacoplado de Hibernate.
-                // No acceder a asociaciones LAZY sin sesión activa.
-                if (recibo.getCliente() != null
-                        && org.hibernate.Hibernate.isInitialized(recibo.getCliente())
-                        && org.hibernate.Hibernate.isInitialized(recibo.getCliente().getPersona())
-                        && recibo.getCliente().getPersona() != null) {
-                    Persona p = recibo.getCliente().getPersona();
-                    String nombre = (safe(p.getNombre()) + " " + safe(p.getApellido())).trim();
-                    if (!nombre.isEmpty()) cliente = nombre;
-                }
-            } catch (Exception ex) {
-                AppLog.warn(FormInformesCajaMovimientos.class, "No se pudo resolver cliente de venta", ex);
-            }
-            return "Venta a " + cliente + " - Recibo N.º " + recibo.getIdRecibo();
+    private static String descripcionMovimiento(CajaMovimiento movimiento, Recibo detalle,
+            boolean informativoCC) {
+        String descripcion = safe(movimiento.getDescripcion());
+        Recibo recibo = movimiento.getRecibo();
+        if (recibo == null || recibo.getIdRecibo() == null) {
+            return descripcion;
         }
-        return descripcion != null ? descripcion : "";
+
+        String comprobante = "Recibo N.º " + recibo.getIdRecibo();
+        String cliente = detalle == null || detalle.getCliente() == null ? "" : nombreCliente(detalle);
+        boolean clienteIdentificado = !cliente.isBlank() && !"-".equals(cliente);
+        if (informativoCC) {
+            return "Venta a Cuenta Corriente - " + comprobante
+                    + (clienteIdentificado ? " - Cliente: " + cliente : "");
+        }
+        if ((detalle != null && "Venta".equalsIgnoreCase(detalle.getTipo()))
+                || (detalle == null && descripcion.toLowerCase(java.util.Locale.ROOT).startsWith("venta"))) {
+            if (clienteIdentificado) return "Venta a " + cliente + " - " + comprobante;
+            if (detalle != null && detalle.getCliente() == null) {
+                return "Venta a Consumidor Final - " + comprobante;
+            }
+            return "Venta - " + comprobante;
+        }
+        return clienteIdentificado && !descripcion.contains(cliente)
+                ? descripcion + " - Cliente: " + cliente : descripcion;
     }
 
     private static String safe(String s) {
