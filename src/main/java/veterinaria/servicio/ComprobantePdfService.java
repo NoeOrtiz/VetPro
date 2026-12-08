@@ -24,8 +24,14 @@ public class ComprobantePdfService {
     }
 
     public File generarComprobanteCobroCuentaCorrientePdf(int idMovimiento) throws IOException {
-        return generarDelegado(ReporteTipo.CC_COBRO,
-                new ReporteRequest().put("idMovimiento", idMovimiento));
+        try {
+            return veterinaria.reportes.core.ReporteService.getInstance().generar(ReporteTipo.CC_COBRO,
+                    new ReporteRequest().put("idMovimiento", idMovimiento));
+        } catch (IOException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IOException(ex.getMessage(), ex);
+        }
     }
 
     public File generarHistorialTurnosPdf(

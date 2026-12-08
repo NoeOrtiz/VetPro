@@ -1,11 +1,8 @@
 package veterinaria.reportes.impl;
 
 import java.io.File;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 
 import veterinaria.entidad.Cliente;
 import veterinaria.entidad.CuentaCorriente;
@@ -32,7 +29,7 @@ public class CuentaCorrienteCobroPdfReporte extends AbstractPdfReporte {
 
     @Override
     protected String titulo() {
-        return "COMPROBANTE DE COBRO - CUENTA CORRIENTE";
+        return "COMPROBANTE DE COBRO";
     }
 
     @Override
@@ -58,47 +55,31 @@ public class CuentaCorrienteCobroPdfReporte extends AbstractPdfReporte {
         CuentaCorriente cc = mov.getCuentaCorriente();
         Cliente cli = cc != null ? cc.getCliente() : null;
 
-        float x = pdf.getMargin();
-        BigDecimal monto = mov.getMonto() != null ? mov.getMonto() : BigDecimal.ZERO;
+        UsuarioPdfPresentacion.seccion(pdf, "Cuenta corriente");
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{
+            {"Cliente", cli == null ? "" : nombreCliente(cli)},
+            {"Cuenta N.º", cc == null ? "" : safe(cc.getIdCuentaCorriente())},
+            {"Movimiento N.º", safe(mov.getIdMovimiento())},
+            {"Fecha del pago", mov.getFechaMovimiento() == null ? "" : mov.getFechaMovimiento().format(FECHA)}
+        }, 2);
 
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Movimiento #: " + safe(mov.getIdMovimiento()));
-        pdf.down(14f);
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Fecha: " + (mov.getFechaMovimiento() != null ? mov.getFechaMovimiento().format(FECHA) : ""));
-        pdf.down(14f);
+        UsuarioPdfPresentacion.seccion(pdf, "Detalle del cobro");
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{
+            {"Concepto", safe(mov.getDescripcion())}
+        }, 1);
 
-        if (cli != null) {
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(),
-                    "Cliente: " + nombreCliente(cli) + " (ID " + safe(cli.getIdCliente()) + ")");
-            pdf.down(14f);
-        }
-
-        if (cc != null) {
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Cuenta Corriente ID: " + safe(cc.getIdCuentaCorriente()));
-            pdf.down(14f);
-        }
-
-        pdf.down(8f);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, x, pdf.getY(), "Detalle");
-        pdf.down(16f);
-
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Concepto: " + safe(mov.getDescripcion()));
-        pdf.down(14f);
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Tipo: " + safe(mov.getTipoMovimiento() != null ? mov.getTipoMovimiento().name() : null));
-        pdf.down(14f);
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, x, pdf.getY(), "Monto: " + formatMoney(monto));
-        pdf.down(16f);
-
+        String monto = CuentaCorrienteListadoPdfReporte.importe(mov.getMonto());
+        String[][] importes;
         if (mov.getSaldoResultante() != null) {
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Saldo resultante: " + formatMoney(mov.getSaldoResultante()));
-            pdf.down(14f);
+            importes = new String[][]{{"Importe pagado", monto},
+                {"Saldo después del pago", CuentaCorrienteListadoPdfReporte.importe(mov.getSaldoResultante())}};
         } else if (cc != null && cc.getSaldoActual() != null) {
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Saldo actual: " + formatMoney(cc.getSaldoActual()));
-            pdf.down(14f);
+            importes = new String[][]{{"Importe pagado", monto},
+                {"Saldo actual", CuentaCorrienteListadoPdfReporte.importe(cc.getSaldoActual())}};
+        } else {
+            importes = new String[][]{{"Importe pagado", monto}};
         }
-
-        pdf.down(10f);
-        pdf.line();
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Comprobante generado por el sistema.");
+        UsuarioPdfPresentacion.campos(pdf, importes, importes.length, PdfStyle.TXT_BOLD_FONT);
     }
 
     private CuentaCorrienteMovimiento getMovimiento(ReporteRequest request) throws Exception {
@@ -149,14 +130,4 @@ public class CuentaCorrienteCobroPdfReporte extends AbstractPdfReporte {
         return value == null ? "" : String.valueOf(value);
     }
 
-    private static String formatMoney(BigDecimal value) {
-        try {
-            java.text.NumberFormat nf = java.text.NumberFormat.getNumberInstance(new java.util.Locale("es", "AR"));
-            nf.setMinimumFractionDigits(2);
-            nf.setMaximumFractionDigits(2);
-            return nf.format(value != null ? value : BigDecimal.ZERO);
-        } catch (Exception e) {
-            return String.valueOf(value != null ? value : BigDecimal.ZERO);
-        }
-    }
 }
