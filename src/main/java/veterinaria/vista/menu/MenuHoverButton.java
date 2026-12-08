@@ -23,10 +23,9 @@ public final class MenuHoverButton extends JButton {
 
     @Override
     protected void paintComponent(Graphics g) {
-        if (getModel().isSelected() || getModel().isRollover() || getModel().isPressed()) {
+        if (getModel().isRollover() || getModel().isPressed()) {
             Color color = UIManager.getColor(getModel().isPressed()
-                    ? "Menu.button.pressedBackground" : getModel().isSelected()
-                    ? "Menu.button.selectedBackground" : "Menu.button.hoverBackground");
+                    ? "Menu.button.pressedBackground" : "Menu.button.hoverBackground");
             if (color != null) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
@@ -44,5 +43,18 @@ public final class MenuHoverButton extends JButton {
         }
         // El texto/icono, foco y accesibilidad siguen siendo los de JButton.
         super.paintComponent(g);
+        if (getModel().isSelected()) {
+            Graphics2D indicador = (Graphics2D) g.create();
+            try {
+                indicador.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON);
+                Color verde = UIManager.getColor("App.brandColor");
+                indicador.setColor(verde == null ? new Color(132, 191, 78) : verde);
+                int x = getComponentOrientation().isLeftToRight() ? 3 : getWidth() - 6;
+                indicador.fillRoundRect(x, (getHeight() - 14) / 2, 3, 14, 3, 3);
+            } finally {
+                indicador.dispose();
+            }
+        }
     }
 }
