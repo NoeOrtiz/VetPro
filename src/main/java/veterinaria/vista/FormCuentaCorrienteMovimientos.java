@@ -175,6 +175,19 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
         controles.add(filtros, BorderLayout.CENTER);
         jpMovimientos.add(controles, BorderLayout.NORTH);
         tableMovimientosCC.getColumnModel().getColumn(2).setPreferredWidth(305);
+        var columnaAtraso = tableMovimientosCC.getColumnModel().getColumn(7);
+        columnaAtraso.setMinWidth(105);
+        columnaAtraso.setPreferredWidth(115);
+        columnaAtraso.setCellRenderer(new veterinaria.vista.table.TableGradientCell() {
+            @Override
+            public Component getTableCellRendererComponent(JTable tabla, Object valor,
+                    boolean seleccionada, boolean foco, int fila, int columna) {
+                super.getTableCellRendererComponent(tabla, valor, seleccionada, foco, fila, columna);
+                setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+                setText(valor == null ? "—" : valor.toString());
+                return this;
+            }
+        });
         var alturaDescripcion = EstiloHibrido.envolverColumna(tableMovimientosCC, 2);
         PaginacionTablas movimientos = new PaginacionTablas(tableMovimientosCC, new JTextField(), 12);
         instalarTablaPaginada(jpMovimientos, scroll1, movimientos);
@@ -344,15 +357,10 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
     /** Historial descendente: primero el movimiento más reciente. */
     private String descripcionConVencimiento(CuentaCorrienteMovimiento movimiento) {
-        return descripcionConVencimiento(movimiento, 0);
-    }
-
-    private String descripcionConVencimiento(CuentaCorrienteMovimiento movimiento, long dias) {
         String descripcion = java.util.Objects.toString(movimiento.getDescripcion(), "");
         return movimiento.getFechaVencimiento() == null ? descripcion
                 : descripcion + " · Vence: " + movimiento.getFechaVencimiento()
-                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                        + (dias == 0 ? "" : " · " + dias + (dias == 1 ? " día de atraso" : " días de atraso"));
+                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     }
 
     private void ordenarMovimientosRecientesPrimero(List<CuentaCorrienteMovimiento> movimientos) {
@@ -670,14 +678,14 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
 
             },
             new String [] {
-                "Seleccionar", "Movimiento", "Descripción", "Fecha", "Tipo de Transacción", "Monto", "Saldo Resultante"
+                "Seleccionar", "Movimiento", "Descripción", "Fecha", "Tipo de Transacción", "Monto", "Saldo Resultante", "Días de atraso"
             }
         ) {
             Class[] types = new Class [] {
-                java.lang.Boolean.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class
+                java.lang.Boolean.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Long.class
             };
             boolean[] canEdit = new boolean [] {
-                true, false, false, false, false, false, false
+                true, false, false, false, false, false, false, false
             };
 
             public Class getColumnClass(int columnIndex) {
@@ -1199,7 +1207,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                     movimiento.getFechaMovimiento(),
                     movimiento.getTipoMovimiento(),
                     movimiento.getMonto(),
-                    "", // saldo por fila oculto; el saldo total se calcula con SUM(CREDITO) - SUM(DEBITO)
+                    "", null, // saldo por fila oculto; el saldo total se calcula con SUM(CREDITO) - SUM(DEBITO)
                 };
                 modeloMovimientos.addRow(fila);
             }
@@ -1289,12 +1297,11 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                         Object[] fila = new Object[]{
                             false,
                             movimiento.getIdMovimiento(),
-                            descripcionConVencimiento(movimiento,
-                                    atrasos.getOrDefault(movimiento.getIdMovimiento(), 0L)),
+                            descripcionConVencimiento(movimiento),
                             movimiento.getFechaMovimiento(),
                             movimiento.getTipoMovimiento(),
                             movimiento.getMonto(),
-                            "",};
+                            "", atrasos.get(movimiento.getIdMovimiento())};
                         modeloMovimientos.addRow(fila);
                     }
 
@@ -1338,7 +1345,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
             return null;
         }
         return new Object[]{false, "—", "Saldo inicial de la cuenta", fecha,
-            "Apertura", cuenta.getSaldoInicial(), ""};
+            "Apertura", cuenta.getSaldoInicial(), "", null};
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
