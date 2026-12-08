@@ -153,7 +153,7 @@ final class PanelInformePagosProveedores extends JPanel {
                     estado.setText("Se interrumpió la consulta de pagos.");
                 } catch (java.util.concurrent.ExecutionException ex) {
                     veterinaria.util.AppLog.warn(PanelInformePagosProveedores.class,
-                            "No se pudieron consultar los pagos a proveedores", ex.getCause());
+                            "No se pudieron consultar los pagos a proveedores", ex);
                     estado.setText("No se pudieron consultar los pagos a proveedores.");
                 } finally {
                     buscar.setEnabled(true);
