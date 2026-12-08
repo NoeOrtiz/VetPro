@@ -54,6 +54,12 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
     private final javax.swing.JTextField busquedaPaginador = new javax.swing.JTextField();
     private boolean ajustandoSeleccionMovimientos;
     private boolean ajusteAlturasPendiente;
+    private final javax.swing.JComboBox<String> filtroMedio = new javax.swing.JComboBox<>(new String[]{"Todos"});
+    private final javax.swing.JComboBox<String> filtroAlcance = new javax.swing.JComboBox<>(
+            new String[]{"Todos", "Afecta efectivo", "No afecta efectivo"});
+    private final javax.swing.JComboBox<String> filtroOrigen = new javax.swing.JComboBox<>(
+            new String[]{"Todos", "Con recibo", "Sin recibo", "Ventas financiadas"});
+    private final javax.swing.JTextField txtNeto = new javax.swing.JTextField(11);
 
 
     public FormInformesCajaMovimientos() {
@@ -62,9 +68,10 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
 
         // textos más claros
         btnImprimir.setText("Imprimir movimiento");
-        btnImprimirLista.setText("Imprimir todos");
+        btnVer.setText("Ver detalle");
+        btnImprimirLista.setText("Imprimir listado");
         btnBuscarMovimientos.setText("Buscar");
-        lbInformeDeCreditosyDebitos.setText("Informe de Movimientos de Caja");
+        lbInformeDeCreditosyDebitos.setText("Movimientos y cobros");
 
         // Distribución adaptable: evita que los botones se recorten y elimina
         // el desplazamiento horizontal cuando la ventana es angosta.
@@ -127,8 +134,8 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         panelMovimientos.add(jpListaOperaciones, java.awt.BorderLayout.CENTER);
         panelMovimientos.add(jpBotonesTotalesInferior, java.awt.BorderLayout.SOUTH);
         javax.swing.JTabbedPane secciones = new javax.swing.JTabbedPane();
-        secciones.addTab("Movimientos de Caja", panelMovimientos);
-        secciones.addTab("Recibos de Venta", new PanelRecibosVenta());
+        secciones.addTab("Movimientos y cobros", panelMovimientos);
+        secciones.addTab("Ventas y recibos", new PanelRecibosVenta());
         // Al salir de Movimientos, no conservar una operación marcada al regresar.
         secciones.addChangeListener(e -> {
             if (secciones.getSelectedIndex() != 0) {
@@ -146,55 +153,70 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
     /** Sustituye las restricciones fijas del diseñador por una composición adaptable. */
     /** Layout flexible sin perder las fechas completas ni los separadores. */
     private void organizarPantalla() {
-        jdcFechaDesdeFiltro.setPreferredSize(new java.awt.Dimension(152, 28));
-        jdcFechaHastaFiltro.setPreferredSize(new java.awt.Dimension(152, 28));
-        jdcFechaDesdeFiltro.setMinimumSize(new java.awt.Dimension(152, 28));
-        jdcFechaHastaFiltro.setMinimumSize(new java.awt.Dimension(152, 28));
-        jcbTipoMovimiento.setPreferredSize(new java.awt.Dimension(150, 28));
+        jdcFechaDesdeFiltro.setDateFormatString("dd/MM/yyyy");
+        jdcFechaHastaFiltro.setDateFormatString("dd/MM/yyyy");
+        veterinaria.util.ui.EstiloHibrido.tituloPrincipal(lbInformeDeCreditosyDebitos);
+        veterinaria.util.ui.EstiloHibrido.titulos(lbListaDeOperaciones);
+        lbListaDeOperaciones.setText("Operaciones");
+        veterinaria.util.ui.EstiloHibrido.botonesPrimarios(btnBuscarMovimientos);
+        veterinaria.util.ui.EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscarMovimientos);
+        veterinaria.util.ui.EstiloHibrido.botonesSecundarios(btnVer, btnImprimir, btnImprimirLista);
 
         jpHeader.removeAll();
-        jpHeader.setLayout(new java.awt.BorderLayout(4, 6));
-        jpHeader.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 4, 12));
-        javax.swing.JPanel cabecera = new javax.swing.JPanel(new java.awt.BorderLayout(0, 7));
-        cabecera.add(lbInformeDeCreditosyDebitos, java.awt.BorderLayout.NORTH);
-        cabecera.add(jSeparator1, java.awt.BorderLayout.SOUTH);
-        jpHeader.add(cabecera, java.awt.BorderLayout.NORTH);
+        jpHeader.setLayout(new net.miginfocom.swing.MigLayout(
+                "insets 10 12 5 12, fillx, wrap", "[grow,fill]"));
+        jpHeader.add(lbInformeDeCreditosyDebitos);
+        javax.swing.JPanel periodo = panelFiltrosCaja();
+        periodo.add(lbTipoMovimiento, "split 2, flowy");
+        periodo.add(jcbTipoMovimiento, "h 32!, growx");
+        periodo.add(lbFechaDesde, "split 2, flowy");
+        periodo.add(jdcFechaDesdeFiltro, "h 32!, growx");
+        periodo.add(lbFechaHasta, "split 2, flowy");
+        periodo.add(jdcFechaHastaFiltro, "h 32!, growx");
+        jpHeader.add(periodo, "growx");
 
-        javax.swing.JPanel filtros = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 10, 4));
-        filtros.add(lbTipoMovimiento);
-        filtros.add(jcbTipoMovimiento);
-        filtros.add(lbFechaDesde);
-        filtros.add(jdcFechaDesdeFiltro);
-        filtros.add(lbFechaHasta);
-        filtros.add(jdcFechaHastaFiltro);
-        filtros.add(btnBuscarMovimientos);
-        jpHeader.add(filtros, java.awt.BorderLayout.CENTER);
-        javax.swing.JPanel acciones = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 2));
-        acciones.add(btnVer);
-        acciones.add(btnImprimir);
-        jpHeader.add(acciones, java.awt.BorderLayout.SOUTH);
+        javax.swing.JPanel filtros = panelFiltrosCaja();
+        filtros.add(new javax.swing.JLabel("Medio de pago:"), "split 2, flowy");
+        filtros.add(filtroMedio, "h 32!, growx");
+        filtros.add(new javax.swing.JLabel("Alcance:"), "split 2, flowy");
+        filtros.add(filtroAlcance, "h 32!, growx");
+        filtros.add(new javax.swing.JLabel("Origen:"), "split 2, flowy");
+        filtros.add(filtroOrigen, "h 32!, growx");
+        jpHeader.add(filtros, "growx");
+        jpHeader.add(btnBuscarMovimientos, "alignx right, h 34!");
 
         jpListaOperaciones.removeAll();
-        jpListaOperaciones.setLayout(new java.awt.BorderLayout(6, 6));
-        jpListaOperaciones.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 8, 4, 8));
-        javax.swing.JPanel titulo = new javax.swing.JPanel(new java.awt.BorderLayout(0, 5));
-        titulo.add(jSeparator2, java.awt.BorderLayout.NORTH);
-        javax.swing.JPanel encabezadoLista = new javax.swing.JPanel(new java.awt.BorderLayout());
-        encabezadoLista.add(lbListaDeOperaciones, java.awt.BorderLayout.WEST);
-        encabezadoLista.add(btnImprimirLista, java.awt.BorderLayout.EAST);
-        titulo.add(encabezadoLista, java.awt.BorderLayout.CENTER);
-        titulo.add(jSeparator3, java.awt.BorderLayout.SOUTH);
-        jpListaOperaciones.add(titulo, java.awt.BorderLayout.NORTH);
-        jpListaOperaciones.add(scroll1, java.awt.BorderLayout.CENTER);
-        scroll1.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        scroll1.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
-        tableCajaMovimientos.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        jpListaOperaciones.setLayout(new java.awt.BorderLayout(0, 6));
+        jpListaOperaciones.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 12, 4, 12));
+        javax.swing.JPanel operaciones = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, fillx", "[grow,fill][][][]"));
+        operaciones.add(lbListaDeOperaciones);
+        operaciones.add(btnVer, "h 32!");
+        operaciones.add(btnImprimir, "h 32!");
+        operaciones.add(btnImprimirLista, "h 32!");
+        jpListaOperaciones.add(operaciones, java.awt.BorderLayout.NORTH);
+        jpListaOperaciones.add(veterinaria.util.ui.EstiloHibrido.tablaRedondeada(scroll1), java.awt.BorderLayout.CENTER);
 
-        setLayout(new java.awt.BorderLayout(0, 4));
-        removeAll();
-        add(jpHeader, java.awt.BorderLayout.NORTH);
-        add(jpListaOperaciones, java.awt.BorderLayout.CENTER);
-        add(jpBotonesTotalesInferior, java.awt.BorderLayout.SOUTH);
+        jpBotonesTotalesInferior.removeAll();
+        jpBotonesTotalesInferior.setLayout(new net.miginfocom.swing.MigLayout(
+                "insets 4 12 8 12", "[][][][][][]"));
+        lbTotalVentas.setText("Ingresos:");
+        lbTotalCompras.setText("Egresos:");
+        jpBotonesTotalesInferior.add(lbTotalVentas);
+        jpBotonesTotalesInferior.add(txtVentas, "w 105:125");
+        jpBotonesTotalesInferior.add(lbTotalCompras);
+        jpBotonesTotalesInferior.add(txtCompras, "w 105:125");
+        jpBotonesTotalesInferior.add(new javax.swing.JLabel("Neto:"));
+        txtNeto.setEditable(false);
+        txtNeto.setFocusable(false);
+        jpBotonesTotalesInferior.add(txtNeto, "w 105:125");
+    }
+
+    private javax.swing.JPanel panelFiltrosCaja() {
+        javax.swing.JPanel panel = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 8 12, fillx, wrap 3", "[grow 1,fill][grow 1,fill][grow 1,fill]"));
+        panel.setBackground(tableCajaMovimientos.getBackground());
+        return panel;
     }
 
     private void initListeners() {
@@ -456,6 +478,7 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
      * se visualizan en los campos txtVentas (Créditos) y txtCompras (Débitos).
      */
     private void resetTotales() {
+        txtNeto.setText("$ " + formatMoney(BigDecimal.ZERO));
         if (txtVentas != null) {
             txtVentas.setText("$ " + formatMoney(BigDecimal.ZERO));
         }
@@ -478,6 +501,7 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
             movimientosActuales = new ArrayList<>(cajaMovimientoControlador.obtenerMovimientosFiltrados(tipo, desde, hasta));
             agregarEventosSesion(movimientosActuales, tipo, desde, hasta);
             agregarVentasCuentaCorrienteInformativas(movimientosActuales, tipo, desde, hasta);
+            aplicarFiltrosComplementarios(movimientosActuales);
             movimientosActuales.sort((a, b) -> {
                 Date fa = a.getFechaHora() != null ? a.getFechaHora() : a.getFecha();
                 Date fb = b.getFechaHora() != null ? b.getFechaHora() : b.getFecha();
@@ -495,6 +519,40 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         } catch (Exception ex) {
             showException("Error al buscar movimientos", ex);
         }
+    }
+
+    private void aplicarFiltrosComplementarios(List<CajaMovimiento> movimientos) {
+        String medioElegido = (String) filtroMedio.getSelectedItem();
+        java.util.Set<String> medios = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (CajaMovimiento movimiento : movimientos) {
+            String medio = medioInforme(movimiento);
+            if (!medio.isBlank()) medios.add(medio);
+        }
+        if (medioElegido != null && !"Todos".equals(medioElegido)) medios.add(medioElegido);
+        filtroMedio.removeAllItems();
+        filtroMedio.addItem("Todos");
+        medios.forEach(filtroMedio::addItem);
+        filtroMedio.setSelectedItem(medioElegido == null ? "Todos" : medioElegido);
+
+        int alcance = filtroAlcance.getSelectedIndex();
+        int origen = filtroOrigen.getSelectedIndex();
+        movimientos.removeIf(movimiento -> (medioElegido != null && !"Todos".equals(medioElegido)
+                        && !medioElegido.equalsIgnoreCase(medioInforme(movimiento)))
+                || (alcance == 1 && !movimiento.isAfectaEfectivo())
+                || (alcance == 2 && movimiento.isAfectaEfectivo())
+                || (origen == 1 && movimiento.getRecibo() == null)
+                || (origen == 2 && movimiento.getRecibo() != null)
+                || (origen == 3 && !esVentaFinanciada(movimiento)));
+    }
+
+    private static boolean esVentaFinanciada(CajaMovimiento movimiento) {
+        return movimiento.getIdMovimiento() != null && movimiento.getIdMovimiento() <= -1000000000L;
+    }
+
+    private static String medioInforme(CajaMovimiento movimiento) {
+        if (esVentaFinanciada(movimiento)) return "Cuenta Corriente";
+        MetodoPago medio = movimiento.getMetodoPago();
+        return medio == null ? "" : safe(medio.getNombre());
     }
 
     /**
@@ -674,6 +732,9 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
      * @param totalDebitos suma de movimientos tipo *DEBITO*
      */
     private void setTotales(BigDecimal totalCreditos, BigDecimal totalDebitos) {
+        BigDecimal ingresos = totalCreditos == null ? BigDecimal.ZERO : totalCreditos;
+        BigDecimal egresos = totalDebitos == null ? BigDecimal.ZERO : totalDebitos;
+        txtNeto.setText("$ " + formatMoney(ingresos.subtract(egresos)));
         if (txtVentas != null) {
             txtVentas.setText("$ " + formatMoney(totalCreditos != null ? totalCreditos : BigDecimal.ZERO));
         }
