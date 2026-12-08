@@ -370,13 +370,6 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                 && (movimiento.getFechaVencimiento() == null || movimiento.getCapitalFinanciado() == null);
     }
 
-    private String descripcionConVencimiento(CuentaCorrienteMovimiento movimiento) {
-        String descripcion = java.util.Objects.toString(movimiento.getDescripcion(), "");
-        return movimiento.getFechaVencimiento() == null ? descripcion
-                : descripcion + " · Vence: " + movimiento.getFechaVencimiento()
-                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-    }
-
     private void ordenarMovimientosRecientesPrimero(List<CuentaCorrienteMovimiento> movimientos) {
         movimientos.sort(java.util.Comparator
                 .comparing(CuentaCorrienteMovimiento::getFechaMovimiento,
@@ -1217,7 +1210,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                 Object[] fila = new Object[]{
                     false,
                     movimiento.getIdMovimiento(),
-                    descripcionConVencimiento(movimiento),
+                    java.util.Objects.toString(movimiento.getDescripcion(), ""),
                     movimiento.getFechaMovimiento(),
                     movimiento.getTipoMovimiento(),
                     movimiento.getMonto(),
@@ -1315,7 +1308,7 @@ public class FormCuentaCorrienteMovimientos extends javax.swing.JPanel {
                         Object[] fila = new Object[]{
                             false,
                             movimiento.getIdMovimiento(),
-                            descripcionConVencimiento(movimiento),
+                            java.util.Objects.toString(movimiento.getDescripcion(), ""),
                             movimiento.getFechaMovimiento(),
                             movimiento.getTipoMovimiento(),
                             movimiento.getMonto(),
