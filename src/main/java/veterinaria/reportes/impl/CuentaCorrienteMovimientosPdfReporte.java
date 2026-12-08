@@ -43,9 +43,17 @@ public class CuentaCorrienteMovimientosPdfReporte extends AbstractPdfReporte {
         String limite = request.get("limite", String.class);
         UsuarioPdfPresentacion.seccion(pdf, "Cuenta corriente");
         UsuarioPdfPresentacion.campos(pdf, new String[][]{
-            {"Cliente", cliente}, {"Cuenta", cuenta}, {"Saldo", importe(saldo)}, {"Límite", importe(limite)},
-            {"Filtros", filtros}
+            {"Cliente", cliente}, {"Cuenta", cuenta}
         }, 2);
+
+        if (filtros != null && !filtros.isBlank()) {
+            for (String linea : pdf.wrapText(veterinaria.reportes.pdf.PdfStyle.TXT_FONT, 9,
+                    "Filtros: " + filtros, pdf.getUsableWidth())) {
+                pdf.ensureSpace(15f);
+                pdf.text(veterinaria.reportes.pdf.PdfStyle.TXT_FONT, 9, pdf.getMargin(), pdf.getY(), linea);
+                pdf.down(14f);
+            }
+        }
 
         TableModel modelo = request.get("tabla", JTable.class).getModel();
         List<String[]> filas = new ArrayList<>();
@@ -56,5 +64,9 @@ public class CuentaCorrienteMovimientosPdfReporte extends AbstractPdfReporte {
         UsuarioPdfPresentacion.seccion(pdf, "Movimientos");
         UsuarioPdfPresentacion.tabla(pdf, new String[]{"Fecha", "Tipo", "Monto", "Descripción"},
                 new float[]{14, 14, 17, 55}, filas, () -> renderHeader(pdf, request));
+        pdf.down(8f);
+        UsuarioPdfPresentacion.campos(pdf, new String[][]{
+            {"Límite", importe(limite)}, {"Saldo", importe(saldo)}
+        }, 2);
     }
 }

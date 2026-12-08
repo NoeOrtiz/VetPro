@@ -11,7 +11,6 @@ import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.pdf.AbstractPdfReporte;
 import veterinaria.reportes.pdf.PdfDocument;
-import veterinaria.reportes.pdf.PdfStyle;
 
 public class CuentaCorrienteListadoPdfReporte extends AbstractPdfReporte {
 
@@ -40,14 +39,6 @@ public class CuentaCorrienteListadoPdfReporte extends AbstractPdfReporte {
 
     @Override
     protected void renderBody(PdfDocument pdf, ReporteRequest request) throws Exception {
-
-        String usuario = request.get("usuario", String.class);
-        String rol = request.get("rol", String.class);
-
-        if (usuario != null && !usuario.trim().isEmpty()) {
-            pdf.text(PdfStyle.TXT_FONT, 10, pdf.getMargin(), pdf.getY(), "Usuario: " + usuario + ((rol != null && !rol.trim().isEmpty()) ? " (" + rol + ")" : ""));
-            pdf.down(14f);
-        }
 
         JTable tabla = request.get("tabla", JTable.class);
         TableModel m = tabla.getModel();
