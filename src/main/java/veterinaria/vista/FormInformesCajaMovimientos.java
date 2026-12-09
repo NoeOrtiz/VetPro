@@ -160,11 +160,9 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         lbListaDeOperaciones.setText("Operaciones");
         veterinaria.util.ui.EstiloHibrido.botonesPrimarios(btnBuscarMovimientos);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscarMovimientos);
-        for (javax.swing.JButton boton : new javax.swing.JButton[]{btnVer, btnImprimir, btnImprimirLista}) {
-            boton.putClientProperty("FlatLaf.styleClass", "hibridoCancelar");
-        }
-        veterinaria.util.ui.EstiloHibrido.iconosBoton("ver_recibo.svg", btnVer);
-        veterinaria.util.ui.EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimir, btnImprimirLista);
+        estilizarAccionOperacion(btnVer, "ver_recibo.svg");
+        estilizarAccionOperacion(btnImprimir, "imprimir_recibo.svg");
+        estilizarAccionOperacion(btnImprimirLista, "imprimir_recibo.svg");
 
         jpHeader.removeAll();
         jpHeader.setLayout(new net.miginfocom.swing.MigLayout(
@@ -224,6 +222,19 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         txtNeto.setEditable(false);
         txtNeto.setFocusable(false);
         jpBotonesTotalesInferior.add(txtNeto, "w 105:125");
+    }
+
+    private void estilizarAccionOperacion(javax.swing.JButton boton, String archivoIcono) {
+        boton.putClientProperty("FlatLaf.style",
+                "arc: 10; background: #647480; foreground: #FFFFFF; "
+                + "hoverBackground: #71838F; pressedBackground: #536570; "
+                + "disabledBackground: #45525C; disabledText: #C2CBD1; margin: 4,12,4,12");
+        var icono = new com.formdev.flatlaf.extras.FlatSVGIcon("veterinaria/icon/svg/" + archivoIcono, 0.85f);
+        icono.setColorFilter(new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(
+                color -> boton.isEnabled() ? java.awt.Color.WHITE : new java.awt.Color(0xC2CBD1)));
+        boton.setIcon(icono);
+        boton.setDisabledIcon(icono);
+        boton.setIconTextGap(7);
     }
 
     private javax.swing.JPanel panelFiltrosCaja() {
