@@ -2,6 +2,7 @@ package veterinaria.reportes.core;
 
 public enum ReporteTipo {
     RECIBO_VENTA,
+    VENTAS_RECIBOS,
     COMPRA_RECEPCION,
     CC_COBRO,
     CC_MOVIMIENTOS,

@@ -41,7 +41,7 @@ public class PanelRecibosVenta extends JPanel {
     private final JDateChooser hasta = new JDateChooser();
     private final javax.swing.JComboBox<String> medio = new javax.swing.JComboBox<>(new String[]{"Todos"});
     private final JLabel resumen = new JLabel();
-    private final JButton btnDesglose = new JButton("Desglose por medio");
+    private final JButton btnDesglose = new JButton("Desglose por medio de pago");
     private final JButton btnExportar = new JButton("Exportar informe");
     private String desglose = "";
     private final JTextField buscar = new JTextField(25);
@@ -94,15 +94,30 @@ public class PanelRecibosVenta extends JPanel {
         btnPagos.setEnabled(false);
         tabla.getSelectionModel().addListSelectionListener(e -> btnPagos.setEnabled(tabla.getSelectedRow() >= 0));
         btnPagos.addActionListener(e -> verPagos());
-        EstiloHibrido.botonesSecundarios(btnExportar);
+        JButton btnDevolucion = new JButton("Registrar devolución");
+        EstiloHibrido.estilizarAccionOperacion(btnDevolucion, "devolucion.svg");
+        btnDevolucion.setEnabled(false);
+        var rol = veterinaria.util.SesionUsuario.getInstancia().getRol();
+        btnDevolucion.setVisible(rol != null && "Administrador".equalsIgnoreCase(rol.getNombreRol()));
+        btnDevolucion.setToolTipText("Registro de devoluciones pendiente de integración");
+        EstiloHibrido.estilizarAccionOperacion(btnExportar, "exportar.svg");
         btnExportar.setEnabled(false);
         btnExportar.addActionListener(e -> exportarInforme());
-        EstiloHibrido.alturaAcciones(btnPagos, btnVer, btnExportar, btnBuscar);
+        EstiloHibrido.estilizarAccionOperacion(btnDesglose, "ver_recibo.svg");
+        btnDesglose.setEnabled(false);
+        btnDesglose.addActionListener(e -> mostrarDesglose());
+        EstiloHibrido.alturaAcciones(btnDesglose, btnPagos, btnVer, btnDevolucion, btnExportar, btnBuscar);
         acciones.add(btnPagos);
         acciones.add(btnVer);
+        acciones.add(btnDevolucion);
         acciones.add(btnExportar);
         acciones.add(btnBuscar);
-        encabezado.add(acciones, "growx");
+        JPanel barra = new JPanel(new BorderLayout(8, 0));
+        JPanel accionesIzquierda = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+        accionesIzquierda.add(btnDesglose);
+        barra.add(accionesIzquierda, BorderLayout.WEST);
+        barra.add(acciones, BorderLayout.EAST);
+        encabezado.add(barra, "growx");
         add(encabezado, BorderLayout.NORTH);
 
         tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
@@ -141,10 +156,6 @@ public class PanelRecibosVenta extends JPanel {
         resumen.setText("Ventas: 0");
         JPanel resumenPie = new JPanel(new BorderLayout(6, 0));
         resumenPie.add(resumen, BorderLayout.CENTER);
-        EstiloHibrido.botonesSecundarios(btnDesglose);
-        btnDesglose.setEnabled(false);
-        btnDesglose.addActionListener(e -> mostrarDetalle("Desglose por medio", desglose));
-        resumenPie.add(btnDesglose, BorderLayout.EAST);
         pie.add(resumenPie, BorderLayout.SOUTH);
         listado.add(pie, BorderLayout.SOUTH);
         add(listado, BorderLayout.CENTER);
@@ -331,38 +342,132 @@ public class PanelRecibosVenta extends JPanel {
         String numero = modelo.getValueAt(fila, 1).toString();
         try {
             var recibo = reciboDAO.obtenerReciboConDetalles(Long.parseLong(numero.substring(3)));
-            StringBuilder detalle = new StringBuilder(numero).append(" — ")
-                    .append(modelo.getValueAt(fila, 3)).append('\n')
-                    .append("Total de venta: ").append(modelo.getValueAt(fila, 4)).append("\n\n");
+            if (recibo == null) throw new IllegalStateException("Recibo no encontrado");
+            JPanel contenido = new JPanel(new MigLayout("insets 16, fillx, wrap 1", "[grow,fill]"));
+            contenido.add(new JLabel("Recibo   " + numero));
+            JLabel total = new JLabel(modelo.getValueAt(fila, 4).toString());
+            total.setFont(total.getFont().deriveFont(java.awt.Font.BOLD, total.getFont().getSize2D() + 8f));
+            contenido.add(total);
+            contenido.add(new JLabel(modelo.getValueAt(fila, 2) + " — " + modelo.getValueAt(fila, 3)));
+            JPanel pagos = tarjeta("Medios de pago");
             if (recibo.getMetodosPago() != null && !recibo.getMetodosPago().isEmpty()) {
+                pagos.add(new JLabel("Medio"));
+                pagos.add(new JLabel("Importe"), "right");
+                pagos.add(new JLabel("Detalle"), "wrap");
                 for (var pago : recibo.getMetodosPago()) {
-                    detalle.append(pago.getMetodoPago() == null ? "Sin medio" : pago.getMetodoPago().getNombre())
-                            .append(": ").append(moneda(pago.getMonto())).append('\n');
-                    if (pago.getReferencia() != null && !pago.getReferencia().isBlank()) {
-                        detalle.append("  ").append(pago.getReferencia()).append('\n');
-                    }
+                    pagos.add(texto(pago.getMetodoPago() == null ? "Sin medio" : pago.getMetodoPago().getNombre()), "wmin 0");
+                    pagos.add(new JLabel(moneda(pago.getMonto())), "right");
+                    pagos.add(texto(pago.getReferencia() == null || pago.getReferencia().isBlank()
+                            ? "—" : pago.getReferencia()), "growx, wmin 0, wrap");
                 }
             } else {
-                detalle.append("Sin cobros registrados al emitir el recibo.\n");
+                pagos.add(new JLabel("Sin cobros registrados al emitir el recibo."), "span 3, wrap");
             }
-            detalle.append("\nCargado a cuenta corriente al vender: ").append(modelo.getValueAt(fila, 7));
-            mostrarDetalle("Pagos del recibo", detalle.toString());
+            if (!moneda(BigDecimal.ZERO).equals(modelo.getValueAt(fila, 7))) {
+                pagos.add(new JLabel("Cuenta corriente"), "gaptop 8");
+                pagos.add(new JLabel(modelo.getValueAt(fila, 7).toString()), "right");
+                pagos.add(new JLabel("Cargado al emitir el recibo"), "wrap");
+            }
+            contenido.add(pagos, "gaptop 10");
+            mostrarDetalle("Pagos del recibo", contenido);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudieron consultar los pagos del recibo.",
                     "Ventas y recibos", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private void mostrarDetalle(String titulo, String texto) {
-        javax.swing.JTextArea area = new javax.swing.JTextArea(texto, 9, 56);
+    private JPanel tarjeta(String titulo) {
+        JPanel tarjeta = new JPanel(new MigLayout("insets 12 14, fillx", "[grow,fill][right][grow,fill]"));
+        tarjeta.setBackground(tabla.getBackground());
+        JLabel etiqueta = new JLabel(titulo);
+        EstiloHibrido.titulos(etiqueta);
+        tarjeta.add(etiqueta, "span 3, wrap, gapbottom 6");
+        return tarjeta;
+    }
+
+    private static javax.swing.JTextArea texto(String texto) {
+        javax.swing.JTextArea area = new javax.swing.JTextArea(texto);
+        area.setFont(javax.swing.UIManager.getFont("Label.font"));
         area.setEditable(false);
+        area.setOpaque(false);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
-        area.setCaretPosition(0);
-        JOptionPane.showMessageDialog(this, new JScrollPane(area), titulo, JOptionPane.PLAIN_MESSAGE);
+        return area;
+    }
+
+    private void mostrarDesglose() {
+        JPanel contenido = new JPanel(new MigLayout("insets 16, fillx, wrap 1", "[grow,fill]"));
+        JPanel tarjeta = tarjeta("Medios de pago");
+        tarjeta.add(texto(desglose), "span 3, growx, wmin 0");
+        contenido.add(tarjeta);
+        mostrarDetalle("Desglose por medio de pago", contenido);
+    }
+
+    private void mostrarDetalle(String titulo, JPanel contenido) {
+        javax.swing.JDialog dialogo = new javax.swing.JDialog(SwingUtilities.getWindowAncestor(this),
+                titulo, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(javax.swing.JDialog.DISPOSE_ON_CLOSE);
+        JScrollPane desplazamiento = new JScrollPane(contenido);
+        desplazamiento.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        desplazamiento.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        dialogo.add(desplazamiento, BorderLayout.CENTER);
+        JButton cerrar = new JButton("Cerrar");
+        EstiloHibrido.botonesPrimarios(cerrar);
+        cerrar.addActionListener(e -> dialogo.dispose());
+        dialogo.getRootPane().setDefaultButton(cerrar);
+        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 16, 12));
+        acciones.add(cerrar);
+        dialogo.add(acciones, BorderLayout.SOUTH);
+        int ancho = Math.min(710, Math.max(460, getWidth() - 40));
+        contenido.setSize(ancho - 24, 0);
+        desplazamiento.setPreferredSize(new java.awt.Dimension(ancho,
+                Math.min(380, Math.max(170, contenido.getPreferredSize().height + 18))));
+        dialogo.pack();
+        dialogo.setLocationRelativeTo(this);
+        dialogo.setVisible(true);
     }
 
     private void exportarInforme() {
+        if (modelo.getRowCount() == 0) return;
+        var formato = veterinaria.reportes.pdf.ReporteSelectorUtil.solicitarFormato(this);
+        if (formato == null) return;
+        if (formato == veterinaria.reportes.pdf.ReporteSelectorUtil.Formato.PDF) {
+            try {
+                var solicitud = new veterinaria.reportes.core.ReporteRequest()
+                        .put("columnas", columnasInforme())
+                        .put("filas", filasInforme())
+                        .put("resumen", desglose);
+                File archivo = veterinaria.reportes.core.ReporteService.getInstance().generar(
+                        veterinaria.reportes.core.ReporteTipo.VENTAS_RECIBOS, solicitud);
+                pdfService.abrirArchivo(archivo);
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "No se pudo generar el PDF: " + ex.getMessage(),
+                        "Ventas y recibos", JOptionPane.ERROR_MESSAGE);
+            }
+            return;
+        }
+        exportarExcel();
+    }
+
+    private String[] columnasInforme() {
+        String[] columnas = new String[modelo.getColumnCount() - 1];
+        for (int c = 1; c < modelo.getColumnCount(); c++) {
+            columnas[c - 1] = tabla.getColumnModel().getColumn(c).getHeaderValue().toString();
+        }
+        return columnas;
+    }
+
+    private String[][] filasInforme() {
+        String[][] filas = new String[modelo.getRowCount()][modelo.getColumnCount() - 1];
+        for (int f = 0; f < filas.length; f++) {
+            for (int c = 0; c < filas[f].length; c++) {
+                filas[f][c] = modelo.getValueAt(f, c + 1).toString();
+            }
+        }
+        return filas;
+    }
+
+    private void exportarExcel() {
         if (modelo.getRowCount() == 0) return;
         javax.swing.JFileChooser selector = new javax.swing.JFileChooser();
         selector.setDialogTitle("Exportar ventas y recibos a Excel");
@@ -378,9 +483,19 @@ public class PanelRecibosVenta extends JPanel {
         try (var libro = new org.apache.poi.hssf.usermodel.HSSFWorkbook()) {
             var hoja = libro.createSheet("Ventas y recibos");
             var encabezado = hoja.createRow(0);
-            for (int c = 1; c < modelo.getColumnCount(); c++) {
-                encabezado.createCell(c - 1).setCellValue(modelo.getColumnName(c));
+            var estiloEncabezado = libro.createCellStyle();
+            var negrita = libro.createFont();
+            negrita.setBold(true);
+            estiloEncabezado.setFont(negrita);
+            String[] columnas = columnasInforme();
+            for (int c = 0; c < columnas.length; c++) {
+                var celda = encabezado.createCell(c);
+                celda.setCellValue(columnas[c]);
+                celda.setCellStyle(estiloEncabezado);
             }
+            hoja.createFreezePane(0, 1);
+            hoja.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(
+                    0, modelo.getRowCount(), 0, columnas.length - 1));
             var formato = libro.createCellStyle();
             formato.setDataFormat(libro.createDataFormat().getFormat("#,##0.00"));
             for (int f = 0; f < modelo.getRowCount(); f++) {
@@ -397,6 +512,12 @@ public class PanelRecibosVenta extends JPanel {
                 }
             }
             for (int c = 0; c < encabezado.getLastCellNum(); c++) hoja.autoSizeColumn(c);
+            var hojaResumen = libro.createSheet("Resumen");
+            int indice = 0;
+            for (String linea : desglose.split("\\R")) {
+                hojaResumen.createRow(indice++).createCell(0).setCellValue(linea);
+            }
+            hojaResumen.autoSizeColumn(0);
             try (var salida = java.nio.file.Files.newOutputStream(archivo.toPath())) {
                 libro.write(salida);
             }

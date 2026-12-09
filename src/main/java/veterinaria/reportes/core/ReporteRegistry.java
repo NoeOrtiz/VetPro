@@ -17,6 +17,7 @@ public class ReporteRegistry {
     public ReporteRegistry() {
         // === CONFIGURACIÓN DE REPORTES PDF ===
         registrar(ReporteSelectorUtil.Formato.PDF, new ReciboVentaPdfReporte());
+        registrar(ReporteSelectorUtil.Formato.PDF, new VentasRecibosPdfReporte());
         registrar(ReporteSelectorUtil.Formato.PDF, new CuentaCorrienteCobroPdfReporte());
         registrar(ReporteSelectorUtil.Formato.PDF, new CuentaCorrienteMovimientosPdfReporte());
         registrar(ReporteSelectorUtil.Formato.PDF, new CuentaCorrienteListadoPdfReporte());
