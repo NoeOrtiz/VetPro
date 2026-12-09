@@ -3,6 +3,7 @@ package veterinaria.persistencia;
 
 import javax.persistence.EntityManager;
 import java.util.List;
+import java.math.BigDecimal;
 import veterinaria.entidad.Recibo;
 import veterinaria.entidad.ReciboMetodoPago;
 import veterinaria.entidad.ReciboProductos;
@@ -102,6 +103,36 @@ public class ReciboDAO {
      * Consulta histórica de recibos. Proyección de solo lectura para evitar
      * asociaciones LAZY y no modificar registros de ventas.
      */
+    public List<Object[]> importesPagadosPorRecibo(List<Long> recibos) {
+        if (recibos.isEmpty()) return List.of();
+        EntityManager em = getEntityManager();
+        try {
+            return em.createQuery("SELECT p.recibo.idRecibo, p.metodoPago.nombre, SUM(p.monto) "
+                    + "FROM ReciboMetodoPago p WHERE p.recibo.idRecibo IN :ids "
+                    + "GROUP BY p.recibo.idRecibo, p.metodoPago.nombre", Object[].class)
+                    .setParameter("ids", recibos).getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
+    public java.util.Map<Long, BigDecimal> importesFinanciadosPorRecibo(List<Long> recibos) {
+        if (recibos.isEmpty()) return java.util.Map.of();
+        EntityManager em = getEntityManager();
+        try {
+            java.util.Map<Long, BigDecimal> importes = new java.util.HashMap<>();
+            em.createQuery("SELECT m.recibo.idRecibo, SUM(m.monto) FROM CuentaCorrienteMovimiento m "
+                    + "WHERE m.recibo.idRecibo IN :ids AND m.tipoMovimiento = :tipo "
+                    + "GROUP BY m.recibo.idRecibo", Object[].class)
+                    .setParameter("ids", recibos)
+                    .setParameter("tipo", veterinaria.entidad.CuentaCorrienteMovimiento.TipoMovimiento.DEBITO)
+                    .getResultList().forEach(fila -> importes.put((Long) fila[0], (BigDecimal) fila[1]));
+            return importes;
+        } finally {
+            em.close();
+        }
+    }
+
     public List<Object[]> buscarRecibos(String texto) {
         return buscarRecibos(texto, null, null, null);
     }
@@ -128,7 +159,9 @@ public class ReciboDAO {
                 jpql += "AND r.idRecibo = :id ";
             } else if (!filtro.isEmpty()) {
                 jpql += "AND (LOWER(COALESCE(p.nombre, '')) LIKE :texto "
-                        + "OR LOWER(COALESCE(p.apellido, '')) LIKE :texto) ";
+                        + "OR LOWER(COALESCE(p.apellido, '')) LIKE :texto "
+                        + "OR LOWER(CONCAT(CONCAT(COALESCE(p.nombre, ''), ' '), COALESCE(p.apellido, ''))) LIKE :texto "
+                        + "OR (r.cliente IS NULL AND :textoFinal LIKE :texto)) ";
             }
             if (inicio != null) jpql += "AND r.fecha >= :inicio ";
             if (finExclusivo != null) jpql += "AND r.fecha < :fin ";
@@ -139,7 +172,10 @@ public class ReciboDAO {
             jpql += "ORDER BY r.fecha DESC, r.idRecibo DESC";
             javax.persistence.TypedQuery<Object[]> query = em.createQuery(jpql, Object[].class);
             if (id != null) query.setParameter("id", id);
-            else if (!filtro.isEmpty()) query.setParameter("texto", "%" + filtro + "%");
+            else if (!filtro.isEmpty()) {
+                query.setParameter("texto", "%" + filtro + "%");
+                query.setParameter("textoFinal", "consumidor final");
+            }
             if (inicio != null) query.setParameter("inicio", inicio);
             if (finExclusivo != null) query.setParameter("fin", finExclusivo);
             if (medio != null) query.setParameter("medio", medio);

@@ -40,9 +40,10 @@ public class PanelRecibosVenta extends JPanel {
     private final JDateChooser desde = new JDateChooser();
     private final JDateChooser hasta = new JDateChooser();
     private final javax.swing.JComboBox<String> medio = new javax.swing.JComboBox<>(new String[]{"Todos"});
+    private final JLabel resumen = new JLabel();
     private final JTextField buscar = new JTextField(25);
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new Object[]{"Seleccionar", "Recibo", "Fecha", "Cliente", "Importe total"}, 0) {
+            new Object[]{"Seleccionar", "Recibo", "Fecha", "Cliente", "Total venta", "Medios de pago", "Cobrado", "Financiado"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return column == 0; }
         @Override public Class<?> getColumnClass(int column) {
             return column == 0 ? Boolean.class : String.class;
@@ -96,8 +97,9 @@ public class PanelRecibosVenta extends JPanel {
         tabla.setFillsViewportHeight(true);
         tabla.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         tabla.getTableHeader().setReorderingAllowed(false);
-        tabla.getColumnModel().getColumn(0).setPreferredWidth(85);
-        tabla.getColumnModel().getColumn(0).setMaxWidth(110);
+        int[] anchos = {102, 100, 126, 206, 112, 170, 112, 112};
+        for (int i = 0; i < anchos.length; i++) tabla.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
+        tabla.getColumnModel().getColumn(0).setMinWidth(102);
         // Mantener el degradado horizontal original de VetPRO.
         // Un renderer compartido permite que la transición sea continua
         // desde la primera hasta la última columna, sin repetir el color.
@@ -107,14 +109,25 @@ public class PanelRecibosVenta extends JPanel {
             tabla.getColumnModel().getColumn(columna).setCellRenderer(degradado);
         }
 
+        var anchoImporte = tabla.getColumnModel().getColumn(6);
+        anchoImporte.setMinWidth(115);
+        var altoCliente = EstiloHibrido.envolverColumna(tabla, 3);
+        var altoMedios = EstiloHibrido.envolverColumna(tabla, 5);
         JPanel listado = new JPanel(new BorderLayout(0, 6));
         listado.add(new JScrollPane(tabla,
                 JScrollPane.VERTICAL_SCROLLBAR_NEVER,
                 JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED), BorderLayout.CENTER);
-        // La búsqueda y la paginación utilizan el mismo campo: filtro inmediato.
-        paginacion = new PaginacionTablas(tabla, buscar, 15, 1, 2, 3, 4);
+        paginacion = new PaginacionTablas(tabla, new JTextField(), 15);
         paginacion.activarTamanoAdaptable();
-        listado.add(paginacion.getControles(), BorderLayout.SOUTH);
+        paginacion.preservarRenderizadoresPersonalizados();
+        paginacion.activarFilasMultilinea(fila -> Math.max(altoCliente.applyAsInt(fila), altoMedios.applyAsInt(fila)));
+        JPanel pie = new JPanel(new BorderLayout(0, 5));
+        pie.add(paginacion.getControles(), BorderLayout.NORTH);
+        resumen.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        EstiloHibrido.titulos(resumen);
+        resumen.setText("Ventas: 0");
+        pie.add(resumen, BorderLayout.SOUTH);
+        listado.add(pie, BorderLayout.SOUTH);
         add(listado, BorderLayout.CENTER);
 
         // La casilla y el resaltado de JTable representan una única selección.
@@ -172,6 +185,7 @@ public class PanelRecibosVenta extends JPanel {
             }
         });
         btnBuscar.addActionListener(e -> cargar());
+        buscar.addActionListener(e -> cargar());
         SwingUtilities.invokeLater(() -> {
             try {
                 new veterinaria.controlador.MetodoPagoControlador().obtenerTodosLosMetodosPago().stream()
@@ -213,26 +227,59 @@ public class PanelRecibosVenta extends JPanel {
                 return;
             }
             String seleccionado = (String) medio.getSelectedItem();
-            List<Object[]> filas = reciboDAO.buscarRecibos("", inicio, fin,
-                    "Todos".equals(seleccionado) ? null : seleccionado);
+            String filtroMedio = "Todos".equals(seleccionado) ? null : seleccionado;
+            List<Object[]> filas = reciboDAO.buscarRecibos(buscar.getText(), inicio, fin, filtroMedio);
+            List<Long> ids = filas.stream().map(fila -> ((Number) fila[0]).longValue()).toList();
+            var financiacion = reciboDAO.importesFinanciadosPorRecibo(ids);
+            java.util.Map<Long, java.util.Map<String, BigDecimal>> pagos = new java.util.HashMap<>();
+            for (Object[] pago : reciboDAO.importesPagadosPorRecibo(ids)) {
+                pagos.computeIfAbsent((Long) pago[0], id -> new java.util.TreeMap<>())
+                        .put(java.util.Objects.toString(pago[1], "Sin medio"),
+                                pago[2] instanceof BigDecimal importe ? importe : BigDecimal.ZERO);
+            }
             modelo.setRowCount(0);
             SimpleDateFormat fecha = new SimpleDateFormat("dd/MM/yyyy HH:mm");
+            BigDecimal vendido = BigDecimal.ZERO;
+            BigDecimal cobrado = BigDecimal.ZERO;
+            BigDecimal financiado = BigDecimal.ZERO;
             for (Object[] r : filas) {
+                long id = ((Number) r[0]).longValue();
                 String nombre = ((r[2] == null ? "" : r[2].toString()) + " "
                         + (r[3] == null ? "" : r[3].toString())).trim();
-                String numero = String.format("RC-%06d", ((Number) r[0]).longValue());
-                String total = "$ " + MONEDA.format((BigDecimal) r[4]);
+                BigDecimal totalVenta = r[4] instanceof BigDecimal importe ? importe : BigDecimal.ZERO;
+                var porMedio = pagos.getOrDefault(id, java.util.Map.of());
+                BigDecimal importeMedio = porMedio.entrySet().stream()
+                        .filter(pago -> filtroMedio == null || filtroMedio.equals(pago.getKey()))
+                        .map(java.util.Map.Entry::getValue).reduce(BigDecimal.ZERO, BigDecimal::add);
+                BigDecimal importeFinanciado = financiacion.getOrDefault(id, BigDecimal.ZERO);
+                String medios = String.join(" / ", porMedio.keySet());
+                if (importeFinanciado.signum() > 0) {
+                    medios += (medios.isEmpty() ? "" : " / ") + "Cuenta corriente";
+                }
                 modelo.addRow(new Object[]{
-                    false, numero, r[1] == null ? "-" : fecha.format(r[1]),
-                    nombre.isEmpty() ? "Consumidor final" : nombre, total
+                    false, String.format("RC-%06d", id), r[1] == null ? "-" : fecha.format(r[1]),
+                    nombre.isEmpty() ? "Consumidor final" : nombre, moneda(totalVenta),
+                    medios.isEmpty() ? "—" : medios, moneda(importeMedio), moneda(importeFinanciado)
                 });
+                vendido = vendido.add(totalVenta);
+                cobrado = cobrado.add(importeMedio);
+                financiado = financiado.add(importeFinanciado);
             }
+            tabla.getColumnModel().getColumn(6).setHeaderValue(filtroMedio == null ? "Cobrado" : "Importe del medio");
+            tabla.getTableHeader().repaint();
+            resumen.setText("Ventas: " + filas.size() + "   |   Total vendido: " + moneda(vendido)
+                    + (filtroMedio == null ? "   |   Cobrado: " : "   |   Cobrado por " + filtroMedio + ": ")
+                    + moneda(cobrado) + "   |   Financiado: " + moneda(financiado));
             paginacion.actualizar();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this,
                     "No se pudieron consultar los recibos: " + ex.getMessage(),
                     "Recibos de venta", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private static String moneda(BigDecimal importe) {
+        return "$ " + MONEDA.format(importe);
     }
 
     private static Date inicioDia(Date fecha, int dias) {
