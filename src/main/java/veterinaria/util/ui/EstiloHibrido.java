@@ -100,6 +100,19 @@ public final class EstiloHibrido {
         botonesConClase("hibridoPrimario", false, botones);
     }
 
+    public static void estilizarAccionOperacion(JButton boton, String archivoIcono) {
+        boton.putClientProperty("FlatLaf.style",
+                "arc: 10; background: #647480; foreground: #FFFFFF; "
+                + "hoverBackground: #71838F; pressedBackground: #536570; "
+                + "disabledBackground: #45525C; disabledText: #C2CBD1; margin: 4,12,4,12");
+        var icono = new com.formdev.flatlaf.extras.FlatSVGIcon("veterinaria/icon/svg/" + archivoIcono, 0.85f);
+        icono.setColorFilter(new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(
+                color -> boton.isEnabled() ? java.awt.Color.WHITE : new java.awt.Color(0xC2CBD1)));
+        boton.setIcon(icono);
+        boton.setDisabledIcon(icono);
+        boton.setIconTextGap(7);
+    }
+
     public static void botonesSecundarios(JButton... botones) {
         botonesConClase("hibridoSecundario", false, botones);
     }

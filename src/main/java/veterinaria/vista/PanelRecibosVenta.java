@@ -82,8 +82,9 @@ public class PanelRecibosVenta extends JPanel {
         EstiloHibrido.botonesPrimarios(btnBuscar);
         EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
         JButton btnVer = new JButton("Ver recibo");
-        EstiloHibrido.botonesSecundarios(btnVer);
-        EstiloHibrido.iconosBoton("ver_recibo.svg", btnVer);
+        EstiloHibrido.estilizarAccionOperacion(btnVer, "ver_recibo.svg");
+        btnVer.setEnabled(false);
+        tabla.getSelectionModel().addListSelectionListener(e -> btnVer.setEnabled(tabla.getSelectedRow() >= 0));
         EstiloHibrido.alturaAcciones(btnVer, btnBuscar);
         acciones.add(btnVer);
         acciones.add(btnBuscar);

@@ -53,7 +53,7 @@ final class PanelInformePagosProveedores extends JPanel {
         EstiloHibrido.tituloPrincipal(titulo);
         EstiloHibrido.botonesPrimarios(buscar);
         EstiloHibrido.iconosBoton("buscar_primario.svg", buscar);
-        EstiloHibrido.botonesSecundarios(detalle);
+        EstiloHibrido.estilizarAccionOperacion(detalle, "ver_recibo.svg");
         detalle.setEnabled(false);
 
         JPanel cabecera = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill]"));
