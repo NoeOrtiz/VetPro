@@ -99,7 +99,9 @@ public class PanelRecibosVenta extends JPanel {
         btnDevolucion.setEnabled(false);
         var rol = veterinaria.util.SesionUsuario.getInstancia().getRol();
         btnDevolucion.setVisible(rol != null && "Administrador".equalsIgnoreCase(rol.getNombreRol()));
-        btnDevolucion.setToolTipText("Registro de devoluciones pendiente de integración");
+        tabla.getSelectionModel().addListSelectionListener(
+                e -> btnDevolucion.setEnabled(tabla.getSelectedRow() >= 0));
+        btnDevolucion.addActionListener(e -> registrarDevolucion());
         EstiloHibrido.estilizarAccionOperacion(btnExportar, "exportar.svg");
         btnExportar.setEnabled(false);
         btnExportar.addActionListener(e -> exportarInforme());
@@ -526,6 +528,13 @@ public class PanelRecibosVenta extends JPanel {
             JOptionPane.showMessageDialog(this, "No se pudo exportar el informe: " + ex.getMessage(),
                     "Ventas y recibos", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void registrarDevolucion() {
+        int vista = tabla.getSelectedRow();
+        if (vista < 0) return;
+        String numero = modelo.getValueAt(tabla.convertRowIndexToModel(vista), 1).toString();
+        if (new DialogoDevolucionVenta(this, numero).mostrar()) cargar();
     }
 
     private void abrirRecibo() {
