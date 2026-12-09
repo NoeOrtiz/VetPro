@@ -41,6 +41,9 @@ public class PanelRecibosVenta extends JPanel {
     private final JDateChooser hasta = new JDateChooser();
     private final javax.swing.JComboBox<String> medio = new javax.swing.JComboBox<>(new String[]{"Todos"});
     private final JLabel resumen = new JLabel();
+    private final JButton btnDesglose = new JButton("Desglose por medio");
+    private final JButton btnExportar = new JButton("Exportar informe");
+    private String desglose = "";
     private final JTextField buscar = new JTextField(25);
     private final DefaultTableModel modelo = new DefaultTableModel(
             new Object[]{"Seleccionar", "Recibo", "Fecha", "Cliente", "Total venta", "Medios de pago", "Cobrado", "Financiado"}, 0) {
@@ -86,8 +89,18 @@ public class PanelRecibosVenta extends JPanel {
         EstiloHibrido.estilizarAccionOperacion(btnVer, "ver_recibo.svg");
         btnVer.setEnabled(false);
         tabla.getSelectionModel().addListSelectionListener(e -> btnVer.setEnabled(tabla.getSelectedRow() >= 0));
-        EstiloHibrido.alturaAcciones(btnVer, btnBuscar);
+        JButton btnPagos = new JButton("Ver pagos");
+        EstiloHibrido.estilizarAccionOperacion(btnPagos, "ver_recibo.svg");
+        btnPagos.setEnabled(false);
+        tabla.getSelectionModel().addListSelectionListener(e -> btnPagos.setEnabled(tabla.getSelectedRow() >= 0));
+        btnPagos.addActionListener(e -> verPagos());
+        EstiloHibrido.botonesSecundarios(btnExportar);
+        btnExportar.setEnabled(false);
+        btnExportar.addActionListener(e -> exportarInforme());
+        EstiloHibrido.alturaAcciones(btnPagos, btnVer, btnExportar, btnBuscar);
+        acciones.add(btnPagos);
         acciones.add(btnVer);
+        acciones.add(btnExportar);
         acciones.add(btnBuscar);
         encabezado.add(acciones, "growx");
         add(encabezado, BorderLayout.NORTH);
@@ -126,7 +139,13 @@ public class PanelRecibosVenta extends JPanel {
         resumen.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 10, 8, 10));
         EstiloHibrido.titulos(resumen);
         resumen.setText("Ventas: 0");
-        pie.add(resumen, BorderLayout.SOUTH);
+        JPanel resumenPie = new JPanel(new BorderLayout(6, 0));
+        resumenPie.add(resumen, BorderLayout.CENTER);
+        EstiloHibrido.botonesSecundarios(btnDesglose);
+        btnDesglose.setEnabled(false);
+        btnDesglose.addActionListener(e -> mostrarDetalle("Desglose por medio", desglose));
+        resumenPie.add(btnDesglose, BorderLayout.EAST);
+        pie.add(resumenPie, BorderLayout.SOUTH);
         listado.add(pie, BorderLayout.SOUTH);
         add(listado, BorderLayout.CENTER);
 
@@ -242,6 +261,7 @@ public class PanelRecibosVenta extends JPanel {
             BigDecimal vendido = BigDecimal.ZERO;
             BigDecimal cobrado = BigDecimal.ZERO;
             BigDecimal financiado = BigDecimal.ZERO;
+            java.util.Map<String, BigDecimal> distribucion = new java.util.TreeMap<>();
             for (Object[] r : filas) {
                 long id = ((Number) r[0]).longValue();
                 String nombre = ((r[2] == null ? "" : r[2].toString()) + " "
@@ -251,6 +271,11 @@ public class PanelRecibosVenta extends JPanel {
                 BigDecimal importeMedio = porMedio.entrySet().stream()
                         .filter(pago -> filtroMedio == null || filtroMedio.equals(pago.getKey()))
                         .map(java.util.Map.Entry::getValue).reduce(BigDecimal.ZERO, BigDecimal::add);
+                porMedio.forEach((metodo, importe) -> {
+                    if (filtroMedio == null || filtroMedio.equals(metodo)) {
+                        distribucion.merge(metodo, importe, BigDecimal::add);
+                    }
+                });
                 BigDecimal importeFinanciado = financiacion.getOrDefault(id, BigDecimal.ZERO);
                 String medios = String.join(" / ", porMedio.keySet());
                 if (importeFinanciado.signum() > 0) {
@@ -270,6 +295,16 @@ public class PanelRecibosVenta extends JPanel {
             resumen.setText("Ventas: " + filas.size() + "   |   Total vendido: " + moneda(vendido)
                     + (filtroMedio == null ? "   |   Cobrado: " : "   |   Cobrado por " + filtroMedio + ": ")
                     + moneda(cobrado) + "   |   Financiado: " + moneda(financiado));
+            StringBuilder detalle = new StringBuilder(resumen.getText()).append("\n\n");
+            distribucion.forEach((metodo, importe) ->
+                    detalle.append(metodo).append(": ").append(moneda(importe)).append('\n'));
+            if (financiado.signum() > 0) {
+                detalle.append("\nFinanciación original a cuenta corriente: ").append(moneda(financiado));
+            }
+            if (filas.size() == 500) detalle.append("\n\nLa consulta muestra hasta 500 recibos. Acotá el período para consultar más.");
+            desglose = detalle.toString();
+            btnDesglose.setEnabled(!filas.isEmpty());
+            btnExportar.setEnabled(!filas.isEmpty());
             paginacion.actualizar();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this,
@@ -287,6 +322,89 @@ public class PanelRecibosVenta extends JPanel {
         ZoneId zona = ZoneId.systemDefault();
         return Date.from(java.time.Instant.ofEpochMilli(fecha.getTime()).atZone(zona).toLocalDate()
                 .plusDays(dias).atStartOfDay(zona).toInstant());
+    }
+
+    private void verPagos() {
+        int vista = tabla.getSelectedRow();
+        if (vista < 0) return;
+        int fila = tabla.convertRowIndexToModel(vista);
+        String numero = modelo.getValueAt(fila, 1).toString();
+        try {
+            var recibo = reciboDAO.obtenerReciboConDetalles(Long.parseLong(numero.substring(3)));
+            StringBuilder detalle = new StringBuilder(numero).append(" — ")
+                    .append(modelo.getValueAt(fila, 3)).append('\n')
+                    .append("Total de venta: ").append(modelo.getValueAt(fila, 4)).append("\n\n");
+            if (recibo.getMetodosPago() != null && !recibo.getMetodosPago().isEmpty()) {
+                for (var pago : recibo.getMetodosPago()) {
+                    detalle.append(pago.getMetodoPago() == null ? "Sin medio" : pago.getMetodoPago().getNombre())
+                            .append(": ").append(moneda(pago.getMonto())).append('\n');
+                    if (pago.getReferencia() != null && !pago.getReferencia().isBlank()) {
+                        detalle.append("  ").append(pago.getReferencia()).append('\n');
+                    }
+                }
+            } else {
+                detalle.append("Sin cobros registrados al emitir el recibo.\n");
+            }
+            detalle.append("\nFinanciación original: ").append(modelo.getValueAt(fila, 7));
+            mostrarDetalle("Pagos del recibo", detalle.toString());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "No se pudieron consultar los pagos del recibo.",
+                    "Ventas y recibos", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void mostrarDetalle(String titulo, String texto) {
+        javax.swing.JTextArea area = new javax.swing.JTextArea(texto, 9, 56);
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setCaretPosition(0);
+        JOptionPane.showMessageDialog(this, new JScrollPane(area), titulo, JOptionPane.PLAIN_MESSAGE);
+    }
+
+    private void exportarInforme() {
+        if (modelo.getRowCount() == 0) return;
+        javax.swing.JFileChooser selector = new javax.swing.JFileChooser();
+        selector.setDialogTitle("Exportar ventas y recibos a Excel");
+        selector.setSelectedFile(new File("Ventas_y_recibos.xls"));
+        selector.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Libro de Excel (*.xls)", "xls"));
+        if (selector.showSaveDialog(this) != javax.swing.JFileChooser.APPROVE_OPTION) return;
+        File archivo = selector.getSelectedFile();
+        if (!archivo.getName().toLowerCase(Locale.ROOT).endsWith(".xls")) {
+            archivo = new File(archivo.getParentFile(), archivo.getName() + ".xls");
+        }
+        if (archivo.exists() && JOptionPane.showConfirmDialog(this, "¿Reemplazar el archivo existente?",
+                "Exportar informe", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        try (var libro = new org.apache.poi.hssf.usermodel.HSSFWorkbook()) {
+            var hoja = libro.createSheet("Ventas y recibos");
+            var encabezado = hoja.createRow(0);
+            for (int c = 1; c < modelo.getColumnCount(); c++) {
+                encabezado.createCell(c - 1).setCellValue(modelo.getColumnName(c));
+            }
+            var formato = libro.createCellStyle();
+            formato.setDataFormat(libro.createDataFormat().getFormat("#,##0.00"));
+            for (int f = 0; f < modelo.getRowCount(); f++) {
+                var fila = hoja.createRow(f + 1);
+                for (int c = 1; c < modelo.getColumnCount(); c++) {
+                    var celda = fila.createCell(c - 1);
+                    String valor = modelo.getValueAt(f, c).toString();
+                    if (c == 4 || c == 6 || c == 7) {
+                        celda.setCellValue(MONEDA.parse(valor.substring(2)).doubleValue());
+                        celda.setCellStyle(formato);
+                    } else {
+                        celda.setCellValue(valor);
+                    }
+                }
+            }
+            for (int c = 0; c < encabezado.getLastCellNum(); c++) hoja.autoSizeColumn(c);
+            try (var salida = java.nio.file.Files.newOutputStream(archivo.toPath())) {
+                libro.write(salida);
+            }
+            JOptionPane.showMessageDialog(this, "Informe guardado.", "Ventas y recibos", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo exportar el informe: " + ex.getMessage(),
+                    "Ventas y recibos", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private void abrirRecibo() {
