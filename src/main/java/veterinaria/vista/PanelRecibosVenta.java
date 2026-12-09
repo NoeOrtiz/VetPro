@@ -46,7 +46,7 @@ public class PanelRecibosVenta extends JPanel {
     private String desglose = "";
     private final JTextField buscar = new JTextField(25);
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new Object[]{"Seleccionar", "Recibo", "Fecha", "Cliente", "Total venta", "Medios de pago", "Cobrado", "Financiado"}, 0) {
+            new Object[]{"Seleccionar", "Recibo", "Fecha", "Cliente", "Total venta", "Medios de pago", "Cobrado", "Cuenta corriente"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return column == 0; }
         @Override public Class<?> getColumnClass(int column) {
             return column == 0 ? Boolean.class : String.class;
@@ -110,7 +110,7 @@ public class PanelRecibosVenta extends JPanel {
         tabla.setFillsViewportHeight(true);
         tabla.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         tabla.getTableHeader().setReorderingAllowed(false);
-        int[] anchos = {102, 100, 126, 206, 112, 170, 112, 112};
+        int[] anchos = {102, 100, 126, 206, 112, 170, 112, 145};
         for (int i = 0; i < anchos.length; i++) tabla.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
         tabla.getColumnModel().getColumn(0).setMinWidth(102);
         // Mantener el degradado horizontal original de VetPRO.
@@ -294,12 +294,12 @@ public class PanelRecibosVenta extends JPanel {
             tabla.getTableHeader().repaint();
             resumen.setText("Ventas: " + filas.size() + "   |   Total vendido: " + moneda(vendido)
                     + (filtroMedio == null ? "   |   Cobrado: " : "   |   Cobrado por " + filtroMedio + ": ")
-                    + moneda(cobrado) + "   |   Financiado: " + moneda(financiado));
+                    + moneda(cobrado) + "   |   Cuenta corriente: " + moneda(financiado));
             StringBuilder detalle = new StringBuilder(resumen.getText()).append("\n\n");
             distribucion.forEach((metodo, importe) ->
                     detalle.append(metodo).append(": ").append(moneda(importe)).append('\n'));
             if (financiado.signum() > 0) {
-                detalle.append("\nFinanciación original a cuenta corriente: ").append(moneda(financiado));
+                detalle.append("\nCargado a cuenta corriente al vender: ").append(moneda(financiado));
             }
             if (filas.size() == 500) detalle.append("\n\nLa consulta muestra hasta 500 recibos. Acotá el período para consultar más.");
             desglose = detalle.toString();
@@ -345,7 +345,7 @@ public class PanelRecibosVenta extends JPanel {
             } else {
                 detalle.append("Sin cobros registrados al emitir el recibo.\n");
             }
-            detalle.append("\nFinanciación original: ").append(modelo.getValueAt(fila, 7));
+            detalle.append("\nCargado a cuenta corriente al vender: ").append(modelo.getValueAt(fila, 7));
             mostrarDetalle("Pagos del recibo", detalle.toString());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudieron consultar los pagos del recibo.",
