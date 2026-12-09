@@ -85,6 +85,7 @@ public final class DateChooserThemeSupport {
                 com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE_BORDERLESS);
         boton.setMargin(new java.awt.Insets(0, 8, 0, 8));
         boton.setToolTipText("Abrir calendario");
+        CalendarioInforme.instalar(chooser);
         aplicarChooser(chooser);
     }
 

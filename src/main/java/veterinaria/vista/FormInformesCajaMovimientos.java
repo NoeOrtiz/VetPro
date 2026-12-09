@@ -415,15 +415,53 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         int anchoSeleccionar = cabecera.getDefaultRenderer().getTableCellRendererComponent(
                 tableCajaMovimientos, seleccionar.getHeaderValue(), false, false, -1, 0)
                 .getPreferredSize().width + 16;
-        seleccionar.setMinWidth(anchoSeleccionar);
-        int[] anchos = {Math.max(102, anchoSeleccionar), 116, 230, 125, 145, 165, 140};
-        for (int i = 0; i < anchos.length && i < tableCajaMovimientos.getColumnCount() - 1; i++) {
-            tableCajaMovimientos.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
+        seleccionar.setMinWidth(Math.max(102, anchoSeleccionar));
+        int[] anchos = {Math.max(102, anchoSeleccionar), 106, 140, 110, 110, 125, 105, 340};
+        for (int i = 0; i < anchos.length && i < tableCajaMovimientos.getColumnCount(); i++) {
+            var columna = tableCajaMovimientos.getColumnModel().getColumn(i);
+            columna.setPreferredWidth(anchos[i]);
+            if (i > 0) columna.setCellRenderer(new TextoOperacion());
         }
-        veterinaria.util.ui.EstiloHibrido.envolverColumna(tableCajaMovimientos, 2);
-        int descripcion = tableCajaMovimientos.getColumnCount() - 1;
-        veterinaria.util.ui.EstiloHibrido.envolverColumna(tableCajaMovimientos, descripcion);
-        tableCajaMovimientos.getColumnModel().getColumn(descripcion).setPreferredWidth(480);
+    }
+
+    private static final class TextoOperacion extends javax.swing.JTextArea
+            implements javax.swing.table.TableCellRenderer {
+        private boolean marcada;
+        private int origenX;
+        private JTable tabla;
+
+        TextoOperacion() {
+            setOpaque(false);
+            setLineWrap(true);
+            setWrapStyleWord(true);
+            setBorder(javax.swing.BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        }
+
+        @Override
+        public java.awt.Component getTableCellRendererComponent(JTable tabla, Object valor,
+                boolean seleccionada, boolean foco, int fila, int columna) {
+            this.tabla = tabla;
+            marcada = Boolean.TRUE.equals(tabla.getValueAt(fila, 0));
+            origenX = -tabla.getCellRect(fila, columna, true).x;
+            setBackground(veterinaria.vista.table.TableRowAppearance.fondo(tabla, fila));
+            setForeground(marcada
+                    ? (veterinaria.vista.table.TableRowAppearance.temaOscuro()
+                        ? java.awt.Color.WHITE : new java.awt.Color(35, 39, 45))
+                    : tabla.getForeground());
+            setFont(tabla.getFont());
+            setText(valor == null ? "" : valor.toString());
+            setSize(Math.max(1, tabla.getCellRect(fila, columna, false).width), Short.MAX_VALUE);
+            return this;
+        }
+
+        @Override
+        protected void paintComponent(java.awt.Graphics g) {
+            veterinaria.vista.table.TableRowAppearance.pintar(g, getWidth(), getHeight(),
+                    marcada, origenX, tabla.getWidth(),
+                    veterinaria.vista.table.TableRowAppearance.inicio(tabla),
+                    veterinaria.vista.table.TableRowAppearance.fin(tabla), getBackground());
+            super.paintComponent(g);
+        }
     }
 
     /** Ajusta únicamente las filas visibles; no altera el paginador compartido. */
@@ -434,10 +472,10 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
             ajusteAlturasPendiente = false;
             for (int fila = 0; fila < tableCajaMovimientos.getRowCount(); fila++) {
                 int alto = 25;
-                for (int columna : new int[]{2, tableCajaMovimientos.getColumnCount() - 1}) {
+                for (int columna = 1; columna < tableCajaMovimientos.getColumnCount(); columna++) {
                     java.awt.Component comp = tableCajaMovimientos.prepareRenderer(
                             tableCajaMovimientos.getCellRenderer(fila, columna), fila, columna);
-                    alto = Math.max(alto, comp.getPreferredSize().height + 6);
+                    alto = Math.max(alto, comp.getPreferredSize().height + tableCajaMovimientos.getRowMargin());
                 }
                 if (tableCajaMovimientos.getRowHeight(fila) != alto) {
                     tableCajaMovimientos.setRowHeight(fila, alto);
