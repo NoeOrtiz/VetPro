@@ -74,6 +74,9 @@ public class PanelRecibosVenta extends JPanel {
         JPanel filtros = new JPanel(new MigLayout("insets 8 12, fillx, wrap 2",
                 "[grow,fill,sg filtro][grow,fill,sg filtro]"));
         filtros.setBackground(tabla.getBackground());
+        Date hoy = new Date();
+        desde.setDate(hoy);
+        hasta.setDate(hoy);
         DateChooserThemeSupport.estiloInforme(desde);
         DateChooserThemeSupport.estiloInforme(hasta);
         filtros.add(new JLabel("Desde:"));
