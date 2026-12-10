@@ -89,8 +89,8 @@ public final class EgresoCajaDialog extends JDialog {
         aviso.putClientProperty("html.disable", Boolean.TRUE);
         pie.add(aviso, BorderLayout.CENTER);
         JPanel acciones = EstiloHibrido.filaAcciones();
-        EstiloHibrido.botonesSecundarios(recargar, volver, cancelar);
-        EstiloHibrido.botonesPrimarios(revisar, confirmar);
+        EstiloHibrido.botonesSecundarios(recargar, volver, revisar, cancelar);
+        EstiloHibrido.botonesPrimarios(confirmar);
         EstiloHibrido.iconosBoton("cancelar_usuario.svg", cancelar);
         EstiloHibrido.alturaAcciones(recargar, volver, revisar, confirmar, cancelar);
         for (JButton b : new JButton[]{recargar, volver, revisar, confirmar, cancelar}) acciones.add(b);
