@@ -334,7 +334,13 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         vistasCaja = new java.awt.CardLayout();
         zonaCaja = new javax.swing.JPanel(vistasCaja);
         zonaCaja.setOpaque(false);
-        zonaCaja.add(panelAccesosCaja, "accesos");
+        // El séptimo acceso no debe comprimir ni ocultar las tarjetas en pantallas pequeñas.
+        panelAccesosCaja.setPreferredSize(new java.awt.Dimension(720, 570));
+        JScrollPane accesosScroll = new JScrollPane(panelAccesosCaja);
+        accesosScroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        accesosScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        accesosScroll.getVerticalScrollBar().setUnitIncrement(20);
+        zonaCaja.add(accesosScroll, "accesos");
         zonaCaja.add(panelOperacionesCaja, "operaciones");
         this.add(zonaCaja, java.awt.BorderLayout.CENTER);
         actualizarPaletaAccesosCaja();
@@ -3708,68 +3714,164 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         modelo.setRowCount(0);
     }
 
-    /**
-     * Flujo transitorio de pago a proveedores hasta incorporar el panel definitivo del rediseño.
-     * Solo muestra proveedores a los que VetPRO realmente adeuda dinero.
-     */
+    /** Pantalla de pagos de deuda, accesible incluso cuando no hay saldos pendientes. */
     private void registrarPagoDeudaProveedor() {
-        CuentaCorrienteProveedorDAO dao = new CuentaCorrienteProveedorDAO();
-        List<CuentaCorrienteProveedor> deudas = dao.listarConDeuda();
-        if (deudas.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "No hay saldos pendientes con proveedores.", "Pagos a proveedores", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-        String[] opciones = new String[deudas.size()];
-        for (int i = 0; i < deudas.size(); i++) {
-            CuentaCorrienteProveedor cc = deudas.get(i);
-            Proveedor p = cc.getProveedor();
-            String nombre = p.getRazonSocial();
-            if ((nombre == null || nombre.trim().isEmpty()) && p.getPersona() != null) {
-                nombre = (p.getPersona().getNombre() + " " + p.getPersona().getApellido()).trim();
-            }
-            if (nombre == null || nombre.isEmpty()) nombre = "Proveedor " + p.getIdProveedor();
-            opciones[i] = nombre + " — Saldo adeudado: $" + MoneyUtil.formatStandard(cc.getSaldoActual());
-        }
-        String seleccion = (String) JOptionPane.showInputDialog(this, "Seleccione el proveedor a pagar:", "Pagos a proveedores",
-                JOptionPane.PLAIN_MESSAGE, null, opciones, opciones[0]);
-        if (seleccion == null) return;
-        int idx = java.util.Arrays.asList(opciones).indexOf(seleccion);
-        if (idx < 0) return;
-        CuentaCorrienteProveedor cc = deudas.get(idx);
-
-        String montoTxt = JOptionPane.showInputDialog(this,
-                "Saldo adeudado: $" + MoneyUtil.formatStandard(cc.getSaldoActual()) + "\\nIngrese el importe que VetPRO pagará al proveedor:");
-        if (montoTxt == null) return;
-        BigDecimal monto;
-        try { monto = MoneyUtil.parse(montoTxt); } catch (Exception ex) { monto = null; }
-        if (monto == null || monto.signum() <= 0 || monto.compareTo(cc.getSaldoActual()) > 0) {
-            JOptionPane.showMessageDialog(this, "El importe debe ser mayor a cero y no superar el saldo adeudado.");
-            return;
-        }
-
-        List<MetodoPago> metodos = new ArrayList<>(operandoMetodoPago.obtenerMetodosPagoActivos());
-        metodos.removeIf(mp -> esMetodoCuentaCorriente(mp.getNombre()));
-        if (metodos.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "No hay medios de pago reales activos.");
-            return;
-        }
-        MetodoPago mp = (MetodoPago) JOptionPane.showInputDialog(this, "Medio con el que VetPRO pagará al proveedor:",
-                "Pagos a proveedores", JOptionPane.PLAIN_MESSAGE, null, metodos.toArray(), metodos.get(0));
-        if (mp == null) return;
-        int confirmar = JOptionPane.showConfirmDialog(this,
-                "¿Confirmar pago de $" + MoneyUtil.format(monto) + " al proveedor?\nMedio: " + mp.getNombre(),
-                "Confirmar pago", JOptionPane.YES_NO_OPTION);
-        if (confirmar != JOptionPane.YES_OPTION) return;
+        volverMenuCaja();
+        List<CuentaCorrienteProveedor> deudas;
+        List<MetodoPago> metodos;
         try {
-            String clave = "PPR-" + cc.getIdCuentaCorrienteProveedor() + "-" + System.currentTimeMillis();
-            pagoProveedorService.registrarPago(cc.getIdCuentaCorrienteProveedor(), mp.getIdMetodoPago(), monto, usuario, clave);
-            actualizarForm();
-            BigDecimal restante = cc.getSaldoActual().subtract(monto);
-            JOptionPane.showMessageDialog(this, restante.signum() == 0 ? "Pago registrado. El proveedor quedó al día."
-                    : "Pago registrado. Saldo adeudado restante: $" + MoneyUtil.formatStandard(restante));
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "No se pudo registrar el pago. " + ex.getMessage(), "Pagos a proveedores", JOptionPane.ERROR_MESSAGE);
+            deudas = new CuentaCorrienteProveedorDAO().listarConDeuda();
+            metodos = new ArrayList<>(operandoMetodoPago.obtenerMetodosPagoActivos());
+            metodos.removeIf(mp -> esMetodoCuentaCorriente(mp.getNombre()));
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, "No se pudieron consultar los pagos: " + ex.getMessage(),
+                    "Pagos a proveedores", JOptionPane.ERROR_MESSAGE);
+            return;
         }
+        JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this), "Pagos a proveedores",
+                java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        JPanel cuerpo = new JPanel(new MigLayout("insets 20, fillx, wrap 1, gapy 14", "[grow,fill]"));
+        JLabel titulo = new JLabel("Pagar proveedores");
+        titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 23f));
+        cuerpo.add(titulo);
+        cuerpo.add(new JLabel("Pago de saldos pendientes en cuenta corriente de proveedores."));
+        boolean cajaAbierta = "ABIERTA".equals(operarCaja.estadoCaja());
+        boolean autorizado = sesion.puede("FormCajaRegistradora.GUARDAR");
+        if (deudas.isEmpty()) {
+            cuerpo.add(new JLabel("No hay saldos pendientes con proveedores."));
+        } else if (!cajaAbierta) {
+            cuerpo.add(new JLabel("La caja está cerrada. Abrila antes de registrar un pago."));
+        } else if (metodos.isEmpty()) {
+            cuerpo.add(new JLabel("No hay medios de pago reales activos."));
+        } else if (!autorizado) {
+            cuerpo.add(new JLabel("No tenés permiso para registrar pagos."));
+        }
+        javax.swing.JComboBox<String> proveedores = new javax.swing.JComboBox<>();
+        for (CuentaCorrienteProveedor cc : deudas) {
+            Proveedor p = cc.getProveedor();
+            String nombre = Objects.toString(p.getRazonSocial(), "").strip();
+            if (nombre.isEmpty()) nombre = "Proveedor " + p.getIdProveedor();
+            proveedores.addItem(nombre + " — Cuenta N.º " + cc.getIdCuentaCorrienteProveedor());
+        }
+        proveedores.setSelectedIndex(-1);
+        javax.swing.JComboBox<MetodoPago> medio = new javax.swing.JComboBox<>(metodos.toArray(new MetodoPago[0]));
+        medio.setSelectedIndex(-1);
+        JTextField saldo = new JTextField();
+        JTextField importe = new JTextField();
+        JTextField restante = new JTextField();
+        configurarCampoInformativo(saldo);
+        configurarCampoInformativo(restante);
+        importe.setHorizontalAlignment(JTextField.RIGHT);
+        JPanel datos = new JPanel(new MigLayout("insets 12, fillx, wrap 2, gapy 12", "[pref]16[0:pref,grow,fill]"));
+        datos.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        datos.add(new JLabel("Proveedor:"));
+        datos.add(proveedores, "growx, hmin 34");
+        datos.add(new JLabel("Saldo adeudado:"));
+        datos.add(saldo, "growx, hmin 34");
+        datos.add(new JLabel("Importe a pagar:"));
+        datos.add(importe, "growx, hmin 34");
+        datos.add(new JLabel("Medio de pago:"));
+        datos.add(medio, "growx, hmin 34");
+        datos.add(new JLabel("Saldo restante:"));
+        datos.add(restante, "growx, hmin 34");
+        cuerpo.add(datos, "growx");
+        JButton cancelar = new JButton("Cancelar");
+        JButton limpiar = new JButton("Limpiar");
+        JButton revisar = new JButton("Revisar y confirmar pago");
+        EstiloHibrido.botonesSecundarios(cancelar);
+        EstiloHibrido.botonesSutiles(limpiar);
+        EstiloHibrido.botonesPrimarios(revisar);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", cancelar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiar);
+        EstiloHibrido.alturaAcciones(cancelar, limpiar, revisar);
+        boolean habilitado = cajaAbierta && autorizado && !deudas.isEmpty() && !metodos.isEmpty();
+        proveedores.setEnabled(habilitado);
+        medio.setEnabled(habilitado);
+        importe.setEnabled(habilitado);
+        limpiar.setEnabled(habilitado);
+        Runnable actualizar = () -> {
+            int i = proveedores.getSelectedIndex();
+            saldo.setText(i < 0 ? "" : formatoPesos(deudas.get(i).getSaldoActual()));
+            restante.setText("");
+            revisar.setEnabled(false);
+            if (!habilitado || i < 0) return;
+            try {
+                BigDecimal valor = leerImporteProveedor(importe.getText());
+                BigDecimal pendiente = deudas.get(i).getSaldoActual().subtract(valor);
+                restante.setText(formatoPesos(pendiente));
+                revisar.setEnabled(valor.signum() > 0 && pendiente.signum() >= 0 && medio.getSelectedItem() != null);
+            } catch (IllegalArgumentException ignored) { }
+        };
+        proveedores.addActionListener(e -> { importe.setText(""); actualizar.run(); });
+        medio.addActionListener(e -> actualizar.run());
+        importe.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { actualizar.run(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { actualizar.run(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { actualizar.run(); }
+        });
+        limpiar.addActionListener(e -> {
+            proveedores.setSelectedIndex(-1);
+            medio.setSelectedIndex(-1);
+            importe.setText("");
+            actualizar.run();
+            proveedores.requestFocusInWindow();
+        });
+        cancelar.addActionListener(e -> dialogo.dispose());
+        final String clave = "PPR-" + java.util.UUID.randomUUID();
+        revisar.addActionListener(e -> {
+            if (!revisar.isEnabled() || !sesion.puede("FormCajaRegistradora.GUARDAR")) return;
+            int i = proveedores.getSelectedIndex();
+            if (i < 0 || !(medio.getSelectedItem() instanceof MetodoPago mp)) return;
+            CuentaCorrienteProveedor cc = deudas.get(i);
+            BigDecimal monto = leerImporteProveedor(importe.getText());
+            JPanel resumenPago = new JPanel(new MigLayout("insets 8, fillx, wrap 2, gapy 12", "[grow,fill][right]"));
+            resumenPago.add(new JLabel("Proveedor:"));
+            resumenPago.add(new JLabel(proveedores.getSelectedItem().toString()), "wrap");
+            resumenPago.add(new JLabel("Medio de pago:"));
+            resumenPago.add(new JLabel(mp.getNombre()), "wrap");
+            resumenPago.add(new JLabel("Importe a pagar:"));
+            JLabel totalPago = new JLabel(formatoPesos(monto));
+            totalPago.setFont(totalPago.getFont().deriveFont(java.awt.Font.BOLD, 22f));
+            resumenPago.add(totalPago, "wrap");
+            resumenPago.add(new JLabel("Saldo restante:"));
+            resumenPago.add(new JLabel(formatoPesos(cc.getSaldoActual().subtract(monto))), "wrap");
+            // El diálogo de revisión debe pertenecer a esta ventana modal.
+            int opcion = JOptionPane.showConfirmDialog(dialogo, resumenPago, "Confirmar pago",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (opcion != JOptionPane.OK_OPTION) return;
+            revisar.setEnabled(false);
+            try {
+                pagoProveedorService.registrarPago(cc.getIdCuentaCorrienteProveedor(), mp.getIdMetodoPago(), monto, usuario, clave);
+                actualizarForm();
+                dialogo.dispose();
+                JOptionPane.showMessageDialog(this, "Pago registrado correctamente.");
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(dialogo, "No se pudo registrar el pago: " + ex.getMessage(),
+                        "Pagos a proveedores", JOptionPane.ERROR_MESSAGE);
+                actualizar.run();
+            }
+        });
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.add(cancelar);
+        acciones.add(limpiar);
+        acciones.add(revisar);
+        cuerpo.add(acciones, "growx");
+        actualizar.run();
+        dialogo.setContentPane(cuerpo);
+        dialogo.pack();
+        dialogo.setMinimumSize(new java.awt.Dimension(620, dialogo.getHeight()));
+        dialogo.setSize(Math.max(680, dialogo.getWidth()), dialogo.getHeight());
+        dialogo.setLocationRelativeTo(this);
+        dialogo.setVisible(true);
+        volverMenuCaja();
+    }
+
+    private static BigDecimal leerImporteProveedor(String texto) {
+        String valor = texto.strip();
+        if (!valor.matches("(?:[0-9]+|[0-9]{1,3}(?:\\.[0-9]{3})+)(?:,[0-9]{1,2})?"))
+            throw new IllegalArgumentException("Importe inválido.");
+        return new BigDecimal(valor.replace(".", "").replace(',', '.'));
     }
 
     private Integer obtenerIdProductoSeleccionado() {
