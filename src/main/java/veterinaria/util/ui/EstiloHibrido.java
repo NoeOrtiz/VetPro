@@ -165,6 +165,16 @@ public final class EstiloHibrido {
         }
     }
 
+    /** Tamaño natural de Buscar, con margen para texto e icono en informes de Caja. */
+    public static void dimensionBuscarInforme(JButton boton) {
+        alturaAcciones(boton);
+        Dimension natural = boton.getPreferredSize();
+        int ancho = Math.max(natural.width, com.formdev.flatlaf.util.UIScale.scale(100));
+        int alto = Math.max(natural.height, com.formdev.flatlaf.util.UIScale.scale(ALTO_BOTON_ACCION));
+        boton.setPreferredSize(new Dimension(ancho, alto));
+        boton.setMinimumSize(new Dimension(ancho, alto));
+    }
+
     public static java.util.function.IntUnaryOperator envolverColumna(JTable tabla, int columna) {
         return envolverColumna(tabla, columna, null);
     }
