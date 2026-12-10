@@ -414,7 +414,7 @@ public class PanelRecibosVenta extends JPanel {
             cabecera.add(monto(modelo.getValueAt(fila, 4).toString(), 12f));
             cabecera.add(etiquetaSuave(modelo.getValueAt(fila, 2) + " — " + modelo.getValueAt(fila, 3)));
             contenido.add(cabecera);
-            JPanel pagos = tarjeta("Medios de pago", "[grow,fill, wmin 0]24[right]24[grow,fill, wmin 0]");
+            JPanel pagos = tarjeta("Medios de pago", "[0:pref,grow,fill]24[right]24[0:pref,grow,fill]");
             pagos.add(etiquetaSuave("Medio"));
             pagos.add(etiquetaSuave("Importe"), "right");
             pagos.add(etiquetaSuave("Detalle"), "wrap");
@@ -434,7 +434,7 @@ public class PanelRecibosVenta extends JPanel {
             }
             contenido.add(pagos);
             if (financiado) {
-                JPanel cuenta = tarjeta("Cuenta corriente", "[grow,fill, wmin 0]24[right]");
+                JPanel cuenta = tarjeta("Cuenta corriente", "[0:pref,grow,fill]24[right]");
                 cuenta.add(new JLabel("Financiación original"));
                 cuenta.add(monto(modelo.getValueAt(fila, 7).toString(), 5f), "right, wrap");
                 cuenta.add(texto("Importe cargado al emitir el recibo. No representa la deuda actual."), "span 2, growx, wmin 0, wrap");
@@ -503,7 +503,7 @@ public class PanelRecibosVenta extends JPanel {
         resumenVisual.add(indicador("Cuenta corriente", moneda(totalFinanciado)), "growx, wrap");
         contenido.add(resumenVisual);
 
-        JPanel medios = tarjeta("Medios de pago", "[grow,fill, wmin 0]36[right]");
+        JPanel medios = tarjeta("Medios de pago", "[0:pref,grow,fill]36[right]");
         medios.add(etiquetaSuave("Medio"));
         medios.add(etiquetaSuave("Importe"), "right, wrap");
         separador(medios, 2);
@@ -520,7 +520,7 @@ public class PanelRecibosVenta extends JPanel {
         medios.add(monto(moneda(totalCobrado), 6f), "right, wrap");
         contenido.add(medios);
         if (totalFinanciado.signum() > 0) {
-            JPanel cuenta = tarjeta("Cuenta corriente", "[grow,fill, wmin 0]24[right]");
+            JPanel cuenta = tarjeta("Cuenta corriente", "[0:pref,grow,fill]24[right]");
             cuenta.add(texto("Cargado a cuenta corriente al vender"), "growx, wmin 0");
             cuenta.add(monto(moneda(totalFinanciado), 5f), "right, wrap");
             contenido.add(cuenta);
