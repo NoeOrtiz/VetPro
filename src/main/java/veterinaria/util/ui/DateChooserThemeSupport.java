@@ -132,5 +132,13 @@ public final class DateChooserThemeSupport {
         jc.putClientProperty(LISTENER_INSTALADO, Boolean.TRUE);
         chooser.getDateEditor().addPropertyChangeListener("date", evt ->
                 SwingUtilities.invokeLater(() -> aplicarChooser(chooser)));
+        // JCalendar también reasigna el color al validar el texto o perder el foco.
+        // Restaurar el color del tema incluso si la fecha no cambia.
+        jc.addPropertyChangeListener("foreground", evt -> {
+            Color esperado = FlatLaf.isLafDark() ? new Color(240, 240, 240) : new Color(60, 60, 60);
+            if (!esperado.equals(evt.getNewValue())) {
+                SwingUtilities.invokeLater(() -> aplicarChooser(chooser));
+            }
+        });
     }
 }
