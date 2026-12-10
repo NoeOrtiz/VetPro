@@ -39,13 +39,9 @@ public class ClienteListadoXlsReporte implements Reporte {
 
             Sheet hoja = libro.createSheet("Lista de Clientes");
 
-            // --- Estilos para los encabezados ---
-            Font fuenteEncabezado = libro.createFont();
-            fuenteEncabezado.setBold(true);
-            CellStyle estiloEncabezado = libro.createCellStyle();
-            estiloEncabezado.setFont(fuenteEncabezado);
-            estiloEncabezado.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
-            estiloEncabezado.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            // --- Estilos (paleta común de VetPRO) ---
+            CellStyle estiloEncabezado = veterinaria.reportes.xls.XlsEstilo.encabezado(libro);
+            CellStyle estiloCelda = veterinaria.reportes.xls.XlsEstilo.celda(libro);
 
             // 2. Armar los encabezados (salteando columnas innecesarias)
             Row filaEncabezado = hoja.createRow(0);
@@ -101,6 +97,7 @@ public class ClienteListadoXlsReporte implements Reporte {
                     }
 
                     Cell celda = filaExcel.createCell(colExcel);
+                    celda.setCellStyle(estiloCelda);
 
                     int modelCol = tabla.convertColumnIndexToModel(colVis);
                     Object valor = tabla.getModel().getValueAt(modelFila, modelCol);
@@ -116,10 +113,8 @@ public class ClienteListadoXlsReporte implements Reporte {
                 }
             }
 
-            // 4. Autoajustar las columnas creadas en Excel
-            for (int i = 0; i < colExcel; i++) {
-                hoja.autoSizeColumn(i);
-            }
+            // 4. Fijar encabezado, agregar filtros y autoajustar columnas
+            veterinaria.reportes.xls.XlsEstilo.finalizarTabla(hoja, 0, colExcel, filaExcelIndice - 1);
 
             libro.write(fos);
         }
