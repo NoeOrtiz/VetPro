@@ -90,8 +90,7 @@ public class PanelRecibosVenta extends JPanel {
         filtros.add(buscar, "h 34!, wmin 0");
         encabezado.add(filtros, "growx");
 
-        JPanel acciones = new JPanel(new MigLayout("insets 0, gapx 8", "[][][][][]"));
-        acciones.setOpaque(false);
+        JPanel acciones = EstiloHibrido.filaAcciones();
         JButton btnBuscar = new JButton("Buscar");
         EstiloHibrido.botonesPrimarios(btnBuscar);
         EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
@@ -119,17 +118,18 @@ public class PanelRecibosVenta extends JPanel {
         btnDesglose.setEnabled(false);
         btnDesglose.addActionListener(e -> mostrarDesglose());
         EstiloHibrido.alturaAcciones(btnDesglose, btnPagos, btnVer, btnDevolucion, btnExportar, btnBuscar);
-        acciones.add(btnPagos, "h 32!");
-        acciones.add(btnVer, "h 32!");
-        acciones.add(btnDevolucion, "h 32!, hidemode 3");
-        acciones.add(btnExportar, "h 32!");
-        acciones.add(btnBuscar, "h 32!");
+        EstiloHibrido.dimensionBuscarInforme(btnBuscar);
+        acciones.add(btnPagos);
+        acciones.add(btnVer);
+        acciones.add(btnDevolucion);
+        acciones.add(btnExportar);
+        acciones.add(btnBuscar);
         JPanel barra = new JPanel(new BorderLayout(8, 0));
-        JPanel accionesIzquierda = new JPanel(new MigLayout("insets 0", "[]"));
+        JPanel accionesIzquierda = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4));
         accionesIzquierda.setOpaque(false);
-        accionesIzquierda.add(btnDesglose, "h 32!");
+        accionesIzquierda.add(btnDesglose);
         barra.add(accionesIzquierda, BorderLayout.WEST);
-        barra.add(acciones, BorderLayout.EAST);
+        barra.add(acciones, BorderLayout.CENTER);
         encabezado.add(barra, "growx");
         add(encabezado, BorderLayout.NORTH);
 
