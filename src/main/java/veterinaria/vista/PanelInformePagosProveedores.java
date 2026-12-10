@@ -31,7 +31,7 @@ final class PanelInformePagosProveedores extends JPanel {
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final JDateChooser desde = new JDateChooser();
     private final JDateChooser hasta = new JDateChooser();
-    private final JTextField proveedor = new JTextField();
+    private final veterinaria.vista.componentes.SelectorTitularInforme proveedor = veterinaria.vista.componentes.SelectorTitularInforme.proveedores();
     private final JTextField referencia = new JTextField();
     private final JComboBox<String> medio = new JComboBox<>(new String[]{"Todos"});
     private final JButton buscar = new JButton("Buscar");
@@ -76,7 +76,7 @@ final class PanelInformePagosProveedores extends JPanel {
         filtros.add(medio, "h 34!");
         filtros.add(new JLabel("Proveedor:"));
         filtros.add(new JLabel("Referencia:"), "span 2");
-        filtros.add(proveedor, "h 34!");
+        filtros.add(proveedor, "growx, wmin 0");
         filtros.add(referencia, "h 34!, span 2, growx");
         cabecera.add(filtros, "growx");
         JPanel acciones = new JPanel(new MigLayout("insets 0 0 0 8, fillx", "[0:pref,grow,fill][][]"));
@@ -102,7 +102,6 @@ final class PanelInformePagosProveedores extends JPanel {
         pie.add(totales, BorderLayout.SOUTH);
         add(pie, BorderLayout.SOUTH);
         buscar.addActionListener(e -> cargar());
-        proveedor.addActionListener(e -> cargar());
         referencia.addActionListener(e -> cargar());
         detalle.addActionListener(e -> verDetalle());
     }
@@ -117,7 +116,7 @@ final class PanelInformePagosProveedores extends JPanel {
         }
         LocalDate primero = dia(fechaDesde);
         LocalDate ultimo = dia(fechaHasta);
-        String nombre = proveedor.getText().strip().toLowerCase(Locale.ROOT);
+        Integer proveedorId = proveedor.idSeleccionado();
         String ref = referencia.getText().strip().toLowerCase(Locale.ROOT);
         String medioElegido = (String) medio.getSelectedItem();
         buscar.setEnabled(false);
@@ -138,7 +137,7 @@ final class PanelInformePagosProveedores extends JPanel {
                     medios.forEach(medio::addItem);
                     medio.setSelectedItem(medioElegido == null ? "Todos" : medioElegido);
                     filas = pagos.stream()
-                            .filter(p -> p.proveedor().toLowerCase(Locale.ROOT).contains(nombre))
+                            .filter(p -> proveedorId == null || Objects.equals(p.proveedorId(), proveedorId))
                             .filter(p -> p.referencia().toLowerCase(Locale.ROOT).contains(ref))
                             .filter(p -> medioElegido == null || "Todos".equals(medioElegido)
                                     || p.medio().equalsIgnoreCase(medioElegido))
@@ -219,7 +218,7 @@ final class PanelInformePagosProveedores extends JPanel {
         }
         return new Pago(movimiento.getIdMovimiento(),
                 movimiento.getFechaHora() == null ? movimiento.getFecha() : movimiento.getFechaHora(),
-                nombre.isEmpty() ? "—" : nombre, origen, movimiento.getMonto(),
+                titular == null ? null : titular.getIdProveedor(), nombre.isEmpty() ? "—" : nombre, origen, movimiento.getMonto(),
                 movimiento.getMetodoPago() == null ? "—" : movimiento.getMetodoPago().getNombre(),
                 ref == null || ref.isBlank() ? "—" : ref, movimiento.isAnulado(),
                 movimiento.getMotivoAnulacion());
@@ -254,6 +253,6 @@ final class PanelInformePagosProveedores extends JPanel {
         return "$ " + formato.format(monto);
     }
 
-    private record Pago(Long id, Date fecha, String proveedor, String origen, BigDecimal monto,
+    private record Pago(Long id, Date fecha, Integer proveedorId, String proveedor, String origen, BigDecimal monto,
             String medio, String referencia, boolean anulado, String motivo) {}
 }
