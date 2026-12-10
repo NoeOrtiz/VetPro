@@ -163,7 +163,9 @@ public class PanelRecibosVenta extends JPanel {
         pie.add(paginacion.getControles(), BorderLayout.NORTH);
         resumen.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 10, 8, 10));
         EstiloHibrido.titulos(resumen);
-        resumen.setText("Ventas: 0");
+        resumen.setText("Ventas: 0   |   Total vendido: " + moneda(BigDecimal.ZERO)
+                + "   |   Cobrado: " + moneda(BigDecimal.ZERO)
+                + "   |   Cuenta corriente: " + moneda(BigDecimal.ZERO));
         JPanel resumenPie = new JPanel(new BorderLayout(6, 0));
         resumenPie.add(resumen, BorderLayout.CENTER);
         pie.add(resumenPie, BorderLayout.SOUTH);
@@ -234,7 +236,7 @@ public class PanelRecibosVenta extends JPanel {
             } catch (Exception ex) {
                 veterinaria.util.AppLog.warn(PanelRecibosVenta.class, "No se pudieron cargar los medios de pago", ex);
             }
-            cargar();
+            // Los recibos se consultan únicamente cuando el usuario realiza una búsqueda.
         });
     }
 
