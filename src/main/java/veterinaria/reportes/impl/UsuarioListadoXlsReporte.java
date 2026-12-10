@@ -26,10 +26,8 @@ public class UsuarioListadoXlsReporte implements Reporte {
         archivo.deleteOnExit();
         try (Workbook libro = new HSSFWorkbook(); FileOutputStream salida = new FileOutputStream(archivo)) {
             Sheet hoja = libro.createSheet("Usuarios");
-            Font fuente = libro.createFont(); fuente.setBold(true);
-            CellStyle encabezado = libro.createCellStyle(); encabezado.setFont(fuente);
-            encabezado.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
-            encabezado.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            CellStyle encabezado = veterinaria.reportes.xls.XlsEstilo.encabezado(libro);
+            CellStyle estiloCelda = veterinaria.reportes.xls.XlsEstilo.celda(libro);
             Row cab = hoja.createRow(0);
             for (int i=0; i<titulos.length; i++) {
                 Cell celda=cab.createCell(i); celda.setCellValue(titulos[i]); celda.setCellStyle(encabezado);
@@ -41,12 +39,12 @@ public class UsuarioListadoXlsReporte implements Reporte {
                 Row destino=hoja.createRow(fila++);
                 for (int i=0; i<columnas.length; i++) {
                     Object dato=modelo.getValueAt(r,columnas[i]);
-                    destino.createCell(i).setCellValue(dato==null ? "" : String.valueOf(dato));
+                    Cell celda = destino.createCell(i);
+                    celda.setCellValue(dato==null ? "" : String.valueOf(dato));
+                    celda.setCellStyle(estiloCelda);
                 }
             }
-            hoja.createFreezePane(0,1);
-            hoja.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0,Math.max(0,fila-1),0,titulos.length-1));
-            for(int i=0;i<titulos.length;i++) { hoja.autoSizeColumn(i); hoja.setColumnWidth(i,Math.min(hoja.getColumnWidth(i)+600,14000)); }
+            veterinaria.reportes.xls.XlsEstilo.finalizarTabla(hoja, 0, titulos.length, fila - 1);
             libro.write(salida);
         }
         return archivo;
