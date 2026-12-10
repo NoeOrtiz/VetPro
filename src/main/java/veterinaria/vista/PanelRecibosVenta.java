@@ -55,6 +55,7 @@ public class PanelRecibosVenta extends JPanel {
     private java.util.Map<String, BigDecimal> distribucionExcel = new java.util.TreeMap<>();
     private String filtrosExcel = "";
     private final JTextField buscar = new JTextField(25);
+    private final veterinaria.vista.componentes.SelectorTitularInforme cliente = veterinaria.vista.componentes.SelectorTitularInforme.clientes();
     private final DefaultTableModel modelo = new DefaultTableModel(
             new Object[]{"Seleccionar", "Recibo", "Fecha", "Cliente", "Total venta", "Medios de pago", "Cobrado", "Cuenta corriente"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return column == 0; }
@@ -88,10 +89,13 @@ public class PanelRecibosVenta extends JPanel {
         filtros.add(desde, "h 34!, wmin 0");
         filtros.add(hasta, "h 34!, wmin 0");
         filtros.add(new JLabel("Medio de pago:"));
-        filtros.add(new JLabel("Cliente / recibo:"));
+        filtros.add(new JLabel("Cliente:"));
         filtros.add(medio, "h 34!, wmin 0");
-        buscar.setToolTipText("Escribí el número de recibo o el nombre del cliente");
-        filtros.add(buscar, "h 34!, wmin 0");
+        filtros.add(cliente, "growx, wmin 0");
+        filtros.add(new JLabel("Recibo:"), "span 2, wrap");
+        buscar.setToolTipText("Escribí el número de recibo");
+        buscar.putClientProperty("JTextField.placeholderText", "Ej.: RC-000028");
+        filtros.add(buscar, "h 34!, wmin 0, span 2");
         encabezado.add(filtros, "growx");
 
         JPanel acciones = EstiloHibrido.filaAcciones();
@@ -277,7 +281,7 @@ public class PanelRecibosVenta extends JPanel {
             }
             String seleccionado = (String) medio.getSelectedItem();
             String filtroMedio = "Todos".equals(seleccionado) ? null : seleccionado;
-            List<Object[]> filas = reciboDAO.buscarRecibos(buscar.getText(), inicio, fin, filtroMedio);
+            List<Object[]> filas = reciboDAO.buscarRecibos(buscar.getText(), inicio, fin, filtroMedio, cliente.idSeleccionado());
             List<Long> ids = filas.stream().map(fila -> ((Number) fila[0]).longValue()).toList();
             var financiacion = reciboDAO.importesFinanciadosPorRecibo(ids);
             java.util.Map<Long, java.util.Map<String, BigDecimal>> pagos = new java.util.HashMap<>();
@@ -302,7 +306,7 @@ public class PanelRecibosVenta extends JPanel {
             String filtrosAplicados = "Desde " + fechaFiltro(desde.getDate())
                     + " hasta " + fechaFiltro(hasta.getDate())
                     + " | Medio: " + java.util.Objects.toString(seleccionado, "Todos")
-                    + " | Cliente / recibo: " + buscar.getText().strip();
+                    + " | Cliente: " + cliente.nombreSeleccionado() + " | Recibo: " + buscar.getText().strip();
             modelo.setRowCount(0);
             SimpleDateFormat fecha = new SimpleDateFormat("dd/MM/yyyy HH:mm");
             BigDecimal vendido = BigDecimal.ZERO;
