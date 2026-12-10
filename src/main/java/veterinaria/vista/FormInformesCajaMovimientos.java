@@ -189,12 +189,11 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         veterinaria.util.ui.EstiloHibrido.botonesSutiles(limpiar);
         veterinaria.util.ui.EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiar);
         limpiar.addActionListener(e -> limpiarFiltrosCaja());
-        javax.swing.JPanel accionesFiltro = new javax.swing.JPanel(
-                new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
-        accionesFiltro.setOpaque(false);
+        javax.swing.JPanel accionesFiltro = veterinaria.util.ui.EstiloHibrido.filaAcciones();
         accionesFiltro.add(limpiar);
         accionesFiltro.add(btnBuscarMovimientos);
-        veterinaria.util.ui.EstiloHibrido.alturaAcciones(limpiar, btnBuscarMovimientos);
+        veterinaria.util.ui.EstiloHibrido.alturaAcciones(limpiar, btnBuscarMovimientos, btnVer, btnImprimir, btnImprimirLista);
+        veterinaria.util.ui.EstiloHibrido.dimensionBuscarInforme(btnBuscarMovimientos);
         jpHeader.add(accionesFiltro, "growx");
 
         jpListaOperaciones.removeAll();
@@ -203,9 +202,9 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         javax.swing.JPanel operaciones = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
                 "insets 0, fillx", "[grow,fill][][][]"));
         operaciones.add(lbListaDeOperaciones);
-        operaciones.add(btnVer, "h 32!");
-        operaciones.add(btnImprimir, "h 32!");
-        operaciones.add(btnImprimirLista, "h 32!");
+        operaciones.add(btnVer);
+        operaciones.add(btnImprimir);
+        operaciones.add(btnImprimirLista);
         jpListaOperaciones.add(operaciones, java.awt.BorderLayout.NORTH);
         jpListaOperaciones.add(veterinaria.util.ui.EstiloHibrido.tablaRedondeada(scroll1), java.awt.BorderLayout.CENTER);
 
