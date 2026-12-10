@@ -27,6 +27,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import veterinaria.persistencia.ReciboDAO;
+import veterinaria.reportes.impl.VentasRecibosXlsReporte;
 import veterinaria.servicio.ComprobantePdfService;
 import veterinaria.util.PaginacionTablas;
 
@@ -50,6 +51,9 @@ public class PanelRecibosVenta extends JPanel {
     private BigDecimal totalFinanciado = BigDecimal.ZERO;
     private String etiquetaCobrado = "Cobrado";
     private java.util.Map<String, BigDecimal> distribucionPagos = new java.util.TreeMap<>();
+    private List<VentasRecibosXlsReporte.Venta> ventasExcel = List.of();
+    private java.util.Map<String, BigDecimal> distribucionExcel = new java.util.TreeMap<>();
+    private String filtrosExcel = "";
     private final JTextField buscar = new JTextField(25);
     private final DefaultTableModel modelo = new DefaultTableModel(
             new Object[]{"Seleccionar", "Recibo", "Fecha", "Cliente", "Total venta", "Medios de pago", "Cobrado", "Cuenta corriente"}, 0) {
@@ -282,6 +286,23 @@ public class PanelRecibosVenta extends JPanel {
                         .put(java.util.Objects.toString(pago[1], "Sin medio"),
                                 pago[2] instanceof BigDecimal importe ? importe : BigDecimal.ZERO);
             }
+            java.util.Map<Long, StringBuilder> detallesExcel = new java.util.HashMap<>();
+            for (Object[] pago : reciboDAO.detallesPagadosPorRecibo(ids)) {
+                long idPago = ((Number) pago[0]).longValue();
+                StringBuilder detallePago = detallesExcel.computeIfAbsent(idPago, id -> new StringBuilder());
+                BigDecimal importePago = pago[2] instanceof BigDecimal importe ? importe : BigDecimal.ZERO;
+                detallePago.append(java.util.Objects.toString(pago[1], "Sin medio"))
+                        .append(": ").append(moneda(importePago));
+                String referencia = java.util.Objects.toString(pago[3], "").strip();
+                if (!referencia.isEmpty()) detallePago.append(" — Referencia: ").append(referencia);
+                detallePago.append('\n');
+            }
+            var ventasConsultadas = new java.util.ArrayList<VentasRecibosXlsReporte.Venta>();
+            java.util.Map<String, BigDecimal> distribucionCompleta = new java.util.TreeMap<>();
+            String filtrosAplicados = "Desde " + fechaFiltro(desde.getDate())
+                    + " hasta " + fechaFiltro(hasta.getDate())
+                    + " | Medio: " + java.util.Objects.toString(seleccionado, "Todos")
+                    + " | Cliente / recibo: " + buscar.getText().strip();
             modelo.setRowCount(0);
             SimpleDateFormat fecha = new SimpleDateFormat("dd/MM/yyyy HH:mm");
             BigDecimal vendido = BigDecimal.ZERO;
@@ -312,6 +333,21 @@ public class PanelRecibosVenta extends JPanel {
                     nombre.isEmpty() ? "Consumidor final" : nombre, moneda(totalVenta),
                     medios.isEmpty() ? "—" : medios, moneda(importeMedio), moneda(importeFinanciado)
                 });
+                porMedio.forEach((metodo, importe) -> distribucionCompleta.merge(metodo, importe, BigDecimal::add));
+                StringBuilder detalleVenta = detallesExcel.getOrDefault(id, new StringBuilder());
+                if (importeFinanciado.signum() != 0) {
+                    detalleVenta.append("Financiación original en cuenta corriente: ")
+                            .append(moneda(importeFinanciado)).append(" (no representa deuda actual).\n");
+                }
+                BigDecimal pagosRegistrados = porMedio.values().stream()
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                if (pagosRegistrados.add(importeFinanciado).compareTo(totalVenta) != 0) {
+                    detalleVenta.append("El desglose histórico disponible no coincide con el total del recibo. Consultá el comprobante original.\n");
+                }
+                ventasConsultadas.add(new VentasRecibosXlsReporte.Venta(
+                        String.format("RC-%06d", id), r[1] == null ? "-" : fecha.format(r[1]),
+                        nombre.isEmpty() ? "Consumidor final" : nombre, totalVenta,
+                        medios.isEmpty() ? "—" : medios, importeMedio, importeFinanciado, detalleVenta.toString()));
                 vendido = vendido.add(totalVenta);
                 cobrado = cobrado.add(importeMedio);
                 financiado = financiado.add(importeFinanciado);
@@ -335,6 +371,9 @@ public class PanelRecibosVenta extends JPanel {
             totalFinanciado = financiado;
             etiquetaCobrado = filtroMedio == null ? "Cobrado" : "Cobrado por " + filtroMedio;
             distribucionPagos = new java.util.TreeMap<>(distribucion);
+            ventasExcel = List.copyOf(ventasConsultadas);
+            distribucionExcel = new java.util.TreeMap<>(distribucionCompleta);
+            filtrosExcel = filtrosAplicados;
             btnDesglose.setEnabled(!filas.isEmpty());
             btnExportar.setEnabled(!filas.isEmpty());
             paginacion.actualizar();
@@ -347,6 +386,10 @@ public class PanelRecibosVenta extends JPanel {
 
     private static String moneda(BigDecimal importe) {
         return "$ " + MONEDA.format(importe);
+    }
+
+    private static String fechaFiltro(Date fecha) {
+        return fecha == null ? "Sin fecha" : new SimpleDateFormat("yyyy-MM-dd").format(fecha);
     }
 
     private static Date inicioDia(Date fecha, int dias) {
@@ -569,47 +612,10 @@ public class PanelRecibosVenta extends JPanel {
         }
         if (archivo.exists() && JOptionPane.showConfirmDialog(this, "¿Reemplazar el archivo existente?",
                 "Exportar informe", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
-        try (var libro = new org.apache.poi.hssf.usermodel.HSSFWorkbook()) {
-            var hoja = libro.createSheet("Ventas y recibos");
-            var encabezado = hoja.createRow(0);
-            var estiloEncabezado = libro.createCellStyle();
-            var negrita = libro.createFont();
-            negrita.setBold(true);
-            estiloEncabezado.setFont(negrita);
-            String[] columnas = columnasInforme();
-            for (int c = 0; c < columnas.length; c++) {
-                var celda = encabezado.createCell(c);
-                celda.setCellValue(columnas[c]);
-                celda.setCellStyle(estiloEncabezado);
-            }
-            hoja.createFreezePane(0, 1);
-            hoja.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(
-                    0, modelo.getRowCount(), 0, columnas.length - 1));
-            var formato = libro.createCellStyle();
-            formato.setDataFormat(libro.createDataFormat().getFormat("#,##0.00"));
-            for (int f = 0; f < modelo.getRowCount(); f++) {
-                var fila = hoja.createRow(f + 1);
-                for (int c = 1; c < modelo.getColumnCount(); c++) {
-                    var celda = fila.createCell(c - 1);
-                    String valor = modelo.getValueAt(f, c).toString();
-                    if (c == 4 || c == 6 || c == 7) {
-                        celda.setCellValue(MONEDA.parse(valor.substring(2)).doubleValue());
-                        celda.setCellStyle(formato);
-                    } else {
-                        celda.setCellValue(valor);
-                    }
-                }
-            }
-            for (int c = 0; c < encabezado.getLastCellNum(); c++) hoja.autoSizeColumn(c);
-            var hojaResumen = libro.createSheet("Resumen");
-            int indice = 0;
-            for (String linea : desglose.split("\\R")) {
-                hojaResumen.createRow(indice++).createCell(0).setCellValue(linea);
-            }
-            hojaResumen.autoSizeColumn(0);
-            try (var salida = java.nio.file.Files.newOutputStream(archivo.toPath())) {
-                libro.write(salida);
-            }
+        try {
+            VentasRecibosXlsReporte.generar(archivo, filtrosExcel, ventasExcel,
+                    totalVendido, totalCobrado, totalFinanciado, distribucionExcel,
+                    ventasExcel.size() == 500);
             JOptionPane.showMessageDialog(this, "Informe guardado.", "Ventas y recibos", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo exportar el informe: " + ex.getMessage(),
