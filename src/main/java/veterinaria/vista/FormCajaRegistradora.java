@@ -154,6 +154,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private javax.swing.JPanel zonaCaja;
     private java.awt.CardLayout vistasCaja;
     private javax.swing.JButton btnVolverCaja;
+    private final JButton btnRegistrarEgreso = new JButton("Registrar gasto / egreso");
     private JLabel tituloOperacionCaja;
     private final JTextField clienteCobroVisible = new JTextField();
     private JButton buscarClienteCobroBoton;
@@ -192,15 +193,16 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         cabeceraCaja.add(informacionCaja);
         this.add(cabeceraCaja, java.awt.BorderLayout.NORTH);
 
-        panelAccesosCaja = new javax.swing.JPanel(new java.awt.GridLayout(2, 3, 16, 16));
+        panelAccesosCaja = new javax.swing.JPanel(new java.awt.GridLayout(0, 3, 16, 16));
         panelAccesosCaja.setOpaque(false);
         panelAccesosCaja.setBorder(javax.swing.BorderFactory.createEmptyBorder(22, 22, 22, 22));
         javax.swing.JButton[] botones = {btnAbrirCaja, btnCerrarCaja, btnVentas,
-                btnCobros, btnCompras, btnPagosProveedores};
-        String[] recursos = {"caja-abrir.svg", "caja-cerrar.svg", "5.svg", "4.svg", "6.svg", "7.svg"};
+                btnCobros, btnRegistrarEgreso, btnPagosProveedores, btnCompras};
+        String[] recursos = {"caja-abrir.svg", "caja-cerrar.svg", "5.svg", "4.svg", "6.svg", "7.svg", "6.svg"};
         String[] detalles = {"Iniciar operaciones", "Finalizar jornada",
-                "Registrar una venta", "Registrar un cobro",
-                "Registrar una compra", "Gestionar pagos"};
+                "Registrar una venta", "Registrar un cobro", "Salida de efectivo",
+                "Gestionar pagos", "Registrar una factura de proveedor"};
+        btnRegistrarEgreso.addActionListener(e -> abrirEgresoCaja());
         for (int i = 0; i < botones.length; i++) {
             javax.swing.JButton boton = botones[i];
             javax.swing.JPanel tarjeta = new javax.swing.JPanel(new java.awt.BorderLayout(0, 10));
@@ -336,6 +338,31 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         zonaCaja.add(panelOperacionesCaja, "operaciones");
         this.add(zonaCaja, java.awt.BorderLayout.CENTER);
         actualizarPaletaAccesosCaja();
+    }
+
+    private void abrirEgresoCaja() {
+        if (!sesion.puede("FormCajaRegistradora.GUARDAR")) return;
+        if (!"ABIERTA".equals(operarCaja.estadoCaja())) {
+            JOptionPane.showMessageDialog(this, "Abrí la caja antes de registrar un egreso.",
+                    "Registrar gasto / egreso", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        volverMenuCaja();
+        if (veterinaria.vista.componentes.EgresoCajaDialog.mostrar(this, usuario)) {
+            actualizarForm();
+            JOptionPane.showMessageDialog(this, "Egreso registrado correctamente.",
+                    "Registrar gasto / egreso", JOptionPane.INFORMATION_MESSAGE);
+        }
+        volverMenuCaja();
+    }
+
+    private void volverMenuCaja() {
+        jpAperturaCaja.setVisible(false);
+        jpCierreCaja.setVisible(false);
+        jpRegistrarVentas.setVisible(false);
+        jpRegistrarCobros.setVisible(false);
+        jpRegistrarCompras.setVisible(false);
+        sincronizarVistaCaja();
     }
 
     private void sincronizarVistaCaja() {
@@ -2642,7 +2669,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
 
     private void btnCancelarAperturaCajaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarAperturaCajaActionPerformed
         txtMontoInicialCaja.setText("");
-        jpAperturaCaja.setVisible(false);
+        volverMenuCaja();
     }//GEN-LAST:event_btnCancelarAperturaCajaActionPerformed
 
     private void btnRegistrarCierreCajaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrarCierreCajaActionPerformed
@@ -3275,9 +3302,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     }//GEN-LAST:event_txtSaldoPendienteMouseClicked
 
     private void btnCancelarCierreCajaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarCierreCajaActionPerformed
-        jpCierreCaja.setVisible(false);
         fechaCajaEnCierre = null;
         aperturaIdEnCierre = null;
+        volverMenuCaja();
     }//GEN-LAST:event_btnCancelarCierreCajaActionPerformed
 
     private void btnCancelarRegistroVentaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarRegistroVentaActionPerformed
@@ -3431,9 +3458,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private void btnCancelarCompraActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarCompraActionPerformed
 
         limpiarCompra();
-        jpRegistrarCompras.setVisible(false);
-        this.revalidate();
-        this.repaint();
+        volverMenuCaja();
 
     }//GEN-LAST:event_btnCancelarCompraActionPerformed
 
@@ -3622,9 +3647,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             }
 
             limpiarCompra();
-            jpRegistrarCompras.setVisible(false);
-            this.revalidate();
-            this.repaint();
+            volverMenuCaja();
 
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo registrar la compra. " + ex.getMessage(), "Compras", JOptionPane.ERROR_MESSAGE);
