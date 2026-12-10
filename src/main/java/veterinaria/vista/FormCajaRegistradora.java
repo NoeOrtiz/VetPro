@@ -122,6 +122,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         initComponents();
         configurarAccesosCaja();
         configurarVentaCompacta();
+        configurarCobrosCuentaCorriente();
         txtTotalFacturaCompra.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
@@ -129,6 +130,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             }
         });        
         PermisoUI.aplicar(this);
+        permisoCobrarCuenta = btnRegistrarCobro.isEnabled();
+        actualizarAccionesCobro(false);
         configurarAtajosReimpresion();
         configurarCamposMonetarios();
         configurarCalculoDiferenciaCierre();
@@ -151,6 +154,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     private javax.swing.JPanel zonaCaja;
     private java.awt.CardLayout vistasCaja;
     private javax.swing.JButton btnVolverCaja;
+    private JLabel tituloOperacionCaja;
+    private final JTextField clienteCobroVisible = new JTextField();
+    private JButton buscarClienteCobroBoton;
+    private JButton limpiarClienteCobroBoton;
+    private boolean permisoCobrarCuenta;
 
     private final JLabel efectivoDisponibleCaja = new JLabel();
 
@@ -302,9 +310,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         // El botón se muestra arriba, no al final del formulario.
         javax.swing.JPanel encabezadoOperaciones = new javax.swing.JPanel(new java.awt.BorderLayout());
         encabezadoOperaciones.setOpaque(false);
-        javax.swing.JLabel tituloOperacion = new javax.swing.JLabel("Registro de Ventas");
-        tituloOperacion.setFont(lbCajaRegistradora.getFont().deriveFont(java.awt.Font.BOLD, 17f));
-        encabezadoOperaciones.add(tituloOperacion, java.awt.BorderLayout.WEST);
+        tituloOperacionCaja = new JLabel("Registro de Ventas");
+        tituloOperacionCaja.setFont(lbCajaRegistradora.getFont().deriveFont(java.awt.Font.BOLD, 17f));
+        encabezadoOperaciones.add(tituloOperacionCaja, java.awt.BorderLayout.WEST);
         encabezadoOperaciones.add(filaVolver, java.awt.BorderLayout.EAST);
         encabezadoOperaciones.setBorder(javax.swing.BorderFactory.createCompoundBorder(
                 javax.swing.BorderFactory.createMatteBorder(0, 0, 1, 0, new java.awt.Color(80, 99, 113)),
@@ -337,6 +345,12 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 || jpRegistrarCompras.isVisible();
         vistasCaja.show(zonaCaja, operando ? "operaciones" : "accesos");
         if (btnVolverCaja != null) btnVolverCaja.setVisible(jpRegistrarVentas.isVisible());
+        if (tituloOperacionCaja != null) {
+            tituloOperacionCaja.setText(jpRegistrarCobros.isVisible() ? "Cobros y pagos de cuenta corriente"
+                    : jpAperturaCaja.isVisible() ? "Apertura de Caja"
+                    : jpCierreCaja.isVisible() ? "Cierre de Caja"
+                    : jpRegistrarCompras.isVisible() ? "Registro de Compras" : "Registro de Ventas");
+        }
         zonaCaja.revalidate();
         zonaCaja.repaint();
     }
@@ -705,6 +719,139 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
         ingresadoResumenPago.setText(formatoPesos(total.subtract(pendiente)));
         etiquetaPendientePago.setText(financiarVenta.isSelected() ? "A cuenta corriente:" : "Pendiente:");
         pendienteResumenPago.setText(formatoPesos(pendiente));
+    }
+
+    /** Presentación de cobros basada en las tarjetas de la versión de referencia. */
+    private void configurarCobrosCuentaCorriente() {
+        jpRegistrarCobros.removeAll();
+        jpRegistrarCobros.setLayout(new MigLayout("insets 12, fill, wrap 1, gapy 12",
+                "[grow,fill]", "[][grow,fill][]"));
+        String alto = "h " + EstiloHibrido.ALTO_BOTON_ACCION + "!";
+
+        JPanel cliente = new JPanel(new MigLayout("insets 12, fillx, gapx 8", "[0:pref,grow,fill][][]"));
+        cliente.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel tituloCliente = new JLabel("Cliente");
+        tituloCliente.putClientProperty("FlatLaf.styleClass", "seccion");
+        cliente.add(tituloCliente, "span, wrap");
+        cliente.add(new JLabel("Cliente:"), "span, wrap");
+        configurarCampoInformativo(clienteCobroVisible);
+        clienteCobroVisible.putClientProperty("JTextField.placeholderText", "Seleccionar cliente");
+        buscarClienteCobroBoton = new JButton("Buscar");
+        limpiarClienteCobroBoton = new JButton("Limpiar");
+        EstiloHibrido.botonesPrimarios(buscarClienteCobroBoton, btnRegistrarCobro);
+        EstiloHibrido.botonesSutiles(limpiarClienteCobroBoton);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", buscarClienteCobroBoton);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiarClienteCobroBoton);
+        EstiloHibrido.dimensionBuscarInforme(buscarClienteCobroBoton);
+        EstiloHibrido.alturaAcciones(limpiarClienteCobroBoton, btnRegistrarCobro, btnCancelarRegistroVenta1);
+        buscarClienteCobroBoton.addActionListener(e -> buscarClienteParaCobro());
+        limpiarClienteCobroBoton.addActionListener(e -> limpiarClienteParaCobro());
+        cliente.add(clienteCobroVisible, alto + ", growx, wmin 0");
+        cliente.add(limpiarClienteCobroBoton);
+        cliente.add(buscarClienteCobroBoton, "wrap");
+        jpRegistrarCobros.add(cliente, "growx");
+
+        JPanel importes = new JPanel(new MigLayout("insets 12, fill, gapx 16, gapy 8, wrap 2",
+                "[grow,fill][grow,fill]", "[][][][grow,fill]"));
+        importes.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel tituloImportes = new JLabel("Importes");
+        tituloImportes.putClientProperty("FlatLaf.styleClass", "seccion");
+        importes.add(tituloImportes, "span, wrap");
+        importes.add(new JLabel("Saldo:"));
+        importes.add(new JLabel("Monto a cobrar:"));
+        configurarCampoInformativo(txtSaldoCuentaCorriente);
+        txtMontoPagoCC.setHorizontalAlignment(JTextField.RIGHT);
+        importes.add(txtSaldoCuentaCorriente, alto + ", growx, wmin 0");
+        importes.add(txtMontoPagoCC, alto + ", growx, wmin 0");
+        tableCuentaCorriente.setMinimumSize(null);
+        tableCuentaCorriente.setPreferredSize(null);
+        tableCuentaCorriente.setFillsViewportHeight(true);
+        tableCuentaCorriente.setRowHeight(32);
+        tableCuentaCorriente.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        EstiloHibrido.tablaClientes(tableCuentaCorriente, -1);
+        int[] anchos = {85, 360, 160, 140, 145};
+        for (int i = 0; i < anchos.length; i++) {
+            tableCuentaCorriente.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
+            tableCuentaCorriente.getColumnModel().getColumn(i).setCellRenderer(new TableGradientCell(-1));
+        }
+        TableGradientCell importeRenderer = new TableGradientCell(-1) {
+            @Override public java.awt.Component getTableCellRendererComponent(JTable tabla,
+                    Object valor, boolean seleccionado, boolean foco, int fila, int columna) {
+                super.getTableCellRendererComponent(tabla, valor, seleccionado, foco, fila, columna);
+                setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
+                if (valor instanceof BigDecimal monto) setText(formatoPesos(monto));
+                return this;
+            }
+        };
+        tableCuentaCorriente.getColumnModel().getColumn(4).setCellRenderer(importeRenderer);
+        scroll3.setPreferredSize(new java.awt.Dimension(400, 220));
+        importes.add(EstiloHibrido.tablaRedondeada(scroll3), "span, grow, hmin 150");
+        jpRegistrarCobros.add(importes, "grow");
+
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        btnRegistrarCobro.setText("Revisar y confirmar pago");
+        EstiloHibrido.botonesSecundarios(btnCancelarRegistroVenta1);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelarRegistroVenta1);
+        acciones.add(btnCancelarRegistroVenta1);
+        acciones.add(btnRegistrarCobro);
+        jpRegistrarCobros.add(acciones, "growx");
+    }
+
+    private void buscarClienteParaCobro() {
+        if (!buscarClienteCobroBoton.isEnabled()) return;
+        try {
+            List<Cliente> clientes = new CuentaCorrienteControlador().buscarTodasLasCuentasCorrientes()
+                    .stream().filter(MoraCuentaCorrienteService::admiteCobro)
+                    .map(CuentaCorriente::getCliente).filter(Objects::nonNull)
+                    .filter(cliente -> cliente.getPersona() != null).toList();
+            mostrarSelectorVenta("Buscar cliente", "Nombre, apellido o DNI",
+                    new String[]{"Nombre", "Apellido", "DNI", "Teléfono"},
+                    clientes.stream().map(cliente -> new Object[]{cliente.getPersona().getNombre(),
+                        cliente.getPersona().getApellido(), cliente.getPersona().getDni(),
+                        cliente.getPersona().getTelefono()}).toList(), List.of(), fila -> {
+                Cliente cliente = clientes.get(fila);
+                String nombre = cliente.getPersona().getNombre() + " " + cliente.getPersona().getApellido();
+                // Conservar el selector interno usado por las validaciones y el servicio de cobro.
+                ClienteItem item = new ClienteItem(cliente.getIdCliente(), nombre);
+                // El combo no editable solo admite elementos de su modelo.
+                boolean encontrado = false;
+                for (int i = 0; i < jcbClienteCobro.getItemCount(); i++) {
+                    if (Objects.equals(jcbClienteCobro.getItemAt(i).getIdCliente(), cliente.getIdCliente())) {
+                        jcbClienteCobro.setSelectedIndex(i);
+                        encontrado = true;
+                        break;
+                    }
+                }
+                if (!encontrado) {
+                    jcbClienteCobro.addItem(item);
+                    jcbClienteCobro.setSelectedItem(item);
+                }
+                if (txtMontoPagoCC.isEnabled()) SwingUtilities.invokeLater(txtMontoPagoCC::requestFocusInWindow);
+            });
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, "No se pudieron consultar los clientes: " + ex.getMessage(),
+                    "Cobros de cuenta corriente", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void limpiarClienteParaCobro() {
+        if (jcbClienteCobro.getItemCount() > 0) jcbClienteCobro.setSelectedIndex(0);
+        clienteCobroVisible.setText("");
+        txtSaldoCuentaCorriente.setText("");
+        txtMontoPagoCC.setText("");
+        ((DefaultTableModel) tableCuentaCorriente.getModel()).setRowCount(0);
+        actualizarAccionesCobro(false);
+    }
+
+    private void actualizarAccionesCobro(boolean tieneDeuda) {
+        txtMontoPagoCC.setEnabled(tieneDeuda && permisoCobrarCuenta);
+        btnRegistrarCobro.setEnabled(tieneDeuda && permisoCobrarCuenta);
+        if (buscarClienteCobroBoton != null) {
+            buscarClienteCobroBoton.setEnabled(clienteCobroVisible.getText().isBlank());
+        }
+        if (limpiarClienteCobroBoton != null) {
+            limpiarClienteCobroBoton.setEnabled(!clienteCobroVisible.getText().isBlank());
+        }
     }
 
     private void buscarClienteVenta() {
@@ -2419,6 +2566,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
             JOptionPane.showMessageDialog(this, "No es posible acceder a Cobros. La caja aún está cerrada!");
             return;
         }
+        limpiarClienteParaCobro();
         jpRegistrarCobros.setVisible(true);
         jpAperturaCaja.setVisible(false);
         jpCierreCaja.setVisible(false);
@@ -3137,11 +3285,15 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
     }//GEN-LAST:event_btnCancelarRegistroVentaActionPerformed
 
     private void btnCancelarRegistroVenta1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarRegistroVenta1ActionPerformed
+        if (!txtMontoPagoCC.getText().isBlank() && !mostrarDialogoVenta("Cancelar cobro",
+                new JLabel("Se descartará el cobro en curso."), "Continuar cobro", "Cancelar cobro", null)) return;
+        limpiarClienteParaCobro();
         jpRegistrarCobros.setVisible(false);
-        reiniciarFormulario();
+        sincronizarVistaCaja();
     }//GEN-LAST:event_btnCancelarRegistroVenta1ActionPerformed
 
     private void btnRegistrarCobroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrarCobroActionPerformed
+        if (!permisoCobrarCuenta) return;
         if (!"ABIERTA".equals(operarCaja.estadoCaja())) {
             JOptionPane.showMessageDialog(this, "Para registrar un cobro de Cuenta Corriente la caja debe estar ABIERTA.");
             return;
@@ -3185,6 +3337,20 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                 "Seleccione cómo se recibió el pago:", "Cobro de Cuenta Corriente",
                 JOptionPane.QUESTION_MESSAGE, null, activos.toArray(), activos.get(0));
         if (seleccionado == null) return;
+        JPanel revision = new JPanel(new MigLayout("insets 8, fillx, wrap 2, gapy 12", "[grow,fill][right]"));
+        revision.add(new JLabel("Cliente:"));
+        revision.add(new JLabel(clienteCobroVisible.getText()), "wrap");
+        revision.add(new JLabel("Medio de pago:"));
+        revision.add(new JLabel(seleccionado.getNombre()), "wrap");
+        revision.add(new JLabel("Saldo adeudado:"));
+        revision.add(new JLabel(formatoPesos(deudaActual)), "wrap");
+        revision.add(new JLabel("Importe a cobrar:"));
+        JLabel importeConfirmado = new JLabel(formatoPesos(monto));
+        importeConfirmado.setFont(importeConfirmado.getFont().deriveFont(java.awt.Font.BOLD, 22f));
+        revision.add(importeConfirmado, "wrap");
+        revision.add(new JLabel("Saldo restante:"));
+        revision.add(new JLabel(formatoPesos(deudaActual.subtract(monto))), "wrap");
+        if (!mostrarDialogoVenta("Revisar y confirmar pago", revision, "Volver", "Confirmar pago", null)) return;
 
         try {
             String clave = "COBRO-CC-" + java.util.UUID.randomUUID();
@@ -3192,8 +3358,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel {
                     seleccionado.getIdMetodoPago(), monto, usuario, clave);
             actualizarForm();
             JOptionPane.showMessageDialog(this, "Pago registrado correctamente.");
-            txtMontoPagoCC.setText("");
-            onClienteCCSeleccionado();
+            limpiarClienteParaCobro();
+            jpRegistrarCobros.setVisible(false);
+            sincronizarVistaCaja();
             int resp = JOptionPane.showConfirmDialog(this, "¿Desea imprimir el comprobante de cobro?",
                     "Comprobante de Cobro", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (resp == JOptionPane.YES_OPTION && idMov != null) {
@@ -3867,9 +4034,7 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
         btnAgregarProductoVenta.setEnabled(true);
         restablecerProductoVenta();
         restablecerClienteVenta();
-        if (jcbClienteCobro.getItemCount() > 0) {
-            jcbClienteCobro.setSelectedIndex(0);
-        }
+        limpiarClienteParaCobro();
         txtCantidadVenta.setText("1");
         txtSubtotalVenta.setText("");
         txtDescuentoVenta.setText("");
@@ -4212,6 +4377,9 @@ private void generarReporte(Integer idRecibo) {
     }
 
     private void onClienteCCSeleccionado() {
+        clienteCobroVisible.setText("");
+        txtMontoPagoCC.setText("");
+        actualizarAccionesCobro(false);
         ClienteItem clienteSeleccionado = (ClienteItem) jcbClienteCobro.getSelectedItem();
         if (clienteSeleccionado == null || clienteSeleccionado.getIdCliente() == null || clienteSeleccionado.getIdCliente() == 0) {
             txtSaldoCuentaCorriente.setText("");
@@ -4269,13 +4437,15 @@ private void generarReporte(Integer idRecibo) {
         BigDecimal debitos = operandoMovimientosCC.sumarDebitos(idCuentaCorriente);
         BigDecimal saldoInterno = cuentaCorriente.getSaldoActual() != null
                 ? cuentaCorriente.getSaldoActual() : creditos.subtract(debitos);
+        clienteCobroVisible.setText(clienteSeleccionado.toString());
         if (saldoInterno.signum() < 0) {
-            txtSaldoCuentaCorriente.setText("Saldo adeudado: $" + MoneyUtil.formatStandard(saldoInterno.abs()));
+            txtSaldoCuentaCorriente.setText("Saldo adeudado: " + formatoPesos(saldoInterno.abs()));
         } else if (saldoInterno.signum() > 0) {
-            txtSaldoCuentaCorriente.setText("Saldo a favor: $" + MoneyUtil.formatStandard(saldoInterno));
+            txtSaldoCuentaCorriente.setText("Saldo a favor: " + formatoPesos(saldoInterno));
         } else {
             txtSaldoCuentaCorriente.setText("Al día");
         }
+        actualizarAccionesCobro(saldoInterno.signum() < 0);
     }
 
     private void cargarCCenTabla(List<CuentaCorrienteMovimiento> movimientos) {
