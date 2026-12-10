@@ -62,7 +62,7 @@ final class PanelInformePagosProveedores extends JPanel {
         JPanel filtros = new JPanel(new MigLayout("insets 8 12, fillx, wrap 3",
                 "[grow,fill,sg filtro][grow,fill,sg filtro][grow,fill,sg filtro]"));
         LocalDate hoy = LocalDate.now();
-        desde.setDate(inicioDia(hoy.withDayOfMonth(1)));
+        desde.setDate(inicioDia(hoy));
         hasta.setDate(inicioDia(hoy));
         veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(desde);
         veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(hasta);
