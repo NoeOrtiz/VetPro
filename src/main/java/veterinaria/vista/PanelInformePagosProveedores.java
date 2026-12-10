@@ -56,6 +56,7 @@ final class PanelInformePagosProveedores extends JPanel {
         EstiloHibrido.estilizarAccionOperacion(detalle, "ver_recibo.svg");
         detalle.setEnabled(false);
         EstiloHibrido.alturaAcciones(detalle, buscar);
+        EstiloHibrido.dimensionBuscarInforme(buscar);
 
         JPanel cabecera = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill]"));
         cabecera.add(titulo);
@@ -78,10 +79,10 @@ final class PanelInformePagosProveedores extends JPanel {
         filtros.add(proveedor, "h 34!");
         filtros.add(referencia, "h 34!, span 2, growx");
         cabecera.add(filtros, "growx");
-        JPanel acciones = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][][]"));
-        acciones.add(estado);
-        acciones.add(detalle, "h 32!");
-        acciones.add(buscar, "h 32!");
+        JPanel acciones = new JPanel(new MigLayout("insets 0 0 0 8, fillx", "[grow,fill, wmin 0][][]"));
+        acciones.add(estado, "wmin 0");
+        acciones.add(detalle);
+        acciones.add(buscar, "wmin pref");
         cabecera.add(acciones, "growx");
         add(cabecera, BorderLayout.NORTH);
 
