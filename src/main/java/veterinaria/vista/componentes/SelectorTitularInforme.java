@@ -122,13 +122,35 @@ public final class SelectorTitularInforme extends JPanel {
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.setFillsViewportHeight(true);
         EstiloHibrido.tablaClientes(tabla, -1);
-        tabla.setDefaultRenderer(Object.class, new veterinaria.vista.table.TableGradientCell(-1));
-        PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 8, 0, 1, 2);
+        tabla.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        // Reservar espacio para el nombre, no repartir el ancho en cuatro partes iguales.
+        int[] preferidos = {75, 445, 155, 95};
+        int[] minimos = {65, 200, 115, 80};
+        int[] maximos = {95, Integer.MAX_VALUE, 190, 115};
+        for (int i = 0; i < tabla.getColumnCount(); i++) {
+            var columna = tabla.getColumnModel().getColumn(i);
+            columna.setMinWidth(minimos[i]);
+            columna.setMaxWidth(maximos[i]);
+            columna.setPreferredWidth(preferidos[i]);
+            columna.setCellRenderer(new veterinaria.vista.table.TableGradientCell(-1));
+        }
+        var alturaNombre = EstiloHibrido.envolverColumna(tabla, 1, filtro);
+        // Hasta 15 registros, ajustados al espacio real y a las filas multilínea.
+        PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 15, 0, 1, 2);
         paginas.preservarRenderizadoresPersonalizados();
         filtro.setLayout(new BorderLayout());
         filtro.add(paginas.getBotonLimpiar(), BorderLayout.EAST);
         cuerpo.add(filtro, "growx, hmin 34");
-        cuerpo.add(new JScrollPane(tabla), "grow, w 580:720, h 220:320");
+        JScrollPane scroll = new JScrollPane(tabla);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        // Un listado pequeño no necesita una ventana con espacio vacío excesivo.
+        int filasIniciales = Math.max(3, Math.min(15, opciones.size()));
+        int altoPreferido = filasIniciales * tabla.getRowHeight() + tabla.getTableHeader().getPreferredSize().height + 8;
+        Rectangle pantalla = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        altoPreferido = Math.min(altoPreferido, Math.max(120, pantalla.height - 260));
+        scroll.setPreferredSize(new Dimension(770, altoPreferido));
+        cuerpo.add(scroll, "grow, w 460:pref, h 100:pref");
+        paginas.activarFilasMultilinea(alturaNombre);
         JButton cancelar = new JButton("Cancelar");
         JButton aceptar = new JButton("Seleccionar");
         EstiloHibrido.botonesSecundarios(cancelar);
@@ -160,6 +182,8 @@ public final class SelectorTitularInforme extends JPanel {
         cuerpo.add(pie, "growx");
         dialogo.setContentPane(cuerpo);
         dialogo.pack();
+        dialogo.setSize(Math.min(dialogo.getWidth(), pantalla.width - 32),
+                Math.min(dialogo.getHeight(), pantalla.height - 40));
         dialogo.setLocationRelativeTo(this);
         SwingUtilities.invokeLater(filtro::requestFocusInWindow);
         dialogo.setVisible(true);
