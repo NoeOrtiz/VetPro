@@ -38,17 +38,10 @@ public class ClienteRegistroXlsReporte implements Reporte {
 
             Sheet hoja = libro.createSheet("Ficha de Cliente");
 
-            // Estilos básicos
-            Font fuenteTitulo = libro.createFont();
-            fuenteTitulo.setBold(true);
-            fuenteTitulo.setFontHeightInPoints((short) 14);
-            CellStyle estiloTitulo = libro.createCellStyle();
-            estiloTitulo.setFont(fuenteTitulo);
-
-            Font fuenteNegrita = libro.createFont();
-            fuenteNegrita.setBold(true);
-            CellStyle estiloNegrita = libro.createCellStyle();
-            estiloNegrita.setFont(fuenteNegrita);
+            // Estilos (paleta común de VetPRO)
+            CellStyle estiloTitulo = veterinaria.reportes.xls.XlsEstilo.titulo(libro);
+            CellStyle estiloNegrita = veterinaria.reportes.xls.XlsEstilo.etiqueta(libro);
+            CellStyle estiloValor = veterinaria.reportes.xls.XlsEstilo.celda(libro);
 
             // --- ARMADO DE LA FICHA ---
             // Fila 0: Título
@@ -56,24 +49,28 @@ public class ClienteRegistroXlsReporte implements Reporte {
             Cell celdaTitulo = fila0.createCell(0);
             celdaTitulo.setCellValue("FICHA DE CLIENTE");
             celdaTitulo.setCellStyle(estiloTitulo);
+            fila0.createCell(1).setCellStyle(estiloTitulo);
 
             // Fila 2: Nombre y Apellido
             Row fila2 = hoja.createRow(2);
             fila2.createCell(0).setCellValue("Nombre Completo:");
             fila2.getCell(0).setCellStyle(estiloNegrita);
             fila2.createCell(1).setCellValue(persona.getApellido() + ", " + persona.getNombre());
+            fila2.getCell(1).setCellStyle(estiloValor);
 
             // Fila 3: Documento / CUIT
             Row fila3 = hoja.createRow(3);
             fila3.createCell(0).setCellValue("Documento/Nro:");
             fila3.getCell(0).setCellStyle(estiloNegrita);
             fila3.createCell(1).setCellValue(persona.getDni());
+            fila3.getCell(1).setCellStyle(estiloValor);
 
             // Fila 4: Teléfono
             Row fila4 = hoja.createRow(4);
             fila4.createCell(0).setCellValue("Teléfono:");
             fila4.getCell(0).setCellStyle(estiloNegrita);
             fila4.createCell(1).setCellValue(persona.getTelefono());
+            fila4.getCell(1).setCellStyle(estiloValor);
 
             // Fila 5: Correo
             Row fila5 = hoja.createRow(5);
@@ -82,16 +79,20 @@ public class ClienteRegistroXlsReporte implements Reporte {
 
             String email = (cliente.getEmail() != null) ? cliente.getEmail() : "No especificado";
             fila5.createCell(1).setCellValue(email);
+            fila5.getCell(1).setCellStyle(estiloValor);
 
             // Fila 7: Pie de reporte
             Row fila7 = hoja.createRow(7);
             fila7.createCell(0).setCellValue("Emitido por:");
             fila7.getCell(0).setCellStyle(estiloNegrita);
             fila7.createCell(1).setCellValue(emisor);
+            fila7.getCell(1).setCellStyle(estiloValor);
 
             // Autoajustar columnas
             hoja.autoSizeColumn(0);
             hoja.autoSizeColumn(1);
+            hoja.setColumnWidth(0, Math.max(hoja.getColumnWidth(0) + 512, 5000));
+            hoja.setColumnWidth(1, Math.max(hoja.getColumnWidth(1) + 512, 9000));
 
             libro.write(fos);
         }
