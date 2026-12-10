@@ -44,6 +44,12 @@ public class PanelRecibosVenta extends JPanel {
     private final JButton btnDesglose = new JButton("Desglose por medio de pago");
     private final JButton btnExportar = new JButton("Exportar informe");
     private String desglose = "";
+    private int cantidadVentas;
+    private BigDecimal totalVendido = BigDecimal.ZERO;
+    private BigDecimal totalCobrado = BigDecimal.ZERO;
+    private BigDecimal totalFinanciado = BigDecimal.ZERO;
+    private String etiquetaCobrado = "Cobrado";
+    private java.util.Map<String, BigDecimal> distribucionPagos = new java.util.TreeMap<>();
     private final JTextField buscar = new JTextField(25);
     private final DefaultTableModel modelo = new DefaultTableModel(
             new Object[]{"Seleccionar", "Recibo", "Fecha", "Cliente", "Total venta", "Medios de pago", "Cobrado", "Cuenta corriente"}, 0) {
@@ -316,6 +322,12 @@ public class PanelRecibosVenta extends JPanel {
             }
             if (filas.size() == 500) detalle.append("\n\nLa consulta muestra hasta 500 recibos. Acotá el período para consultar más.");
             desglose = detalle.toString();
+            cantidadVentas = filas.size();
+            totalVendido = vendido;
+            totalCobrado = cobrado;
+            totalFinanciado = financiado;
+            etiquetaCobrado = filtroMedio == null ? "Cobrado" : "Cobrado por " + filtroMedio;
+            distribucionPagos = new java.util.TreeMap<>(distribucion);
             btnDesglose.setEnabled(!filas.isEmpty());
             btnExportar.setEnabled(!filas.isEmpty());
             paginacion.actualizar();
@@ -345,51 +357,77 @@ public class PanelRecibosVenta extends JPanel {
         try {
             var recibo = reciboDAO.obtenerReciboConDetalles(Long.parseLong(numero.substring(3)));
             if (recibo == null) throw new IllegalStateException("Recibo no encontrado");
-            JPanel contenido = new JPanel(new MigLayout("insets 16, fillx, wrap 1", "[grow,fill]"));
-            contenido.add(new JLabel("Recibo   " + numero));
-            JLabel total = new JLabel(modelo.getValueAt(fila, 4).toString());
-            total.setFont(total.getFont().deriveFont(java.awt.Font.BOLD, total.getFont().getSize2D() + 8f));
-            contenido.add(total);
-            contenido.add(new JLabel(modelo.getValueAt(fila, 2) + " — " + modelo.getValueAt(fila, 3)));
-            JPanel pagos = tarjeta("Medios de pago");
-            if (recibo.getMetodosPago() != null && !recibo.getMetodosPago().isEmpty()) {
-                pagos.add(new JLabel("Medio"));
-                pagos.add(new JLabel("Importe"), "right");
-                pagos.add(new JLabel("Detalle"), "wrap");
+            JPanel contenido = new JPanel(new MigLayout("insets 20, fillx, wrap 1, gapy 14", "[grow,fill]"));
+            JPanel cabecera = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 5", "[grow,fill]"));
+            cabecera.setOpaque(false);
+            cabecera.add(etiquetaSuave("Recibo   " + numero));
+            cabecera.add(monto(modelo.getValueAt(fila, 4).toString(), 12f));
+            cabecera.add(etiquetaSuave(modelo.getValueAt(fila, 2) + " — " + modelo.getValueAt(fila, 3)));
+            contenido.add(cabecera);
+            JPanel pagos = tarjeta("Medios de pago", "[grow,fill, wmin 0]24[right]24[grow,fill, wmin 0]");
+            pagos.add(etiquetaSuave("Medio"));
+            pagos.add(etiquetaSuave("Importe"), "right");
+            pagos.add(etiquetaSuave("Detalle"), "wrap");
+            separador(pagos, 3);
+            boolean tienePagos = recibo.getMetodosPago() != null && !recibo.getMetodosPago().isEmpty();
+            if (tienePagos) {
                 for (var pago : recibo.getMetodosPago()) {
-                    pagos.add(texto(pago.getMetodoPago() == null ? "Sin medio" : pago.getMetodoPago().getNombre()), "wmin 0");
-                    pagos.add(new JLabel(moneda(pago.getMonto())), "right");
+                    pagos.add(texto(pago.getMetodoPago() == null ? "Sin medio" : pago.getMetodoPago().getNombre()), "growx, wmin 0");
+                    pagos.add(monto(moneda(pago.getMonto()), 2f), "right");
                     pagos.add(texto(pago.getReferencia() == null || pago.getReferencia().isBlank()
                             ? "—" : pago.getReferencia()), "growx, wmin 0, wrap");
                 }
-            } else {
+            }
+            boolean financiado = !moneda(BigDecimal.ZERO).equals(modelo.getValueAt(fila, 7));
+            if (!tienePagos && !financiado) {
                 pagos.add(new JLabel("Sin cobros registrados al emitir el recibo."), "span 3, wrap");
             }
-            if (!moneda(BigDecimal.ZERO).equals(modelo.getValueAt(fila, 7))) {
-                pagos.add(new JLabel("Cuenta corriente"), "gaptop 8");
-                pagos.add(new JLabel(modelo.getValueAt(fila, 7).toString()), "right");
-                pagos.add(new JLabel("Cargado al emitir el recibo"), "wrap");
+            contenido.add(pagos);
+            if (financiado) {
+                JPanel cuenta = tarjeta("Cuenta corriente", "[grow,fill, wmin 0]24[right]");
+                cuenta.add(new JLabel("Financiación original"));
+                cuenta.add(monto(modelo.getValueAt(fila, 7).toString(), 5f), "right, wrap");
+                cuenta.add(texto("Importe cargado al emitir el recibo. No representa la deuda actual."), "span 2, growx, wmin 0, wrap");
+                contenido.add(cuenta);
             }
-            contenido.add(pagos, "gaptop 10");
-            mostrarDetalle("Pagos del recibo", contenido);
+            mostrarDetalle("Pagos del recibo", contenido, 780);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudieron consultar los pagos del recibo.",
                     "Ventas y recibos", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private JPanel tarjeta(String titulo) {
-        JPanel tarjeta = new JPanel(new MigLayout("insets 12 14, fillx", "[grow,fill][right][grow,fill]"));
+    private JPanel tarjeta(String titulo, String columnas) {
+        JPanel tarjeta = new JPanel(new MigLayout("insets 18 20, fillx, gapy 12", columnas));
         tarjeta.setBackground(tabla.getBackground());
         JLabel etiqueta = new JLabel(titulo);
         EstiloHibrido.titulos(etiqueta);
-        tarjeta.add(etiqueta, "span 3, wrap, gapbottom 6");
+        tarjeta.add(etiqueta, "span, wrap, gapbottom 4");
         return tarjeta;
+    }
+
+    private static JLabel monto(String valor, float aumento) {
+        JLabel etiqueta = new JLabel(valor);
+        etiqueta.setFont(etiqueta.getFont().deriveFont(java.awt.Font.BOLD,
+                etiqueta.getFont().getSize2D() + aumento));
+        return etiqueta;
+    }
+
+    private static JLabel etiquetaSuave(String valor) {
+        JLabel etiqueta = new JLabel(valor);
+        java.awt.Color color = javax.swing.UIManager.getColor("Label.disabledForeground");
+        if (color != null) etiqueta.setForeground(color);
+        return etiqueta;
+    }
+
+    private static void separador(JPanel panel, int columnas) {
+        panel.add(new javax.swing.JSeparator(), "span " + columnas + ", growx, wrap");
     }
 
     private static javax.swing.JTextArea texto(String texto) {
         javax.swing.JTextArea area = new javax.swing.JTextArea(texto);
         area.setFont(javax.swing.UIManager.getFont("Label.font"));
+        area.setForeground(javax.swing.UIManager.getColor("Label.foreground"));
         area.setEditable(false);
         area.setOpaque(false);
         area.setLineWrap(true);
@@ -397,33 +435,75 @@ public class PanelRecibosVenta extends JPanel {
         return area;
     }
 
-    private void mostrarDesglose() {
-        JPanel contenido = new JPanel(new MigLayout("insets 16, fillx, wrap 1", "[grow,fill]"));
-        JPanel tarjeta = tarjeta("Medios de pago");
-        tarjeta.add(texto(desglose), "span 3, growx, wmin 0");
-        contenido.add(tarjeta);
-        mostrarDetalle("Desglose por medio de pago", contenido);
+    private static JPanel indicador(String nombre, String valor) {
+        JPanel panel = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 6", "[grow,fill]"));
+        panel.setOpaque(false);
+        panel.add(etiquetaSuave(nombre));
+        panel.add(monto(valor, 6f));
+        return panel;
     }
 
-    private void mostrarDetalle(String titulo, JPanel contenido) {
+    private void mostrarDesglose() {
+        JPanel contenido = new JPanel(new MigLayout("insets 20, fillx, wrap 1, gapy 14", "[grow,fill]"));
+        JPanel resumenVisual = tarjeta("Resumen de ventas", "[grow,fill]24[grow,fill]");
+        resumenVisual.add(indicador("Ventas", Integer.toString(cantidadVentas)), "growx");
+        resumenVisual.add(indicador("Total vendido", moneda(totalVendido)), "growx, wrap");
+        separador(resumenVisual, 2);
+        resumenVisual.add(indicador(etiquetaCobrado, moneda(totalCobrado)), "growx");
+        resumenVisual.add(indicador("Cuenta corriente", moneda(totalFinanciado)), "growx, wrap");
+        contenido.add(resumenVisual);
+
+        JPanel medios = tarjeta("Medios de pago", "[grow,fill, wmin 0]36[right]");
+        medios.add(etiquetaSuave("Medio"));
+        medios.add(etiquetaSuave("Importe"), "right, wrap");
+        separador(medios, 2);
+        if (distribucionPagos.isEmpty()) {
+            medios.add(new JLabel("Sin cobros registrados para la consulta."), "span 2, wrap");
+        } else {
+            distribucionPagos.forEach((metodo, importe) -> {
+                medios.add(new JLabel(metodo), "growx");
+                medios.add(monto(moneda(importe), 3f), "right, wrap");
+            });
+        }
+        separador(medios, 2);
+        medios.add(new JLabel(etiquetaCobrado));
+        medios.add(monto(moneda(totalCobrado), 6f), "right, wrap");
+        contenido.add(medios);
+        if (totalFinanciado.signum() > 0) {
+            JPanel cuenta = tarjeta("Cuenta corriente", "[grow,fill, wmin 0]24[right]");
+            cuenta.add(texto("Cargado a cuenta corriente al vender"), "growx, wmin 0");
+            cuenta.add(monto(moneda(totalFinanciado), 5f), "right, wrap");
+            contenido.add(cuenta);
+        }
+        if (cantidadVentas == 500) {
+            contenido.add(texto("La consulta muestra hasta 500 recibos. Acotá el período para consultar más."), "growx, wmin 0");
+        }
+        mostrarDetalle("Desglose por medio de pago", contenido, 760);
+    }
+
+    private void mostrarDetalle(String titulo, JPanel contenido, int anchoDeseado) {
         javax.swing.JDialog dialogo = new javax.swing.JDialog(SwingUtilities.getWindowAncestor(this),
                 titulo, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(javax.swing.JDialog.DISPOSE_ON_CLOSE);
         JScrollPane desplazamiento = new JScrollPane(contenido);
         desplazamiento.setBorder(javax.swing.BorderFactory.createEmptyBorder());
         desplazamiento.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        desplazamiento.getVerticalScrollBar().setUnitIncrement(16);
         dialogo.add(desplazamiento, BorderLayout.CENTER);
         JButton cerrar = new JButton("Cerrar");
         EstiloHibrido.botonesPrimarios(cerrar);
         cerrar.addActionListener(e -> dialogo.dispose());
         dialogo.getRootPane().setDefaultButton(cerrar);
-        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 16, 12));
+        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 20, 12));
         acciones.add(cerrar);
         dialogo.add(acciones, BorderLayout.SOUTH);
-        int ancho = Math.min(710, Math.max(460, getWidth() - 40));
-        contenido.setSize(ancho - 24, 0);
+        java.awt.Rectangle pantalla = getGraphicsConfiguration().getBounds();
+        java.awt.Insets margenes = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
+        int ancho = Math.min(anchoDeseado, pantalla.width - margenes.left - margenes.right - 40);
+        int altoMaximo = Math.max(160, pantalla.height - margenes.top - margenes.bottom - 145);
+        contenido.setSize(ancho - 20, 0);
         desplazamiento.setPreferredSize(new java.awt.Dimension(ancho,
-                Math.min(380, Math.max(170, contenido.getPreferredSize().height + 18))));
+                Math.min(altoMaximo, Math.max(180, contenido.getPreferredSize().height + 10))));
         dialogo.pack();
         dialogo.setLocationRelativeTo(this);
         dialogo.setVisible(true);
