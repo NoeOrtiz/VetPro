@@ -24,18 +24,17 @@ public class VisitaListadoXlsReporte implements Reporte {
         archivo.deleteOnExit();
         try (Workbook libro = new HSSFWorkbook(); FileOutputStream salida = new FileOutputStream(archivo)) {
             Sheet hoja = libro.createSheet("Consultas");
-            Font negrita = libro.createFont();
-            negrita.setBold(true);
-            CellStyle titulo = libro.createCellStyle();
-            titulo.setFont(negrita);
-            titulo.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
-            titulo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            CellStyle normal = libro.createCellStyle();
+            CellStyle titulo = veterinaria.reportes.xls.XlsEstilo.encabezado(libro);
+            CellStyle normal = veterinaria.reportes.xls.XlsEstilo.celda(libro);
             normal.setWrapText(true);
+            CellStyle estiloTitulo = veterinaria.reportes.xls.XlsEstilo.titulo(libro);
+            CellStyle estiloMeta = veterinaria.reportes.xls.XlsEstilo.etiqueta(libro);
 
             Row meta = hoja.createRow(0);
             meta.createCell(0).setCellValue("VetPRO - Listado de consultas");
+            meta.getCell(0).setCellStyle(estiloTitulo);
             meta.createCell(1).setCellValue("Filtro: " + request.get("filtro", String.class));
+            meta.getCell(1).setCellStyle(estiloMeta);
             Row encabezado = hoja.createRow(2);
             String[] headers = {"N.º", "Paciente", "Responsable", "Motivo",
                     "Estado", "Veterinario", "Prioridad", "Fecha"};
@@ -56,8 +55,7 @@ public class VisitaListadoXlsReporte implements Reporte {
                     celda.setCellStyle(normal);
                 }
             }
-            hoja.createFreezePane(0, 3);
-            hoja.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(2, Math.max(2, n - 1), 0, headers.length - 1));
+            veterinaria.reportes.xls.XlsEstilo.finalizarTabla(hoja, 2, headers.length, n - 1);
             libro.write(salida);
         }
         return archivo;
