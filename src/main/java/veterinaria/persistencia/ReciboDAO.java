@@ -153,6 +153,11 @@ public class ReciboDAO {
 
     public List<Object[]> buscarRecibos(String texto, java.util.Date inicio,
             java.util.Date finExclusivo, String medio) {
+        return buscarRecibos(texto, inicio, finExclusivo, medio, null);
+    }
+
+    public List<Object[]> buscarRecibos(String texto, java.util.Date inicio,
+            java.util.Date finExclusivo, String medio, Integer clienteId) {
         EntityManager em = getEntityManager();
         try {
             String filtro = texto == null ? "" : texto.trim().toLowerCase(java.util.Locale.ROOT);
@@ -177,6 +182,7 @@ public class ReciboDAO {
                         + "OR LOWER(CONCAT(CONCAT(COALESCE(p.nombre, ''), ' '), COALESCE(p.apellido, ''))) LIKE :texto "
                         + "OR (r.cliente IS NULL AND :textoFinal LIKE :texto)) ";
             }
+            if (clienteId != null) jpql += clienteId == 0 ? "AND r.cliente IS NULL " : "AND c.idCliente = :clienteId ";
             if (inicio != null) jpql += "AND r.fecha >= :inicio ";
             if (finExclusivo != null) jpql += "AND r.fecha < :fin ";
             if (medio != null) {
@@ -190,6 +196,7 @@ public class ReciboDAO {
                 query.setParameter("texto", "%" + filtro + "%");
                 query.setParameter("textoFinal", "consumidor final");
             }
+            if (clienteId != null && clienteId != 0) query.setParameter("clienteId", clienteId);
             if (inicio != null) query.setParameter("inicio", inicio);
             if (finExclusivo != null) query.setParameter("fin", finExclusivo);
             if (medio != null) query.setParameter("medio", medio);
