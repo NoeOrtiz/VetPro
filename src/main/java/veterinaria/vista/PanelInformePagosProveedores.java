@@ -36,8 +36,8 @@ final class PanelInformePagosProveedores extends JPanel {
     private final JComboBox<String> medio = new JComboBox<>(new String[]{"Todos"});
     private final JButton buscar = new JButton("Buscar");
     private final JButton detalle = new JButton("Ver detalle");
-    private final JLabel estado = new JLabel("Elegí un período y presioná Buscar.");
-    private final JLabel total = new JLabel("Total pagado: $ 0,00");
+    private final JLabel estado = new JLabel("");
+    private final JTextField total = new JTextField("$ 0,00", 12);
     private final DefaultTableModel modelo = new DefaultTableModel(
             new String[]{"Movimiento", "Fecha", "Proveedor", "Origen", "Importe", "Medio", "Referencia", "Estado"}, 0) {
         @Override public boolean isCellEditable(int fila, int columna) { return false; }
@@ -55,16 +55,18 @@ final class PanelInformePagosProveedores extends JPanel {
         EstiloHibrido.iconosBoton("buscar_primario.svg", buscar);
         EstiloHibrido.estilizarAccionOperacion(detalle, "ver_recibo.svg");
         detalle.setEnabled(false);
+        EstiloHibrido.alturaAcciones(detalle, buscar);
 
         JPanel cabecera = new JPanel(new MigLayout("insets 0, fillx, wrap", "[grow,fill]"));
         cabecera.add(titulo);
         JPanel filtros = new JPanel(new MigLayout("insets 8 12, fillx, wrap 3",
                 "[grow,fill,sg filtro][grow,fill,sg filtro][grow,fill,sg filtro]"));
-        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(desde);
-        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(hasta);
         LocalDate hoy = LocalDate.now();
         desde.setDate(inicioDia(hoy.withDayOfMonth(1)));
         hasta.setDate(inicioDia(hoy));
+        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(desde);
+        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(hasta);
+        filtros.setBackground(tabla.getBackground());
         filtros.add(new JLabel("Desde:"));
         filtros.add(new JLabel("Hasta:"));
         filtros.add(new JLabel("Medio de pago:"));
@@ -78,8 +80,8 @@ final class PanelInformePagosProveedores extends JPanel {
         cabecera.add(filtros, "growx");
         JPanel acciones = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][][]"));
         acciones.add(estado);
-        acciones.add(detalle, "h 34!");
-        acciones.add(buscar, "h 34!");
+        acciones.add(detalle, "h 32!");
+        acciones.add(buscar, "h 32!");
         cabecera.add(acciones, "growx");
         add(cabecera, BorderLayout.NORTH);
 
@@ -91,7 +93,12 @@ final class PanelInformePagosProveedores extends JPanel {
         paginas = new PaginacionTablas(tabla, new JTextField(), 15);
         JPanel pie = new JPanel(new BorderLayout());
         pie.add(paginas.getControles(), BorderLayout.NORTH);
-        pie.add(total, BorderLayout.SOUTH);
+        JPanel totales = new JPanel(new MigLayout("insets 4 0 8 0", "[][]"));
+        total.setEditable(false);
+        total.setFocusable(false);
+        totales.add(new JLabel("Total pagado:"));
+        totales.add(total, "w 105:145");
+        pie.add(totales, BorderLayout.SOUTH);
         add(pie, BorderLayout.SOUTH);
         buscar.addActionListener(e -> cargar());
         proveedor.addActionListener(e -> cargar());
@@ -145,9 +152,9 @@ final class PanelInformePagosProveedores extends JPanel {
                             pago.anulado() ? "Anulado" : "Registrado"});
                     }
                     paginas.actualizar();
-                    total.setText("Total pagado: " + moneda(suma));
+                    total.setText(moneda(suma));
                     estado.setText(filas.isEmpty() ? "No se encontraron pagos con los filtros seleccionados."
-                            : filas.size() + (filas.size() == 1 ? " pago encontrado." : " pagos encontrados."));
+                            : "");
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                     estado.setText("Se interrumpió la consulta de pagos.");
