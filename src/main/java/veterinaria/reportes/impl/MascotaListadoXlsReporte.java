@@ -26,10 +26,8 @@ public class MascotaListadoXlsReporte implements Reporte {
         archivo.deleteOnExit();
         try (Workbook libro = new HSSFWorkbook(); FileOutputStream out = new FileOutputStream(archivo)) {
             Sheet hoja = libro.createSheet("Mascotas");
-            CellStyle cabecera = libro.createCellStyle();
-            Font fuente = libro.createFont(); fuente.setBold(true); cabecera.setFont(fuente);
-            cabecera.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
-            cabecera.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            CellStyle cabecera = veterinaria.reportes.xls.XlsEstilo.encabezado(libro);
+            CellStyle estiloCelda = veterinaria.reportes.xls.XlsEstilo.celda(libro);
             Row encabezado = hoja.createRow(0);
             for (int i = 0; i < cols.length; i++) {
                 Cell celda = encabezado.createCell(i);
@@ -42,12 +40,12 @@ public class MascotaListadoXlsReporte implements Reporte {
                 Row fila = hoja.createRow(salida++);
                 for (int c = 0; c < cols.length; c++) {
                     Object valor = modelo.getValueAt(r, cols[c]);
-                    fila.createCell(c).setCellValue(valor == null ? "" : valor.toString());
+                    Cell celda = fila.createCell(c);
+                    celda.setCellValue(valor == null ? "" : valor.toString());
+                    celda.setCellStyle(estiloCelda);
                 }
             }
-            hoja.createFreezePane(0, 1);
-            hoja.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0, Math.max(0, salida - 1), 0, cols.length - 1));
-            for (int c = 0; c < cols.length; c++) hoja.autoSizeColumn(c);
+            veterinaria.reportes.xls.XlsEstilo.finalizarTabla(hoja, 0, cols.length, salida - 1);
             libro.write(out);
         }
         return archivo;
