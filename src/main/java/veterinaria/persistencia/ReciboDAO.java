@@ -116,6 +116,20 @@ public class ReciboDAO {
         }
     }
 
+    /** Detalle histórico de los pagos registrados al emitir cada recibo. */
+    public List<Object[]> detallesPagadosPorRecibo(List<Long> recibos) {
+        if (recibos.isEmpty()) return List.of();
+        EntityManager em = getEntityManager();
+        try {
+            return em.createQuery("SELECT p.recibo.idRecibo, p.metodoPago.nombre, p.monto, p.referencia "
+                    + "FROM ReciboMetodoPago p WHERE p.recibo.idRecibo IN :ids "
+                    + "ORDER BY p.recibo.idRecibo, p.idReciboMetodoPago", Object[].class)
+                    .setParameter("ids", recibos).getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
     public java.util.Map<Long, BigDecimal> importesFinanciadosPorRecibo(List<Long> recibos) {
         if (recibos.isEmpty()) return java.util.Map.of();
         EntityManager em = getEntityManager();
