@@ -79,7 +79,7 @@ final class PanelInformePagosProveedores extends JPanel {
         filtros.add(proveedor, "h 34!");
         filtros.add(referencia, "h 34!, span 2, growx");
         cabecera.add(filtros, "growx");
-        JPanel acciones = new JPanel(new MigLayout("insets 0 0 0 8, fillx", "[grow,fill, wmin 0][][]"));
+        JPanel acciones = new JPanel(new MigLayout("insets 0 0 0 8, fillx", "[0:pref,grow,fill][][]"));
         acciones.add(estado, "wmin 0");
         acciones.add(detalle);
         acciones.add(buscar, "wmin pref");
