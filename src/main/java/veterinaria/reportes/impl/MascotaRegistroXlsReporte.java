@@ -27,14 +27,23 @@ public class MascotaRegistroXlsReporte implements Reporte {
         archivo.deleteOnExit();
         try (Workbook libro = new HSSFWorkbook(); FileOutputStream out = new FileOutputStream(archivo)) {
             Sheet hoja = libro.createSheet("Ficha de mascota");
-            Font negrita = libro.createFont(); negrita.setBold(true);
-            CellStyle etiqueta = libro.createCellStyle(); etiqueta.setFont(negrita);
+            CellStyle etiqueta = veterinaria.reportes.xls.XlsEstilo.etiqueta(libro);
+            CellStyle valor = veterinaria.reportes.xls.XlsEstilo.celda(libro);
+            CellStyle titulo = veterinaria.reportes.xls.XlsEstilo.titulo(libro);
+            Row cabecera = hoja.createRow(0);
+            cabecera.createCell(0).setCellValue("FICHA DE MASCOTA");
+            cabecera.getCell(0).setCellStyle(titulo);
+            cabecera.createCell(1).setCellStyle(titulo);
             for (int i = 0; i < datos.length; i++) {
-                Row fila = hoja.createRow(i);
+                Row fila = hoja.createRow(i + 2);
                 Cell c = fila.createCell(0); c.setCellValue(datos[i][0]); c.setCellStyle(etiqueta);
-                fila.createCell(1).setCellValue(datos[i][1] == null ? "" : datos[i][1]);
+                Cell dato = fila.createCell(1);
+                dato.setCellValue(datos[i][1] == null ? "" : datos[i][1]);
+                dato.setCellStyle(valor);
             }
             hoja.autoSizeColumn(0); hoja.autoSizeColumn(1);
+            hoja.setColumnWidth(0, Math.min(65280, Math.max(hoja.getColumnWidth(0) + 512, 5000)));
+            hoja.setColumnWidth(1, Math.min(65280, Math.max(hoja.getColumnWidth(1) + 512, 9000)));
             libro.write(out);
         }
         return archivo;
