@@ -97,8 +97,9 @@ public final class SelectorTitularInforme extends JPanel {
         EstiloHibrido.iconosBoton("buscar_primario.svg", buscar);
         EstiloHibrido.dimensionBuscarInforme(buscar);
         buscar.addActionListener(e -> selector.abrir());
-        selector.add(selector.campo, "growx, h 34!, wmin 0");
-        selector.add(buscar, "h 34!");
+        buscar.putClientProperty(com.formdev.flatlaf.FlatClientProperties.MINIMUM_HEIGHT, 28);
+        selector.add(selector.campo, "growx, h 28!, wmin 0");
+        selector.add(buscar, "h 28!");
         return selector;
     }
 
