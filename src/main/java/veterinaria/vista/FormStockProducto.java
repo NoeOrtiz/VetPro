@@ -217,6 +217,10 @@ public class FormStockProducto extends javax.swing.JPanel {
         // este paginador solo divide sus resultados, nunca los totales.
         paginas = new PaginacionTablas(tableStockProducto, new JTextField(), 18, 1, 2);
         paginas.preservarRenderizadoresPersonalizados();
+        tableStockProducto.getTableHeader().setReorderingAllowed(false);
+        if (tableStockProducto.getRowSorter() instanceof javax.swing.table.TableRowSorter<?> ordenador)
+            ordenador.setSortable(11, false);
+        paginas.activarOrdenGlobal();
         java.util.List<java.util.function.IntUnaryOperator> alturas = new java.util.ArrayList<>();
         for (int col : new int[]{1,2,3,4,7,8,12})
             alturas.add(EstiloHibrido.envolverColumnaAjustada(tableStockProducto,
