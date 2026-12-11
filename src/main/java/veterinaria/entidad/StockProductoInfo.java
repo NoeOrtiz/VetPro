@@ -19,6 +19,17 @@ public class StockProductoInfo {
     private BigDecimal precioCompra;   // usa costoUltimo del proveedor default; fallback a producto.precio_costo
     private BigDecimal precioVenta;    // calculado desde el costo efectivo + IVA + ganancia
     private Integer stockActual;
+    private String unidad;
+    private String estadoComercial;
+    private String origenMinimo;
+
+    public String getUnidad() { return unidad; }
+    public void setUnidad(String unidad) { this.unidad = unidad; }
+    public String getEstadoComercial() { return estadoComercial; }
+    public void setEstadoComercial(String estadoComercial) { this.estadoComercial = estadoComercial; }
+    public String getOrigenMinimo() { return origenMinimo; }
+    public void setOrigenMinimo(String origenMinimo) { this.origenMinimo = origenMinimo; }
+
     private Integer stockMinimo;       // opcional (si no existe en BD, puede ser null)
 
     public StockProductoInfo() {
