@@ -285,8 +285,6 @@ public final class PaginacionTablas {
                 // Ordenador auxiliar sin filtro: el sorter visible solo contiene la página actual.
                 TableRowSorter<TableModel> completo = new TableRowSorter<>(modelo);
                 completo.setStringConverter(sorter.getStringConverter());
-                for (int col = 0; col < modelo.getColumnCount(); col++)
-                    completo.setComparator(col, sorter.getComparator(col));
                 completo.setSortKeys(sorter.getSortKeys());
                 coincidencias.sort(java.util.Comparator.comparingInt(completo::convertRowIndexToView));
             }
