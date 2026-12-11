@@ -551,15 +551,36 @@ public class PanelRecibosVenta extends JPanel {
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 20, 12));
         acciones.add(cerrar);
         dialogo.add(acciones, BorderLayout.SOUTH);
-        java.awt.Rectangle pantalla = getGraphicsConfiguration().getBounds();
-        java.awt.Insets margenes = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
-        int ancho = Math.min(anchoDeseado, pantalla.width - margenes.left - margenes.right - 40);
-        int altoMaximo = Math.max(160, pantalla.height - margenes.top - margenes.bottom - 145);
-        contenido.setSize(ancho - 20, 0);
+        java.awt.GraphicsConfiguration gc = getGraphicsConfiguration();
+        if (gc == null) gc = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getDefaultScreenDevice().getDefaultConfiguration();
+        java.awt.Rectangle pantalla = new java.awt.Rectangle(gc.getBounds());
+        java.awt.Insets margenes = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        pantalla.x += margenes.left;
+        pantalla.y += margenes.top;
+        pantalla.width -= margenes.left + margenes.right;
+        pantalla.height -= margenes.top + margenes.bottom;
+        int margen = 12;
+        int ancho = Math.min(anchoDeseado, Math.max(1, pantalla.width - 2 * margen));
+        int altoMaximo = Math.max(1, pantalla.height - 2 * margen);
+        contenido.setSize(Math.max(1, ancho - 20), 0);
         desplazamiento.setPreferredSize(new java.awt.Dimension(ancho,
                 Math.min(altoMaximo, Math.max(180, contenido.getPreferredSize().height + 10))));
         dialogo.pack();
+        // Limitar la ventana completa, incluida la barra de título y el pie de acciones.
+        // El contenido puede desplazarse; Cerrar siempre queda fuera del scroll.
+        dialogo.setSize(Math.min(dialogo.getWidth(), ancho),
+                Math.min(dialogo.getHeight(), altoMaximo));
         dialogo.setLocationRelativeTo(this);
+        int xMin = pantalla.x + margen;
+        int xMax = pantalla.x + pantalla.width - margen - dialogo.getWidth();
+        int yMin = pantalla.y + margen;
+        int yMax = pantalla.y + pantalla.height - margen - dialogo.getHeight();
+        int x = Math.max(xMin, Math.min(dialogo.getX(), xMax));
+        int yDeseado = "Desglose por medio de pago".equals(titulo)
+                ? pantalla.y + 24 : dialogo.getY();
+        int y = Math.max(yMin, Math.min(yDeseado, yMax));
+        dialogo.setLocation(x, y);
         dialogo.setVisible(true);
     }
 
