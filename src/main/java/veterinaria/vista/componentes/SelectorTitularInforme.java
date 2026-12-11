@@ -146,7 +146,7 @@ public final class SelectorTitularInforme extends JPanel {
         // Un listado pequeño no necesita una ventana con espacio vacío excesivo.
         int filasIniciales = Math.max(3, Math.min(15, opciones.size()));
         int altoPreferido = filasIniciales * tabla.getRowHeight() + tabla.getTableHeader().getPreferredSize().height + 8;
-        Rectangle pantalla = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        Rectangle pantalla = EstiloHibrido.areaUtilDialogo(dialogo);
         altoPreferido = Math.min(altoPreferido, Math.max(120, pantalla.height - 260));
         scroll.setPreferredSize(new Dimension(770, altoPreferido));
         cuerpo.add(scroll, "grow, w 460:pref, h 100:pref");
@@ -185,7 +185,7 @@ public final class SelectorTitularInforme extends JPanel {
         dialogo.pack();
         dialogo.setSize(Math.min(dialogo.getWidth(), pantalla.width - 32),
                 Math.min(dialogo.getHeight(), pantalla.height - 40));
-        dialogo.setLocationRelativeTo(this);
+        EstiloHibrido.centrarDialogo(dialogo);
         SwingUtilities.invokeLater(filtro::requestFocusInWindow);
         dialogo.setVisible(true);
     }
