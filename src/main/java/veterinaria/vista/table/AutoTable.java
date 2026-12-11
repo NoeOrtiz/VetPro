@@ -13,6 +13,11 @@ public class AutoTable extends JTable {
 
     private TableModelListener tableModelListener;
     private boolean ajustarAnchoAutomaticamente = true;
+    private boolean ajustarAlturaAutomaticamente = true;
+
+    public void setAjustarAlturaAutomaticamente(boolean ajustar) {
+        this.ajustarAlturaAutomaticamente = ajustar;
+    }
     // Optativo por pantalla: marcar un checkbox no cambia el contenido ni
     // requiere recalcular tamaños de todas las filas.
     private boolean ignorarActualizacionesCheckbox;
@@ -115,6 +120,7 @@ public class AutoTable extends JTable {
 
         }
 
+        if (!ajustarAlturaAutomaticamente) return;
         // 2. Ajuste dinámico de Altura de Filas para evitar que los textos se corten verticalmente
         for (int row = 0; row < getRowCount(); row++) {
             int maxHeightFila = getRowHeight(); // Altura base actual
