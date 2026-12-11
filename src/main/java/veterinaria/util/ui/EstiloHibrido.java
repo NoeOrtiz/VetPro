@@ -28,6 +28,46 @@ public final class EstiloHibrido {
     public static final int ALTO_BOTON_ACCION = 34;
     private EstiloHibrido() {}
 
+    private static boolean centradoDialogosInstalado;
+
+    /** Área útil del monitor de la ventana propietaria, sin barras del sistema. */
+    public static java.awt.Rectangle areaUtilDialogo(java.awt.Window ventana) {
+        java.awt.Window propietario = ventana.getOwner();
+        java.awt.GraphicsConfiguration gc = propietario != null
+                ? propietario.getGraphicsConfiguration() : ventana.getGraphicsConfiguration();
+        if (gc == null) gc = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getDefaultScreenDevice().getDefaultConfiguration();
+        java.awt.Rectangle area = new java.awt.Rectangle(gc.getBounds());
+        java.awt.Insets margenes = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        area.x += margenes.left;
+        area.y += margenes.top;
+        area.width -= margenes.left + margenes.right;
+        area.height -= margenes.top + margenes.bottom;
+        return area;
+    }
+
+    /** Centrar en el monitor, no en el campo ni en el panel que abre el diálogo. */
+    public static void centrarDialogo(javax.swing.JDialog dialogo) {
+        java.awt.Rectangle area = areaUtilDialogo(dialogo);
+        int x = area.x + Math.max(0, (area.width - dialogo.getWidth()) / 2);
+        int y = area.y + Math.max(0, (area.height - dialogo.getHeight()) / 2);
+        if (dialogo.getX() != x || dialogo.getY() != y) dialogo.setLocation(x, y);
+    }
+
+    /** Política general para ventanas flotantes nuevas y reutilizadas de VetPRO. */
+    public static synchronized void instalarCentradoDialogos() {
+        if (centradoDialogosInstalado) return;
+        centradoDialogosInstalado = true;
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(evento -> {
+            boolean apertura = evento.getID() == java.awt.event.ComponentEvent.COMPONENT_SHOWN
+                    || evento.getID() == java.awt.event.WindowEvent.WINDOW_OPENED;
+            if (apertura && evento.getSource() instanceof javax.swing.JDialog dialogo
+                    && dialogo.isShowing()) {
+                centrarDialogo(dialogo);
+            }
+        }, java.awt.AWTEvent.COMPONENT_EVENT_MASK | java.awt.AWTEvent.WINDOW_EVENT_MASK);
+    }
+
     public static void superficies(JPanel... paneles) {
         if (paneles == null) return;
         for (JPanel p : paneles) {
