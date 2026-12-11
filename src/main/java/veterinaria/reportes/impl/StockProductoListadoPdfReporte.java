@@ -69,13 +69,18 @@ public class StockProductoListadoPdfReporte extends AbstractPdfReporte {
             pdf.down(4f);
         }
 
-        pdf.text(PdfStyle.TXT_FONT, 10, pdf.getMargin(), pdf.getY(),
-                "Productos listados: " + safe(request.get("totalProductos", String.class))
-                + " | Unidades en stock: " + safe(request.get("totalUnidades", String.class))
-                + " | Valor total inventario: $" + safe(request.get("valorInventario", String.class)));
+        String resumen = "Productos listados: " + safe(request.get("totalProductos", String.class))
+                + " | Valor total inventario: $ " + safe(request.get("valorInventario", String.class));
+        pdf.text(PdfStyle.TXT_FONT, 10, pdf.getMargin(), pdf.getY(), resumen);
         pdf.down(12f);
+        String unidades = "Stock por unidad de medida: " + safe(request.get("totalUnidades", String.class));
+        for (String linea : pdf.wrapText(PdfStyle.TXT_FONT, 9, unidades, pdf.getPageW() - pdf.getMargin() * 2)) {
+            pdf.ensureSpace(12f);
+            pdf.text(PdfStyle.TXT_FONT, 9, pdf.getMargin(), pdf.getY(), linea);
+            pdf.down(11f);
+        }
         pdf.text(PdfStyle.TXT_FONT, 10, pdf.getMargin(), pdf.getY(),
-                "Stock mínimo: " + safe(request.get("cantidadStockMinimo", String.class))
+                "En el mínimo o por debajo: " + safe(request.get("cantidadStockMinimo", String.class))
                 + " | Sin stock: " + safe(request.get("cantidadSinStock", String.class)));
         pdf.down(16f);
 
