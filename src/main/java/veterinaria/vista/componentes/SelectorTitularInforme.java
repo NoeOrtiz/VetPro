@@ -66,10 +66,14 @@ public final class SelectorTitularInforme extends JPanel {
     }
 
     public static SelectorTitularInforme proveedores() {
+        return proveedores(false);
+    }
+
+    private static SelectorTitularInforme proveedores(boolean soloActivos) {
         return new SelectorTitularInforme("Seleccionar proveedor", () -> {
             List<Opcion> lista = new ArrayList<>();
             for (var p : new ProveedorControlador().buscarTodosLosProveedores()) {
-                if (p.getIdProveedor() == null) continue;
+                if (p.getIdProveedor() == null || (soloActivos && !"Activo".equalsIgnoreCase(Objects.toString(p.getEstado(), "").trim()))) continue;
                 String nombre = Objects.toString(p.getRazonSocial(), "").strip();
                 if (nombre.isEmpty() && p.getPersona() != null)
                     nombre = nombre(p.getPersona().getNombre(), p.getPersona().getApellido());
@@ -80,6 +84,34 @@ public final class SelectorTitularInforme extends JPanel {
             }
             return lista;
         });
+    }
+
+    /** Variante de alta/edición: solo proveedores activos y botones del editor. */
+    public static SelectorTitularInforme proveedorProducto() {
+        SelectorTitularInforme selector = proveedores(true);
+        selector.removeAll();
+        selector.setLayout(new MigLayout("insets 0, fillx, gapx 8", "[0:pref,grow,fill][][]"));
+        selector.campo.putClientProperty("JTextField.placeholderText", "Clic para seleccionar proveedor");
+        JButton buscar = new JButton("Buscar");
+        EstiloHibrido.estilizarAccionOperacion(buscar, "buscar.svg");
+        EstiloHibrido.estilizarAccionOperacion(selector.limpiar, "cancelar_usuario.svg");
+        selector.limpiar.putClientProperty(com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE, null);
+        selector.limpiar.setText("Quitar selección");
+        EstiloHibrido.alturaAcciones(buscar, selector.limpiar);
+        buscar.addActionListener(e -> selector.abrir());
+        selector.add(selector.campo, "growx, h 34!, wmin 0");
+        selector.add(buscar, "h 34!");
+        selector.add(selector.limpiar, "h 34!");
+        return selector;
+    }
+
+    /** Reflejar un proveedor ya guardado (también si posteriormente fue dado de baja).
+     * No dispara una nueva elección ni consulta a la base. */
+    public void mostrarProveedor(Integer id, String nombre) {
+        seleccion = id == null || id == 0 ? null : new Opcion(id, nombre, "", "");
+        campo.setText(seleccion == null ? "" : seleccion.nombre());
+        campo.setToolTipText(seleccion == null ? titulo : seleccion.nombre());
+        limpiar.setEnabled(seleccion != null);
     }
 
     private static String nombre(String nombre, String apellido) {
