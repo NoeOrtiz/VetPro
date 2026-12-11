@@ -428,7 +428,8 @@ public class MainForm extends JLayeredPane {
                 || component instanceof FormHistoriaClinica
                 || component instanceof FormBienvenida
                 || component instanceof FormAuditoria
-                || component instanceof FormCajaRegistradora) {
+                || component instanceof FormCajaRegistradora
+                || component instanceof FormStockProducto) {
             panelBody.add(component, BorderLayout.CENTER);
             panelBody.revalidate();
             panelBody.repaint();
