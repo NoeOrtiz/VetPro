@@ -204,6 +204,7 @@ public class Application extends javax.swing.JFrame {
         UIManager.put("Table.gridColor", UIManager.getColor("Component.borderColor"));
         DateChooserThemeSupport.instalar();
         veterinaria.util.ui.EstiloHibrido.instalarEstiloCancelar();
+        veterinaria.util.ui.EstiloHibrido.instalarCentradoDialogos();
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             JPAUtil.close();
