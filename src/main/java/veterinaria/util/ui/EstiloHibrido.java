@@ -427,6 +427,12 @@ public final class EstiloHibrido {
      * Píldora "Activo / Inactivo" como en la UI del compañero. La selección
      * continúa controlada por el checkbox y por el modelo original.
      */
+    /** Etiquetas de inventario con la misma paleta y degradado del sistema. */
+    public static void estadoStock(JTable tabla, int columnaModelo) {
+        int vista = tabla.convertColumnIndexToView(columnaModelo);
+        if (vista >= 0) tabla.getColumnModel().getColumn(vista).setCellRenderer(new EstadoClienteRenderer(true));
+    }
+
     private static final class EstadoClienteRenderer extends JPanel
             implements TableCellRenderer {
         private final EstadoEtiqueta etiqueta = new EstadoEtiqueta();
@@ -436,8 +442,13 @@ public final class EstiloHibrido {
         private Color inicioDegradado;
         private Color finDegradado;
 
-        private EstadoClienteRenderer() {
+        private final boolean stock;
+
+        private EstadoClienteRenderer() { this(false); }
+
+        private EstadoClienteRenderer(boolean stock) {
             super(new GridBagLayout());
+            this.stock = stock;
             // Si JPanel queda opaco, tapa el degradado en la última columna.
             setOpaque(false);
             setBorder(BorderFactory.createEmptyBorder(1, 4, 1, 4));
@@ -450,6 +461,10 @@ public final class EstiloHibrido {
             String estado = value == null ? "" : String.valueOf(value).trim();
             boolean activo = estado.equalsIgnoreCase("Activo") || estado.equalsIgnoreCase("Activa");
             boolean inactivo = estado.equalsIgnoreCase("Inactivo") || estado.equalsIgnoreCase("Inactiva");
+            if (stock) {
+                activo = estado.equalsIgnoreCase("Stock normal");
+                inactivo = estado.equalsIgnoreCase("Agotado") || estado.equalsIgnoreCase("Sin stock") || estado.equalsIgnoreCase("Stock negativo");
+            }
             etiqueta.setText(estado);
             etiqueta.setFont(tabla.getFont().deriveFont(
                     Math.max(11f, tabla.getFont().getSize2D() - 1f)));
@@ -466,6 +481,11 @@ public final class EstiloHibrido {
             setBackground(veterinaria.vista.table.TableRowAppearance.fondo(tabla, row));
             marcada = tabla.getColumnCount() > 0
                     && Boolean.TRUE.equals(tabla.getValueAt(row, 0));
+            if (stock && marcada) {
+                boolean oscuro = com.formdev.flatlaf.FlatLaf.isLafDark();
+                etiqueta.fondo = oscuro ? new Color(255,255,255,46) : new Color(255,255,255,150);
+                etiqueta.setForeground(oscuro ? Color.WHITE : new Color(35,39,45));
+            }
             java.awt.Rectangle celda = tabla.getCellRect(row, column, true);
             offsetX = -celda.x;
             anchoTabla = Math.max(1, tabla.getWidth());
