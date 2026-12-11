@@ -18,32 +18,27 @@ import veterinaria.util.ui.EstiloHibrido;
 public final class SelectorTitularInforme extends JPanel {
     private record Opcion(Integer id, String nombre, String documento, String estado) {}
     private final JTextField campo = new JTextField();
-    private final JButton buscar = new JButton("Buscar");
     private final JButton limpiar = new JButton("Limpiar");
     private final String titulo;
     private final Supplier<List<Opcion>> consultar;
     private Opcion seleccion;
 
     private SelectorTitularInforme(String titulo, Supplier<List<Opcion>> consultar) {
-        super(new MigLayout("insets 0, fillx, gapx 6", "[0:pref,grow,fill][][]"));
+        super(new MigLayout("insets 0, fillx, gapx 6", "[0:pref,grow,fill][]"));
         this.titulo = titulo;
         this.consultar = consultar;
         setOpaque(false);
         campo.setEditable(false);
         campo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         campo.putClientProperty("JTextField.placeholderText", "Todos");
-        campo.setToolTipText(titulo);
-        EstiloHibrido.botonesPrimarios(buscar);
+        campo.setToolTipText(titulo + " (hacé clic en el campo)");
+        campo.putClientProperty("JTextField.placeholderText", "Todos — clic para seleccionar");
         EstiloHibrido.botonesSutiles(limpiar);
-        EstiloHibrido.iconosBoton("buscar_primario.svg", buscar);
         EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiar);
-        EstiloHibrido.dimensionBuscarInforme(buscar);
         EstiloHibrido.alturaAcciones(limpiar);
         add(campo, "growx, hmin 34, wmin 0");
         add(limpiar);
-        add(buscar);
         limpiar.setEnabled(false);
-        buscar.addActionListener(e -> abrir());
         limpiar.addActionListener(e -> seleccionar(null));
         campo.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
@@ -98,6 +93,7 @@ public final class SelectorTitularInforme extends JPanel {
         Integer anterior = idSeleccionado();
         seleccion = opcion;
         campo.setText(opcion == null ? "" : opcion.nombre());
+        campo.setToolTipText(opcion == null ? titulo + " (hacé clic en el campo)" : opcion.nombre() + " — clic para cambiar");
         limpiar.setEnabled(opcion != null);
         firePropertyChange("titular", anterior, idSeleccionado());
     }
