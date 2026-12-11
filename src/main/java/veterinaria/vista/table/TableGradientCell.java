@@ -38,7 +38,7 @@ public class TableGradientCell extends DefaultTableCellRenderer {
         // cuando la casilla de esta fila está desmarcada.
         boolean tieneCheckbox = columnaCheckbox >= 0
                 && columnaCheckbox < table.getColumnCount()
-                && table.getColumnClass(table.convertColumnIndexToModel(columnaCheckbox)) == Boolean.class;
+                && table.getColumnClass(columnaCheckbox) == Boolean.class; // JTable recibe un índice de vista.
         highlighted = tieneCheckbox
                 ? Boolean.TRUE.equals(table.getValueAt(row, columnaCheckbox))
                 : isSelected;
