@@ -33,6 +33,40 @@ public final class PaginacionTablas {
     private boolean busquedaPorPrefijo;
     private boolean preservarRenderizadores;
     private boolean recalculoPendiente;
+    private boolean ordenarAntesDePaginar;
+    private String ultimaGeometria;
+    private final javax.swing.Timer demoraGeometria = new javax.swing.Timer(90, e -> {
+        String actual = geometriaVisible();
+        if (!actual.equals(ultimaGeometria)) actualizar();
+    });
+
+    /** Optativo: ordenar todos los resultados antes de dividirlos en páginas. */
+    public void activarOrdenGlobal() {
+        if (ordenarAntesDePaginar) return;
+        ordenarAntesDePaginar = true;
+        demoraGeometria.setRepeats(false);
+        tabla.getRowSorter().addRowSorterListener(e -> {
+            if (e.getType() == javax.swing.event.RowSorterEvent.Type.SORT_ORDER_CHANGED) {
+                pagina = 0;
+                SwingUtilities.invokeLater(() -> {
+                    limpiarSeleccion();
+                    actualizar();
+                });
+            }
+        });
+        actualizar();
+    }
+
+    private String geometriaVisible() {
+        javax.swing.JViewport v = (javax.swing.JViewport)
+                SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, tabla);
+        StringBuilder firma = new StringBuilder();
+        if (v != null) firma.append(v.getExtentSize().width).append(':').append(v.getExtentSize().height);
+        firma.append(':').append(tabla.getRowHeight());
+        for (int i = 0; i < tabla.getColumnCount(); i++)
+            firma.append(':').append(tabla.getColumnModel().getColumn(i).getWidth());
+        return firma.toString();
+    }
     private final JPanel controles = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 2));
     private final JLabel estado = new JLabel();
     private final JButton primera = new JButton("«");
@@ -135,6 +169,11 @@ public final class PaginacionTablas {
     }
 
     private void programarRecalculo() {
+        if (ordenarAntesDePaginar) {
+            // El menú lateral anima el ancho; no recalcular por cada fotograma.
+            demoraGeometria.restart();
+            return;
+        }
         if (recalculoPendiente) return;
         recalculoPendiente = true;
         SwingUtilities.invokeLater(() -> {
@@ -242,6 +281,15 @@ public final class PaginacionTablas {
             for (int fila = 0; fila < modelo.getRowCount(); fila++) {
                 if (filtroAdicional.test(fila) && (consulta.isEmpty() || coincide(modelo, fila, consulta))) coincidencias.add(fila);
             }
+            if (ordenarAntesDePaginar && !sorter.getSortKeys().isEmpty()) {
+                // Ordenador auxiliar sin filtro: el sorter visible solo contiene la página actual.
+                TableRowSorter<TableModel> completo = new TableRowSorter<>(modelo);
+                completo.setStringConverter(sorter.getStringConverter());
+                for (int col = 0; col < modelo.getColumnCount(); col++)
+                    completo.setComparator(col, sorter.getComparator(col));
+                completo.setSortKeys(sorter.getSortKeys());
+                coincidencias.sort(java.util.Comparator.comparingInt(completo::convertRowIndexToView));
+            }
             int total = coincidencias.size();
             int capacidad = filasPorPagina();
             int paginas = Math.max(1, (total + capacidad - 1) / capacidad);
@@ -306,6 +354,7 @@ public final class PaginacionTablas {
                     if (tabla.getRowHeight(fila) != alto) tabla.setRowHeight(fila, alto);
                 }
             }
+            if (ordenarAntesDePaginar) ultimaGeometria = geometriaVisible();
             paginasMultilinea = paginas;
             estado.setText("Página " + (pagina + 1) + " de " + paginas);
             primera.setEnabled(pagina > 0);
