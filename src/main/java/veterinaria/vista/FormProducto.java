@@ -43,7 +43,6 @@ public class FormProducto extends javax.swing.JPanel {
     private final JComboBox<String> filtroRubro = new JComboBox<>();
     private final JComboBox<ProveedorItem> filtroProveedor = new JComboBox<>();
     private final JButton btnLimpiarBusqueda = new JButton("Limpiar");
-    private final JButton btnLimpiarFiltros = new JButton("Limpiar filtros");
     private final JButton btnPromocionar = new JButton("Promocionar");
     private boolean restableciendoFiltros;
     private final veterinaria.vista.componentes.SelectorTitularInforme selectorProveedorEditor =
@@ -148,10 +147,6 @@ public class FormProducto extends javax.swing.JPanel {
         }
         paginacionProductos.activarFilasMultilinea(fila -> alturas.stream()
                 .mapToInt(h -> h.applyAsInt(fila)).max().orElse(tableProductos.getRowHeight()));
-        btnLimpiarBusqueda.addActionListener(e -> {
-            paginacionProductos.limpiarBusqueda();
-            txtBusqueda.requestFocusInWindow();
-        });
         initListeners();
         paginacionProductos.actualizar();
         SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
@@ -1139,11 +1134,11 @@ public class FormProducto extends javax.swing.JPanel {
         btnEliminar.setText("Desactivar");
         btnGuardar.setText("Guardar");
         EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
-        EstiloHibrido.botonesSutiles(btnLimpiarBusqueda, btnLimpiarFiltros, btnLimpiar);
+        EstiloHibrido.botonesSutiles(btnLimpiarBusqueda, btnLimpiar);
         EstiloHibrido.botonesSecundarios(btnCancelar, btnPromocion);
         EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
         EstiloHibrido.iconosBoton("guardar_usuario.svg", btnGuardar);
-        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiarBusqueda, btnLimpiarFiltros, btnLimpiar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiarBusqueda, btnLimpiar);
         EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar);
         EstiloHibrido.estilizarAccionOperacion(btnEditar, "editar_usuario.svg");
         EstiloHibrido.estilizarAccionOperacion(btnPromocionar, "promocion_producto.svg");
@@ -1152,7 +1147,7 @@ public class FormProducto extends javax.swing.JPanel {
         EstiloHibrido.botonesPeligro(btnEliminar);
         EstiloHibrido.iconosBoton("desactivar_usuario.svg", btnEliminar);
         EstiloHibrido.alturaAcciones(btnNuevo, btnEditar, btnPromocionar, btnEliminar,
-                btnImprimir, btnImprimirLista, btnLimpiarBusqueda, btnLimpiarFiltros,
+                btnImprimir, btnImprimirLista, btnLimpiarBusqueda,
                 btnGuardar, btnCancelar, btnLimpiar, btnPromocion);
         txtBusqueda.putClientProperty("JTextField.placeholderText", "Código o nombre del producto");
         panelBotones.removeAll();
@@ -1168,7 +1163,7 @@ public class FormProducto extends javax.swing.JPanel {
         panelBotones.add(busqueda, "growx");
 
         JPanel filtros = new JPanel(new MigLayout("insets 0, gapx 8",
-                "[][90:150:150,fill][][100:190:190,fill][][120:210:210,fill][]"));
+                "[][90:150:150,fill][][100:190:190,fill][][120:210:210,fill]"));
         filtros.setOpaque(false);
         filtros.add(new JLabel("Estado:"));
         filtros.add(jcbEstadoProducto, "h 34!");
@@ -1176,7 +1171,6 @@ public class FormProducto extends javax.swing.JPanel {
         filtros.add(filtroRubro, "h 34!");
         filtros.add(new JLabel("Proveedor:"));
         filtros.add(filtroProveedor, "h 34!, wmin 0");
-        filtros.add(btnLimpiarFiltros);
         panelBotones.add(filtros, "growx");
         JPanel acciones = EstiloHibrido.filaAcciones();
         for (JButton boton : new JButton[]{btnEditar, btnPromocionar, btnEliminar, btnImprimir, btnImprimirLista}) {
@@ -1206,8 +1200,8 @@ public class FormProducto extends javax.swing.JPanel {
         add(jpDatosProducto, "grow, hidemode 3, cell 0 2");
         add(jpListaProductos, "grow, hidemode 3, cell 0 2");
         btnPromocionar.addActionListener(e -> promocionarSeleccionado());
-        btnLimpiarBusqueda.setToolTipText("Borrar la búsqueda sin cambiar los filtros");
-        btnLimpiarFiltros.addActionListener(e -> {
+        btnLimpiarBusqueda.setToolTipText("Limpiar la búsqueda y restablecer todos los filtros");
+        btnLimpiarBusqueda.addActionListener(e -> {
             restableciendoFiltros = true;
             try {
                 jcbEstadoProducto.setSelectedItem("Activos");
