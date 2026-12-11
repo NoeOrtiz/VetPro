@@ -218,6 +218,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         // este paginador solo divide sus resultados, nunca los totales.
         paginas = new PaginacionTablas(tableStockProducto, new JTextField(), 18, 1, 2);
         paginas.preservarRenderizadoresPersonalizados();
+        paginas.activarBusquedaPorPrefijo();
         tableStockProducto.getTableHeader().setReorderingAllowed(false);
         if (tableStockProducto.getRowSorter() instanceof javax.swing.table.TableRowSorter<?> ordenador)
             ordenador.setSortable(11, false);
@@ -560,7 +561,15 @@ public class FormStockProducto extends javax.swing.JPanel {
 
         List<StockProductoInfo> lista;
         try {
-            lista = stockService.buscar(q, rubro, idProveedor, estado);
+            // El buscador de productos usa el mismo criterio literal por prefijo
+            // que Gestión de productos. Rubro y proveedor tienen filtros propios.
+            lista = stockService.buscar(null, rubro, idProveedor, estado);
+            if (lista != null && q != null && !q.isBlank()) {
+                lista = lista.stream().filter(s ->
+                        veterinaria.util.ManejoTablas.coincideBusqueda(s.getCodigo(), q, true)
+                        || veterinaria.util.ManejoTablas.coincideBusqueda(s.getProducto(), q, true))
+                        .toList();
+            }
         } catch (Exception ex) {
             estadoConsulta.setText("No se pudo actualizar el inventario.");
             txtTotalProductosListado.setText("—"); txtTotalUnidadesEnStock.setText(""); resumenUnidades.setText("—");
