@@ -1023,13 +1023,15 @@ public class FormProducto extends javax.swing.JPanel {
         jcbEstadoProducto.removeAllItems();
         jcbEstadoProducto.addItem("Todos");
         jcbEstadoProducto.addItem("Activos");
-        jcbEstadoProducto.addItem("Eliminados");
+        jcbEstadoProducto.addItem("Inactivos");
         jcbEstadoProducto.setSelectedItem("Activos");
     }
 
     private String obtenerFiltroEstadoProductoSeleccionado() {
         Object estadoSeleccionado = jcbEstadoProducto.getSelectedItem();
-        return estadoSeleccionado != null ? estadoSeleccionado.toString().trim() : "Activos";
+        String estado = estadoSeleccionado != null ? estadoSeleccionado.toString().trim() : "Activos";
+        // El DAO original usa la denominación histórica Eliminados para las bajas lógicas.
+        return "Inactivos".equals(estado) ? "Eliminados" : estado;
     }
 
     private void cargarCombosBoxs() {
@@ -1169,6 +1171,7 @@ public class FormProducto extends javax.swing.JPanel {
         add(jpDatosProducto, "growx, aligny top, hidemode 3, cell 0 2");
         add(jpListaProductos, "grow, hidemode 3, cell 0 2");
         btnPromocionar.addActionListener(e -> promocionarSeleccionado());
+        btnLimpiarBusqueda.setToolTipText("Borrar la búsqueda sin cambiar los filtros");
         btnLimpiarFiltros.addActionListener(e -> {
             restableciendoFiltros = true;
             try {
@@ -1215,7 +1218,7 @@ public class FormProducto extends javax.swing.JPanel {
         int disponible = scroll.getViewport().getExtentSize().width;
         if (disponible <= 0) return;
         // ID oculto, columnas originales intactas y dos columnas de promoción.
-        int[] base = {96, 0, 65, 135, 82, 155, 93, 93, 65, 58, 76, 106, 110};
+        int[] base = {96, 0, 65, 135, 82, 155, 106, 106, 65, 58, 76, 106, 110};
         int total = java.util.Arrays.stream(base).sum();
         int extra = Math.max(0, disponible - total);
         for (int i = 0; i < cm.getColumnCount(); i++) {
@@ -1232,8 +1235,8 @@ public class FormProducto extends javax.swing.JPanel {
             columna.setPreferredWidth(ancho);
             columna.setWidth(ancho);
         }
-        cm.getColumn(8).setHeaderValue("Unidad");
-        cm.getColumn(9).setHeaderValue("Stock");
+        cm.getColumn(tableProductos.convertColumnIndexToView(8)).setHeaderValue("Unidad");
+        cm.getColumn(tableProductos.convertColumnIndexToView(9)).setHeaderValue("Stock");
         tableProductos.getTableHeader().repaint();
     }
 
@@ -1393,6 +1396,9 @@ public class FormProducto extends javax.swing.JPanel {
             });
 
             operarTablas.ocultarColumnaId(tableProductos, 1);
+            // Estado al final, manteniendo los índices originales del modelo y los reportes.
+            tableProductos.moveColumn(tableProductos.convertColumnIndexToView(10),
+                    tableProductos.getColumnCount() - 1);
         }
 
         // Simplemente le pasamos la lista de productos al modelo genérico de forma limpia y segura
@@ -1620,8 +1626,9 @@ public class FormProducto extends javax.swing.JPanel {
     }
 
     private void actualizarAccionesListado() {
-        boolean seleccion = veterinaria.util.GestorTablas.haySeleccion(tableProductos);
-        int fila = tableProductos.getSelectedRow();
+        // La casilla es la fuente de verdad, no la selección visual de JTable.
+        int fila = operarTablas.comprobarElementoSeleccionado(tableProductos);
+        boolean seleccion = fila >= 0;
         boolean inactivo = fila >= 0 && "Inactivo".equalsIgnoreCase(
                 java.util.Objects.toString(tableProductos.getModel().getValueAt(tableProductos.convertRowIndexToModel(fila), 10), ""));
         btnEliminar.setText(inactivo ? "Reactivar" : "Desactivar");
