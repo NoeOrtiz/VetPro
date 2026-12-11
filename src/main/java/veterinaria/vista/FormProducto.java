@@ -86,8 +86,13 @@ public class FormProducto extends javax.swing.JPanel {
         if (tableProductos instanceof veterinaria.vista.table.AutoTable) {
             ((veterinaria.vista.table.AutoTable) tableProductos).setAjustarAnchoAutomaticamente(false);
             ((veterinaria.vista.table.AutoTable) tableProductos).setAjustarAlturaAutomaticamente(false);
+            ((veterinaria.vista.table.AutoTable) tableProductos).setIgnorarActualizacionesCheckbox(true);
         }
         tableProductos.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_OFF);
+        tableProductos.putClientProperty("vetpro.seleccion.rapida", Boolean.TRUE);
+        tableProductos.setOpaque(true);
+        scroll.getViewport().setOpaque(true);
+        scroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         scroll.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent e) {
                 distribuirColumnasProductos();
@@ -1138,7 +1143,7 @@ public class FormProducto extends javax.swing.JPanel {
         busqueda.add(lbUsuarioBusqueda);
         busqueda.add(txtBusqueda, "growx, hmin 34, wmin 0");
         busqueda.add(btnLimpiarBusqueda, "h 34!");
-        busqueda.add(btnNuevo, "h 34!");
+        busqueda.add(btnNuevo);
         panelBotones.add(busqueda, "growx");
 
         JPanel filtros = new JPanel(new MigLayout("insets 0, gapx 8",
@@ -1153,19 +1158,11 @@ public class FormProducto extends javax.swing.JPanel {
         filtros.add(btnLimpiarFiltros);
         panelBotones.add(filtros, "growx");
         JPanel acciones = EstiloHibrido.filaAcciones();
-        int altoAccion = com.formdev.flatlaf.util.UIScale.scale(34);
         for (JButton boton : new JButton[]{btnEditar, btnPromocionar, btnEliminar, btnImprimir, btnImprimirLista}) {
-            // Misma altura de la acción primaria; conservar ancho natural e icono.
-            java.awt.Dimension natural = boton.getPreferredSize();
-            int ancho = natural.width;
-            if (boton == btnEliminar) {
-                ancho = Math.max(ancho, boton.getFontMetrics(boton.getFont()).stringWidth("Desactivar")
-                        + com.formdev.flatlaf.util.UIScale.scale(46));
-            }
-            boton.setPreferredSize(new java.awt.Dimension(ancho, altoAccion));
-            boton.setMinimumSize(new java.awt.Dimension(ancho, altoAccion));
+            dimensionAccionProducto(boton);
             acciones.add(boton);
         }
+        dimensionAccionProducto(btnNuevo);
         panelBotones.add(acciones, "growx");
 
         jpListaProductos.removeAll();
@@ -1173,7 +1170,11 @@ public class FormProducto extends javax.swing.JPanel {
         jpListaProductos.setOpaque(false);
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        jpListaProductos.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
+        // El viewport opaco y el repintado normal evitan restos de texto
+        // que pueden quedar al cambiar el sorter dentro de una capa recortada.
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setViewportBorder(null);
+        jpListaProductos.add(scroll, BorderLayout.CENTER);
         jpListaProductos.add(panelPaginacionProductos, BorderLayout.SOUTH);
         panelPaginacionProductos.setOpaque(false);
         removeAll();
@@ -1196,6 +1197,27 @@ public class FormProducto extends javax.swing.JPanel {
             cargarProductosEnTabla();
             txtBusqueda.requestFocusInWindow();
         });
+    }
+
+    private void dimensionAccionProducto(JButton boton) {
+        // Medir el texto completo incluso cuando cambian el icono, el tema
+        // o el estado habilitado. No reutilizar una medida impuesta por el .form.
+        boton.setPreferredSize(null);
+        boton.setMinimumSize(null);
+        boton.setMaximumSize(null);
+        java.awt.Dimension ui = boton.getUI().getPreferredSize(boton);
+        java.awt.FontMetrics fm = boton.getFontMetrics(boton.getFont());
+        int texto = fm.stringWidth(boton.getText());
+        if (boton == btnEliminar) texto = Math.max(texto,
+                Math.max(fm.stringWidth("Desactivar"), fm.stringWidth("Reactivar")));
+        int icono = boton.getIcon() == null ? 0 : boton.getIcon().getIconWidth() + boton.getIconTextGap();
+        java.awt.Insets insets = boton.getInsets();
+        int ancho = Math.max(ui == null ? 0 : ui.width,
+                texto + icono + insets.left + insets.right + com.formdev.flatlaf.util.UIScale.scale(20));
+        int alto = com.formdev.flatlaf.util.UIScale.scale(EstiloHibrido.ALTO_BOTON_ACCION);
+        java.awt.Dimension medida = new java.awt.Dimension(ancho, alto);
+        boton.setPreferredSize(medida);
+        boton.setMinimumSize(medida);
     }
 
     private void cargarFiltrosListado() {
@@ -1231,8 +1253,13 @@ public class FormProducto extends javax.swing.JPanel {
         int disponible = scroll.getViewport().getExtentSize().width;
         if (disponible <= 0) return;
         // ID oculto, columnas originales intactas y dos columnas de promoción.
-        int[] base = {91, 0, 66, 126, 85, 166, 106, 106, 65, 54, 75, 115, 110};
+        int[] base = {91, 0, 66, 126, 85, 158, 106, 106, 83, 54, 75, 112, 110};
         for (int i = 0; i < base.length; i++) base[i] = com.formdev.flatlaf.util.UIScale.scale(base[i]);
+        java.awt.FontMetrics fm = tableProductos.getFontMetrics(tableProductos.getFont());
+        for (int fila = 0; fila < tableProductos.getModel().getRowCount(); fila++) {
+            String unidad = java.util.Objects.toString(tableProductos.getModel().getValueAt(fila, 8), "");
+            base[8] = Math.max(base[8], fm.stringWidth(unidad) + 20);
+        }
         int total = java.util.Arrays.stream(base).sum();
         int extra = Math.max(0, disponible - total);
         for (int i = 0; i < cm.getColumnCount(); i++) {
@@ -1253,6 +1280,7 @@ public class FormProducto extends javax.swing.JPanel {
         cm.getColumn(tableProductos.convertColumnIndexToView(9)).setHeaderValue("Stock");
         tableProductos.getTableHeader().repaint();
         if (paginacionProductos != null) paginacionProductos.actualizar();
+        scroll.getViewport().repaint();
     }
 
     private static String promocionListado(Producto p) {
@@ -1410,6 +1438,7 @@ public class FormProducto extends javax.swing.JPanel {
                 }
             });
 
+            modeloProductos.setNotificarSeleccionPorCelda(true);
             operarTablas.ocultarColumnaId(tableProductos, 1);
             // Estado al final, manteniendo los índices originales del modelo y los reportes.
             tableProductos.moveColumn(tableProductos.convertColumnIndexToView(10),
@@ -1653,6 +1682,7 @@ public class FormProducto extends javax.swing.JPanel {
         btnEliminar.setEnabled(seleccion && permisoEliminar);
         btnPromocionar.setEnabled(seleccion && permisoEditar && permisoGuardar);
         btnImprimir.setEnabled(seleccion && permisoImprimir);
+        scroll.getViewport().repaint();
     }
 
     private void initListeners() {
