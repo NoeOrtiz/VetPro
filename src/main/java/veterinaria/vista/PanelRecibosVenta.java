@@ -76,8 +76,8 @@ public class PanelRecibosVenta extends JPanel {
         EstiloHibrido.tituloPrincipal(titulo);
         encabezado.add(titulo);
 
-        JPanel filtros = new JPanel(new MigLayout("insets 8 12, fillx, wrap 2",
-                "[grow,fill,sg filtro][grow,fill,sg filtro]"));
+        JPanel filtros = new JPanel(new MigLayout("insets 8 12, fillx, wrap 3",
+                "[0:pref,grow,fill][0:pref,grow,fill][130:180:220,fill]"));
         filtros.setBackground(tabla.getBackground());
         Date hoy = new Date();
         desde.setDate(hoy);
@@ -86,16 +86,16 @@ public class PanelRecibosVenta extends JPanel {
         DateChooserThemeSupport.estiloInforme(hasta);
         filtros.add(new JLabel("Desde:"));
         filtros.add(new JLabel("Hasta:"));
+        filtros.add(new JLabel("Recibo:"));
         filtros.add(desde, "h 34!, wmin 0");
         filtros.add(hasta, "h 34!, wmin 0");
-        filtros.add(new JLabel("Medio de pago:"));
-        filtros.add(new JLabel("Cliente:"));
-        filtros.add(medio, "h 34!, wmin 0");
-        filtros.add(cliente, "growx, wmin 0");
-        filtros.add(new JLabel("Recibo:"), "span 2, wrap");
         buscar.setToolTipText("Escribí el número de recibo");
         buscar.putClientProperty("JTextField.placeholderText", "Ej.: RC-000028");
-        filtros.add(buscar, "h 34!, wmin 0, span 2");
+        filtros.add(buscar, "h 34!, wmin 0");
+        filtros.add(new JLabel("Medio de pago:"));
+        filtros.add(new JLabel("Cliente:"), "span 2, wrap");
+        filtros.add(medio, "h 34!, wmin 0");
+        filtros.add(cliente, "span 2, growx, wmin 0");
         encabezado.add(filtros, "growx");
 
         JPanel acciones = EstiloHibrido.filaAcciones();
