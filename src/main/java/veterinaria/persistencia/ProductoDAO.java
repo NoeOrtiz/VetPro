@@ -126,6 +126,36 @@ public class ProductoDAO {
         }
     }
 
+    /** Actualiza exclusivamente la promoción, sin sobrescribir stock, precios ni proveedor. */
+    public boolean actualizarPromocion(Integer id, String descuento, boolean activa,
+            java.time.LocalDate inicio, java.time.LocalDate fin) {
+        boolean ok = new veterinaria.servicio.TxRunner().runInTx(em -> {
+            Producto p = em.find(Producto.class, id, javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if (p == null) throw new IllegalArgumentException("Producto no encontrado.");
+            p.setDescuento(descuento);
+            p.setPromocionActiva(activa);
+            p.setPromocionInicio(inicio);
+            p.setPromocionFin(fin);
+            return true;
+        });
+        if (ok) auditoriaService.registrar("UPDATE", "Producto", id.longValue(), "ProductoDAO",
+                "Actualización de promoción", AuditoriaService.RESULT_OK, null, null, null);
+        return ok;
+    }
+
+    /** Baja lógica o reactivación sin alterar las demás propiedades del producto. */
+    public boolean cambiarEstado(Integer id, boolean activar) {
+        boolean ok = new veterinaria.servicio.TxRunner().runInTx(em -> {
+            Producto p = em.find(Producto.class, id, javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if (p == null) throw new IllegalArgumentException("Producto no encontrado.");
+            p.setEstado(activar ? "Activo" : "Inactivo");
+            return true;
+        });
+        if (ok) auditoriaService.registrar("UPDATE", "Producto", id.longValue(), "ProductoDAO",
+                activar ? "Reactivación de producto" : "Baja lógica de producto", AuditoriaService.RESULT_OK, null, null, null);
+        return ok;
+    }
+
     public boolean actualizar(Producto producto) throws Exception {
         EntityManager em = getEntityManager();
         boolean retornar = false;
