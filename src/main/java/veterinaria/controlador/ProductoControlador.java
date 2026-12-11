@@ -125,6 +125,29 @@ public class ProductoControlador {
 
     }
 
+    public boolean actualizarPromocion(Integer id, String descuento, boolean activa,
+            java.time.LocalDate inicio, java.time.LocalDate fin) {
+        if (id == null) throw new IllegalArgumentException("Seleccioná un producto.");
+        java.math.BigDecimal porcentaje;
+        try {
+            String valor = descuento == null || descuento.isBlank() ? "0" : descuento.strip().replace(',', '.');
+            porcentaje = new java.math.BigDecimal(valor);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Ingresá un porcentaje de descuento válido.");
+        }
+        if (porcentaje.signum() < 0 || porcentaje.compareTo(java.math.BigDecimal.valueOf(100)) > 0
+                || (activa && porcentaje.signum() == 0))
+            throw new IllegalArgumentException("El descuento debe estar entre 0 y 100 % y ser mayor a cero para activar una promoción.");
+        if ((inicio != null && fin != null && inicio.isAfter(fin)) || (activa && (inicio == null || fin == null)))
+            throw new IllegalArgumentException("Ingresá una vigencia válida.");
+        return productoDAO.actualizarPromocion(id, porcentaje.stripTrailingZeros().toPlainString(), activa, inicio, fin);
+    }
+
+    public boolean cambiarEstadoProducto(Integer id, boolean activar) {
+        if (id == null) throw new IllegalArgumentException("Seleccioná un producto.");
+        return productoDAO.cambiarEstado(id, activar);
+    }
+
     public boolean eliminarProductoPorId(Integer idProducto) {
         try {
             Producto p = productoDAO.buscarPorId(idProducto);
