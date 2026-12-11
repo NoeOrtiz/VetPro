@@ -38,7 +38,10 @@ public class StockProductoDAO {
             sb.append("   2 ");
             sb.append(" ) AS precioVenta, ");
             sb.append(" p.stock AS stockActual, ");
-            sb.append(" COALESCE(NULLIF(p.stock_minimo, 0), r.stock_minimo_default, 0) AS stockMinimo ");
+            sb.append(" COALESCE(NULLIF(p.stock_minimo, 0), r.stock_minimo_default, 0) AS stockMinimo, ");
+            sb.append(" p.umedida, p.estado, ");
+            sb.append(" CASE WHEN p.stock_minimo IS NOT NULL AND p.stock_minimo <> 0 THEN 'Propio' ");
+            sb.append(" WHEN r.stock_minimo_default IS NOT NULL THEN 'Heredado del rubro' ELSE 'Sin mínimo definido' END ");
             sb.append("FROM producto p ");
             sb.append("LEFT JOIN rubro r ON r.nombre = p.rubro AND r.activo = 1 ");
             sb.append("LEFT JOIN configuracion cfgGan ON cfgGan.clave = 'VENTAS_PORC_GANANCIA_GLOBAL' ");
@@ -115,6 +118,9 @@ public class StockProductoDAO {
                 Integer _stockMin = (r[9] != null) ? ((Number) r[9]).intValue() : 0;
 
                 StockProductoInfo dto = new StockProductoInfo(_id, _codigo, _producto, _rubro, _idProv, _prov, _precioCompra, _precioVenta, _stock, _stockMin);
+                dto.setUnidad(r[10] == null ? "" : r[10].toString());
+                dto.setEstadoComercial(r[11] == null ? "Sin definir" : r[11].toString());
+                dto.setOrigenMinimo(r[12] == null ? "" : r[12].toString());
                 out.add(dto);
             }
             return out;
