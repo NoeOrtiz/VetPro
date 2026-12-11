@@ -9,6 +9,12 @@ public class ModeloTablaGenerico<T> extends AbstractTableModel {
     private final String[] columnas;
     private List<T> listaDatos;
     private boolean[] selecciones;
+    private boolean notificarSeleccionPorCelda;
+
+    /** Optativo: cambiar la casilla sin reiniciar las alturas de JTable. */
+    public void setNotificarSeleccionPorCelda(boolean activar) {
+        notificarSeleccionPorCelda = activar;
+    }
     private final IColumnResolver<T> columnResolver;
 
     // Interfaz funcional para resolver los datos de cada columna
@@ -94,10 +100,22 @@ public class ModeloTablaGenerico<T> extends AbstractTableModel {
 
             // Si están marcando esta fila, desmarcamos todas las demás (Selección Única)
             if (seleccionar) {
-                for (int i = 0; i < selecciones.length; i++) {
-                    selecciones[i] = (i == rowIndex);
+                if (notificarSeleccionPorCelda) {
+                    java.util.List<Integer> cambios = new java.util.ArrayList<>();
+                    for (int i = 0; i < selecciones.length; i++) {
+                        boolean nuevo = i == rowIndex;
+                        if (selecciones[i] != nuevo) {
+                            selecciones[i] = nuevo;
+                            cambios.add(i);
+                        }
+                    }
+                    for (int fila : cambios) fireTableCellUpdated(fila, 0);
+                } else {
+                    for (int i = 0; i < selecciones.length; i++) {
+                        selecciones[i] = (i == rowIndex);
+                    }
+                    fireTableDataChanged();
                 }
-                fireTableDataChanged(); // Refresca toda la tabla para actualizar los checkboxes visualmente
             } else {
                 selecciones[rowIndex] = false;
                 fireTableCellUpdated(rowIndex, columnIndex);
