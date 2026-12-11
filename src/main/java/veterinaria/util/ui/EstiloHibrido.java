@@ -246,6 +246,71 @@ public final class EstiloHibrido {
         };
     }
 
+    /** Salto explícito medido en píxeles Swing: evita recortes por el ancho CSS del renderer HTML. */
+    public static java.util.function.IntUnaryOperator envolverColumnaAjustada(JTable tabla, int columna,
+            javax.swing.JTextField busqueda) {
+        TableColumn datos = tabla.getColumnModel().getColumn(columna);
+        var renderer = new veterinaria.vista.table.TableGradientCell(0) {
+            @Override public Component getTableCellRendererComponent(JTable t, Object valor,
+                    boolean seleccionado, boolean foco, int fila, int vista) {
+                super.getTableCellRendererComponent(t, valor, seleccionado, foco, fila, vista);
+                setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+                setText(textoAjustado(t, valor, datos.getWidth(), busqueda));
+                setToolTipText(valor == null ? null : textoEnLineas(valor, 440));
+                return this;
+            }
+        };
+        datos.setCellRenderer(renderer);
+        JLabel medida = new JLabel();
+        medida.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        return fila -> {
+            medida.setFont(tabla.getFont());
+            medida.setText(textoAjustado(tabla, tabla.getModel().getValueAt(fila, datos.getModelIndex()),
+                    datos.getWidth(), busqueda));
+            return Math.max(tabla.getRowHeight(), medida.getPreferredSize().height + 3);
+        };
+    }
+
+    private static String textoAjustado(JTable tabla, Object valor, int ancho, javax.swing.JTextField busqueda) {
+        String texto = java.util.Objects.toString(valor, "");
+        String consulta = busqueda == null ? "" : busqueda.getText().trim();
+        String criterio = normalizarCoincidencia(consulta);
+        int inicio = criterio.isEmpty() ? -1 : normalizarCoincidencia(texto).indexOf(criterio);
+        boolean prefijo = Boolean.TRUE.equals(tabla.getClientProperty("vetpro.busqueda.soloPrefijo"));
+        if (prefijo && inicio != 0) inicio = -1;
+        int fin = inicio < 0 ? -1 : Math.min(texto.length(), inicio + consulta.length());
+        java.awt.Font fuente = tabla.getFont();
+        if (inicio >= 0) fuente = fuente.deriveFont(java.awt.Font.BOLD);
+        java.awt.FontMetrics fm = tabla.getFontMetrics(fuente);
+        int limite = Math.max(8, ancho - 16);
+        StringBuilder html = new StringBuilder("<html>");
+        int pos = 0;
+        while (pos < texto.length()) {
+            int salto = texto.indexOf('\n', pos);
+            int hasta = salto < 0 ? texto.length() : salto;
+            int corte = pos;
+            int espacio = -1;
+            while (corte < hasta) {
+                int siguiente = corte + Character.charCount(texto.codePointAt(corte));
+                if (corte > pos && fm.stringWidth(texto.substring(pos, siguiente)) > limite) break;
+                corte = siguiente;
+                if (Character.isWhitespace(texto.charAt(corte - 1))) espacio = corte;
+            }
+            if (corte < hasta && espacio > pos) corte = espacio;
+            if (corte == pos && pos < hasta) corte += Character.charCount(texto.codePointAt(pos));
+            int a = Math.max(pos, inicio), b = Math.min(corte, fin);
+            if (inicio >= 0 && a < b) {
+                html.append(escaparTextoTabla(texto.substring(pos, a)))
+                    .append("<span style='color:#FFA500;font-weight:bold'>")
+                    .append(escaparTextoTabla(texto.substring(a, b))).append("</span>")
+                    .append(escaparTextoTabla(texto.substring(b, corte)));
+            } else html.append(escaparTextoTabla(texto.substring(pos, corte)));
+            pos = corte == hasta && salto >= 0 ? corte + 1 : corte;
+            if (pos < texto.length()) html.append("<br>");
+        }
+        return html.append("</html>").toString();
+    }
+
     private static String textoEnLineas(Object valor, int ancho) {
         return textoEnLineas(valor, ancho, "", false);
     }
