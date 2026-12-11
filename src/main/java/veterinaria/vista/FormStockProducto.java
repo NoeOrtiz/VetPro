@@ -71,7 +71,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         EstiloHibrido.botonesSutiles(btnLimpiar);
         EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
         EstiloHibrido.estilizarAccionOperacion(btnVer, "ver_recibo.svg");
-        EstiloHibrido.estilizarAccionOperacion(btnMovimientos, "ver_recibo.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnMovimientos, "movimientos_stock.svg");
         EstiloHibrido.estilizarAccionOperacion(btnImprimir, "imprimir_recibo.svg");
         EstiloHibrido.estilizarAccionOperacion(btnImprimirLista, "imprimir_recibo.svg");
         EstiloHibrido.estilizarAccionOperacion(btnActualizarStock, "actualizar.svg");
@@ -81,7 +81,7 @@ public class FormStockProducto extends javax.swing.JPanel {
             Dimension d = b.getUI().getPreferredSize(b);
             int icono = b.getIcon() == null ? 0 : b.getIcon().getIconWidth() + b.getIconTextGap();
             int ancho = b.getFontMetrics(b.getFont()).stringWidth(b.getText()) + icono
-                    + b.getInsets().left + b.getInsets().right + 20;
+                    + b.getInsets().left + b.getInsets().right + com.formdev.flatlaf.util.UIScale.scale(8);
             Dimension medida = new Dimension(Math.max(d.width, ancho),
                     com.formdev.flatlaf.util.UIScale.scale(34));
             b.setPreferredSize(medida); b.setMinimumSize(medida);
@@ -94,13 +94,14 @@ public class FormStockProducto extends javax.swing.JPanel {
         busqueda.setOpaque(false);
         busqueda.add(lbBuscarText); busqueda.add(txtBuscar, "h 28!, growx"); busqueda.add(btnLimpiar);
         jpHeader.add(busqueda, "growx");
-        JPanel filtros = new JPanel(new MigLayout("insets 0, gapx 8", "[][100:150:190,fill][][130:210:260,fill][][115:180:220,fill]"));
+        JPanel filtros = new JPanel(new MigLayout("insets 0, fillx, alignx center, gapx 10", "[][90:115:145,fill]14[][120:170:210,fill]14[][115:150:185,fill]"));
         filtros.setOpaque(false);
         filtros.add(lbCategoria); filtros.add(jcbCategoria, "h 28!");
         filtros.add(lbProveedor); filtros.add(jcbProveedor, "h 28!");
         filtros.add(lbEstadoStock); filtros.add(jcbEstadoStock, "h 28!");
         jpHeader.add(filtros, "growx");
         JPanel acciones = EstiloHibrido.filaAcciones();
+        ((java.awt.FlowLayout) acciones.getLayout()).setAlignment(java.awt.FlowLayout.CENTER);
         for (JButton b : new JButton[]{btnMovimientos, btnVer, btnImprimir, btnImprimirLista}) acciones.add(b);
         jpHeader.add(acciones, "growx");
         JPanel encabezadoStock = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][]"));
@@ -255,54 +256,104 @@ public class FormStockProducto extends javax.swing.JPanel {
         var m = tableStockProducto.getModel();
         JDialog d = new JDialog(SwingUtilities.getWindowAncestor(this), "Ficha de stock", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        JPanel panel = new JPanel(new MigLayout("insets 16, fillx, wrap 1, gapy 10", "[grow,fill]"));
-        JLabel titulo = new JLabel(nvl(m.getValueAt(fila,2)));
+        var area = EstiloHibrido.areaUtilDialogo(d);
+        int ancho = Math.min(com.formdev.flatlaf.util.UIScale.scale(960), area.width - 32);
+        int altoMaximo = area.height - 40;
+        JPanel panel = new JPanel(new MigLayout("insets 12, fillx, wrap 1, gapy 8", "[0:pref,grow,fill]"));
+        JTextArea titulo = textoFicha(nvl(m.getValueAt(fila,2)), true);
         titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 20f));
-        panel.add(titulo);
+        panel.add(titulo, "growx, wmin 0");
+        JPanel tarjetas = new JPanel(new MigLayout("insets 0, fillx, wrap 2, gapx 10",
+                "[0:pref,grow,fill,sg ficha][0:pref,grow,fill,sg ficha]"));
+        tarjetas.setOpaque(false);
+
         JPanel datos = bloqueFicha("Datos del producto");
-        agregarDato(datos,"Código",m.getValueAt(fila,1)); agregarDato(datos,"Rubro",m.getValueAt(fila,3));
-        agregarDato(datos,"Proveedor principal",m.getValueAt(fila,4)); agregarDato(datos,"Estado comercial",m.getValueAt(fila,13));
-        panel.add(datos,"growx");
-        JPanel stock = bloqueFicha("Inventario");
-        agregarDato(stock,"Stock actual",m.getValueAt(fila,7)); agregarDato(stock,"Stock mínimo efectivo",m.getValueAt(fila,8));
-        agregarDato(stock,"Unidad",m.getValueAt(fila,12)); agregarDato(stock,"Estado",m.getValueAt(fila,9));
-        agregarDato(stock,"Origen del mínimo",m.getValueAt(fila,14));
-        int faltante = Math.max(0, ((Number)m.getValueAt(fila,8)).intValue()-((Number)m.getValueAt(fila,7)).intValue());
-        agregarDato(stock,"Faltante hasta el mínimo (sin descontar pedidos)",faltante);
-        panel.add(stock,"growx");
+        agregarDato(datos,"Código",m.getValueAt(fila,1),false);
+        agregarDato(datos,"Rubro",m.getValueAt(fila,3),false);
+        agregarDato(datos,"Proveedor principal",m.getValueAt(fila,4),false);
+        agregarDato(datos,"Estado comercial",m.getValueAt(fila,13),false);
+
         JPanel precios = bloqueFicha("Valorización");
-        agregarDato(precios,"Costo vigente",m.getValueAt(fila,5)); agregarDato(precios,"Precio de venta estimado",m.getValueAt(fila,6));
-        agregarDato(precios,"Valor del inventario a costo",m.getValueAt(fila,10));
-        panel.add(precios,"growx");
+        agregarDato(precios,"Costo vigente",m.getValueAt(fila,5),true);
+        agregarDato(precios,"Precio de venta estimado",m.getValueAt(fila,6),true);
+        agregarDato(precios,"Valor del inventario a costo",m.getValueAt(fila,10),true);
+
+        JPanel izquierda = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 10", "[0:pref,grow,fill]"));
+        izquierda.setOpaque(false);
+        izquierda.add(datos,"growx");
+        izquierda.add(precios,"growx");
+        tarjetas.add(izquierda,"growx, aligny top");
+
+        JPanel stock = bloqueFicha("Inventario");
+        agregarDato(stock,"Stock actual",m.getValueAt(fila,7),true);
+        agregarDato(stock,"Stock mínimo efectivo",m.getValueAt(fila,8),true);
+        agregarDato(stock,"Unidad",m.getValueAt(fila,12),false);
+        agregarDato(stock,"Estado",m.getValueAt(fila,9),false);
+        agregarDato(stock,"Origen del mínimo",m.getValueAt(fila,14),false);
+        int faltante = Math.max(0, ((Number)m.getValueAt(fila,8)).intValue()-((Number)m.getValueAt(fila,7)).intValue());
+        agregarDato(stock,"Faltante hasta el mínimo",faltante,true);
+        JLabel nota = new JLabel("Sin descontar pedidos pendientes.");
+        stock.add(nota,"span 2, growx, wrap");
+        tarjetas.add(stock,"growx, aligny top");
+        panel.add(tarjetas,"growx");
+
         JButton cerrar = new JButton("Cerrar");
-        EstiloHibrido.botonesPrimarios(cerrar); EstiloHibrido.alturaAcciones(cerrar);
+        EstiloHibrido.botonesPrimarios(cerrar);
+        EstiloHibrido.alturaAcciones(cerrar);
         cerrar.addActionListener(e -> d.dispose());
         JPanel acciones = EstiloHibrido.filaAcciones(); acciones.add(cerrar);
-        JScrollPane sc = new JScrollPane(panel);
+        JPanel contenido = new JPanel(new BorderLayout());
+        contenido.setOpaque(false);
+        contenido.add(panel, BorderLayout.NORTH);
+        JScrollPane sc = new JScrollPane(contenido);
         sc.setBorder(BorderFactory.createEmptyBorder());
+        sc.setViewportBorder(null);
         sc.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        sc.getVerticalScrollBar().setUnitIncrement(16);
         d.add(sc,BorderLayout.CENTER); d.add(acciones,BorderLayout.SOUTH);
-        var area = EstiloHibrido.areaUtilDialogo(d);
-        d.setSize(Math.min(com.formdev.flatlaf.util.UIScale.scale(690),area.width-30),
-                  Math.min(com.formdev.flatlaf.util.UIScale.scale(590),area.height-40));
+        // Medir el contenido con el ancho definitivo para que el texto pueda envolver.
+        d.setSize(ancho, Math.min(com.formdev.flatlaf.util.UIScale.scale(600), altoMaximo));
+        d.validate();
+        panel.setSize(Math.max(1, sc.getViewport().getExtentSize().width), panel.getHeight());
+        panel.doLayout();
+        int altoNatural = panel.getPreferredSize().height + acciones.getPreferredSize().height
+                + d.getInsets().top + d.getInsets().bottom + 12;
+        d.setSize(ancho, Math.min(altoMaximo, Math.max(altoNatural, com.formdev.flatlaf.util.UIScale.scale(440))));
         EstiloHibrido.centrarDialogo(d);
         d.setVisible(true);
     }
 
     private JPanel bloqueFicha(String titulo) {
-        JPanel p = new JPanel(new MigLayout("insets 8 12, fillx, wrap 2, gapy 6", "[pref][0:pref,grow,fill]"));
+        JPanel p = new JPanel(new MigLayout("insets 10 12, fillx, wrap 2, gapx 10, gapy 5",
+                "[0:pref,grow,fill][0:pref,grow,fill]"));
         EstiloHibrido.superficies(p);
-        JLabel t = new JLabel(titulo); t.setFont(t.getFont().deriveFont(java.awt.Font.BOLD));
-        p.add(t,"span 2, wrap");
+        p.putClientProperty("FlatLaf.style", "border: 0,0,0,0");
+        JLabel t = new JLabel(titulo);
+        t.setFont(t.getFont().deriveFont(java.awt.Font.BOLD, 15f));
+        p.add(t,"span 2, growx, wrap");
         return p;
     }
 
-    private void agregarDato(JPanel p,String nombre,Object valor) {
-        p.add(new JLabel(nombre+":"));
-        JTextArea dato = new JTextArea(nvl(valor)); dato.setOpaque(false); dato.setEditable(false);
-        dato.setFocusable(false); dato.setLineWrap(true); dato.setWrapStyleWord(true);
-        dato.setFont(UIManager.getFont("Label.font").deriveFont(java.awt.Font.BOLD));
-        p.add(dato,"growx, wmin 0");
+    private static JTextArea textoFicha(String texto, boolean destacado) {
+        JTextArea dato = new JTextArea(texto);
+        dato.setOpaque(false);
+        dato.setEditable(false);
+        dato.setFocusable(false);
+        dato.setLineWrap(true);
+        dato.setWrapStyleWord(true);
+        dato.setRows(1);
+        dato.setColumns(1);
+        dato.setBorder(BorderFactory.createEmptyBorder());
+        dato.setFont(UIManager.getFont("Label.font").deriveFont(destacado ? java.awt.Font.BOLD : java.awt.Font.PLAIN));
+        return dato;
+    }
+
+    private void agregarDato(JPanel p,String nombre,Object valor,boolean metrica) {
+        JTextArea rotulo = textoFicha(nombre + ":", false);
+        JTextArea dato = textoFicha(nvl(valor), true);
+        if (metrica) dato.setFont(dato.getFont().deriveFont(16f));
+        p.add(rotulo,"growx, wmin 0, aligny top");
+        p.add(dato,"growx, wmin 0, aligny top");
     }
 
     private void initListeners() {
