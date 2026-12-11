@@ -107,6 +107,13 @@ public final class PaginacionTablas {
                 programarRecalculo();
             }
         });
+        tabla.getColumnModel().addColumnModelListener(new javax.swing.event.TableColumnModelListener() {
+            @Override public void columnMarginChanged(javax.swing.event.ChangeEvent e) { programarRecalculo(); }
+            @Override public void columnAdded(javax.swing.event.TableColumnModelEvent e) { programarRecalculo(); }
+            @Override public void columnRemoved(javax.swing.event.TableColumnModelEvent e) { programarRecalculo(); }
+            @Override public void columnMoved(javax.swing.event.TableColumnModelEvent e) { programarRecalculo(); }
+            @Override public void columnSelectionChanged(javax.swing.event.ListSelectionEvent e) { }
+        });
         programarRecalculo();
     }
 
@@ -246,7 +253,7 @@ public final class PaginacionTablas {
             if (alturaFilaModelo != null) {
                 javax.swing.JViewport vista = (javax.swing.JViewport)
                         SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, tabla);
-                int disponible = vista == null ? 0 : vista.getExtentSize().height;
+                int disponible = vista == null ? 0 : Math.max(0, vista.getExtentSize().height - 6);
                 if (disponible > 0) {
                     List<Integer> cortes = new ArrayList<>();
                     cortes.add(0);
@@ -254,7 +261,7 @@ public final class PaginacionTablas {
                     int filas = 0;
                     for (int indice = 0; indice < total; indice++) {
                         int fila = coincidencias.get(indice);
-                        int alto = Math.min(disponible, Math.max(tabla.getRowHeight(), alturaFilaModelo.applyAsInt(fila)));
+                        int alto = Math.max(tabla.getRowHeight(), alturaFilaModelo.applyAsInt(fila));
                         alturas.put(fila, alto);
                         if (filas > 0 && (ocupado + alto > disponible || filas == tamano)) {
                             cortes.add(indice);
