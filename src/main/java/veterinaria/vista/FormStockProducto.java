@@ -88,7 +88,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         }
         jpHeader.removeAll();
         jpHeader.setOpaque(false);
-        jpHeader.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 6", "[grow,fill]"));
+        jpHeader.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 3", "[0:pref,grow,fill]"));
         jpHeader.add(lbInformeDeStockDePRoductos, "growx");
         JPanel busqueda = new JPanel(new MigLayout("insets 0, fillx", "[][0:pref,grow,fill][]"));
         busqueda.setOpaque(false);
@@ -101,8 +101,15 @@ public class FormStockProducto extends javax.swing.JPanel {
         filtros.add(lbEstadoStock); filtros.add(jcbEstadoStock, "h 28!");
         jpHeader.add(filtros, "growx");
         JPanel acciones = EstiloHibrido.filaAcciones();
-        for (JButton b : new JButton[]{btnMovimientos, btnVer, btnImprimir, btnImprimirLista, btnActualizarStock}) acciones.add(b);
+        for (JButton b : new JButton[]{btnMovimientos, btnVer, btnImprimir, btnImprimirLista}) acciones.add(b);
         jpHeader.add(acciones, "growx");
+        JPanel encabezadoStock = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][]"));
+        encabezadoStock.setOpaque(false);
+        lbListaDeProductosStock.setText("Productos y stock");
+        lbListaDeProductosStock.setFont(lbListaDeProductosStock.getFont().deriveFont(java.awt.Font.BOLD));
+        encabezadoStock.add(lbListaDeProductosStock);
+        encabezadoStock.add(btnActualizarStock);
+        jpHeader.add(encabezadoStock, "growx");
         jpHeader.add(estadoConsulta, "growx");
 
         jpListaProductos.removeAll();
@@ -112,11 +119,14 @@ public class FormStockProducto extends javax.swing.JPanel {
         scroll1.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll1.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
         scroll1.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        scroll1.setMinimumSize(new Dimension(0,0));
+        jpListaProductos.setMinimumSize(new Dimension(0,0));
         jpListaProductos.add(scroll1, BorderLayout.CENTER);
 
         jpTotales.removeAll();
-        jpTotales.setLayout(new MigLayout("insets 8 12, fillx, wrap 4, gapx 12, gapy 4", "[grow,fill][grow,fill][grow,fill][grow,fill]"));
+        jpTotales.setLayout(new MigLayout("insets 6 10, fillx, wrap 4, gapx 10, gapy 2", "[0:pref,grow,fill][0:pref,grow,fill][0:pref,grow,fill][0:pref,grow,fill]"));
         EstiloHibrido.superficies(jpTotales);
+        jpTotales.putClientProperty("FlatLaf.style", "border: 0,0,0,0");
         agregarIndicador("Productos", txtTotalProductosListado);
         agregarIndicador("Valor del inventario", txtValorTotalInventario);
         agregarIndicador("En el mínimo o por debajo", txtCantidadProductosStockMinimo);
@@ -125,21 +135,33 @@ public class FormStockProducto extends javax.swing.JPanel {
         resumenUnidades.setOpaque(false); resumenUnidades.setLineWrap(true);
         resumenUnidades.setWrapStyleWord(true);
         resumenUnidades.setFont(UIManager.getFont("Label.font"));
-        jpTotales.add(new JLabel("Stock por unidad de medida:"), "span 4, wrap");
-        jpTotales.add(resumenUnidades, "span 4, growx, wmin 0");
+        resumenUnidades.setRows(2);
+        resumenUnidades.setColumns(1);
+        resumenUnidades.setBorder(BorderFactory.createEmptyBorder());
+        JPanel unidades = new JPanel(new MigLayout("insets 0, fillx, gapx 8", "[][0:pref,grow,fill]"));
+        unidades.setOpaque(false);
+        unidades.add(new JLabel("Stock por unidad de medida:"), "aligny top");
+        unidades.add(resumenUnidades, "growx, wmin 0");
+        jpTotales.add(unidades, "span 4, growx, wrap");
         removeAll();
-        setLayout(new MigLayout("insets 12 16, fill, wrap 1, gapy 8", "[0:pref,grow,fill]", "[][grow,fill][]"));
-        add(jpHeader, "growx");
-        add(jpListaProductos, "grow");
-        add(jpTotales, "growx");
+        setMinimumSize(new Dimension(0,0));
+        setBorder(BorderFactory.createEmptyBorder(10,16,10,16));
+        setLayout(new BorderLayout(0,6));
+        add(jpHeader, BorderLayout.NORTH);
+        add(jpListaProductos, BorderLayout.CENTER);
+        add(jpTotales, BorderLayout.SOUTH);
     }
 
     private void agregarIndicador(String titulo, JTextField campo) {
-        JPanel p = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 2", "[grow,fill]"));
+        JPanel p = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 1", "[0:pref,grow,fill]"));
         p.setOpaque(false);
         p.add(new JLabel(titulo));
         campo.setFont(campo.getFont().deriveFont(java.awt.Font.BOLD, 16f));
-        p.add(campo, "growx, h 28!, wmin 0");
+        campo.setOpaque(false);
+        campo.setBorder(BorderFactory.createEmptyBorder());
+        campo.putClientProperty("FlatLaf.style", "border: 0,0,0,0");
+        campo.setMargin(new java.awt.Insets(0,0,0,0));
+        p.add(campo, "growx, h 22!, wmin 0");
         jpTotales.add(p, "growx");
     }
 
@@ -185,21 +207,12 @@ public class FormStockProducto extends javax.swing.JPanel {
             col.setCellRenderer(new veterinaria.vista.table.TableGradientCell(0));
         }
         tableStockProducto.getColumnModel().getColumn(0).setCellRenderer(new veterinaria.vista.table.TableGradientCheckBoxRenderer());
-        int estado = tableStockProducto.convertColumnIndexToView(9);
-        tableStockProducto.getColumnModel().getColumn(estado).setCellRenderer(new veterinaria.vista.table.TableGradientCell(0) {
-            @Override public Component getTableCellRendererComponent(JTable tabla,Object valor,boolean seleccionado,boolean foco,int fila,int col) {
-                super.getTableCellRendererComponent(tabla,valor,seleccionado,foco,fila,col);
-                setHorizontalAlignment(SwingConstants.CENTER);
-                if (!Boolean.TRUE.equals(tabla.getValueAt(fila, 0))) {
-                    boolean oscuro = com.formdev.flatlaf.FlatLaf.isLafDark();
-                    String estado = String.valueOf(valor);
-                    setForeground("Agotado".equals(estado) ? (oscuro ? new Color(245,155,155) : new Color(160,30,35))
-                            : "Stock bajo".equals(estado) ? (oscuro ? new Color(245,192,100) : new Color(130,85,0))
-                            : (oscuro ? new Color(130,205,165) : new Color(20,115,65)));
-                }
-                return this;
-            }
-        });
+        EstiloHibrido.estadoStock(tableStockProducto, 9);
+        var estadoColumna = tableStockProducto.getColumnModel().getColumn(tableStockProducto.convertColumnIndexToView(9));
+        int anchoEstado = tableStockProducto.getFontMetrics(tableStockProducto.getFont()).stringWidth("Stock normal")
+                + com.formdev.flatlaf.util.UIScale.scale(28);
+        estadoColumna.setMinWidth(anchoEstado);
+        estadoColumna.setPreferredWidth(Math.max(estadoColumna.getPreferredWidth(), anchoEstado));
         // La consulta original aplica los filtros sobre todo el inventario;
         // este paginador solo divide sus resultados, nunca los totales.
         paginas = new PaginacionTablas(tableStockProducto, new JTextField(), 18, 1, 2);
