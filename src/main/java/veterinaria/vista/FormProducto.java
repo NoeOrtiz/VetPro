@@ -1220,7 +1220,7 @@ public class FormProducto extends javax.swing.JPanel {
         jpDatosProducto.setLayout(new BorderLayout());
         jpDatosProducto.setMinimumSize(new java.awt.Dimension(0, 0));
         jpDatosProducto.setOpaque(false);
-        JPanel contenido = new JPanel(new MigLayout("insets 0 0 8 0, fillx, wrap 1, gapy 10", "[0:pref,grow,fill]"));
+        JPanel contenido = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 8", "[0:pref,grow,fill]"));
         contenido.setOpaque(false);
         lbCodigo.setText("Código: *");
         lbNombre.setText("Nombre: *");
@@ -1252,10 +1252,10 @@ public class FormProducto extends javax.swing.JPanel {
         promocion.setOpaque(false);
         EstiloHibrido.estilizarAccionOperacion(btnPromocion, "promocion_producto.svg");
         btnPromocion.setText("Configurar promoción");
-        dimensionAccionProducto(btnPromocion);
-        promocion.add(btnPromocion, "alignx left");
+        dimensionAccionEditor(btnPromocion);
+        promocion.add(btnPromocion, "alignx left, h 28!");
         agregarCampoEditor(comercial, new JLabel("Promoción:"), promocion);
-        JPanel celdaProveedor = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 3", "[0:pref,grow,fill]"));
+        JPanel celdaProveedor = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 1", "[0:pref,grow,fill]"));
         celdaProveedor.setOpaque(false);
         celdaProveedor.add(lbProveedor);
         celdaProveedor.add(selectorProveedorEditor, "growx, wmin 0");
@@ -1277,41 +1277,47 @@ public class FormProducto extends javax.swing.JPanel {
         EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
         EstiloHibrido.estilizarAccionOperacion(btnCancelar, "cancelar_usuario.svg");
         EstiloHibrido.botonesPrimarios(btnGuardar);
-        dimensionAccionProducto(btnLimpiar);
-        dimensionAccionProducto(btnCancelar);
+        dimensionAccionEditor(btnLimpiar);
+        dimensionAccionEditor(btnCancelar);
         JPanel acciones = EstiloHibrido.filaAcciones();
         acciones.add(btnLimpiar);
         acciones.add(btnCancelar);
         acciones.add(btnGuardar);
-        contenido.add(acciones, "growx");
-        // En pantallas de menor altura, desplazar el formulario completo.
+        // Las acciones permanecen visibles aun en monitores de menor altura.
+        jpDatosProducto.add(acciones, BorderLayout.SOUTH);
+        // Solo el contenido se desplaza si el monitor realmente lo requiere.
         JPanel superior = new JPanel(new BorderLayout());
         superior.setOpaque(false);
         superior.add(contenido, BorderLayout.NORTH);
         scrollEditorProducto = new JScrollPane(superior);
         scrollEditorProducto.setBorder(BorderFactory.createEmptyBorder());
+        scrollEditorProducto.setViewportBorder(null);
+        scrollEditorProducto.setOpaque(false);
+        scrollEditorProducto.getViewport().setOpaque(false);
         scrollEditorProducto.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scrollEditorProducto.getVerticalScrollBar().setUnitIncrement(24);
         jpDatosProducto.add(scrollEditorProducto, BorderLayout.CENTER);
     }
 
     private static JPanel tarjetaEditor(String titulo) {
-        JPanel tarjeta = new JPanel(new MigLayout("insets 12 16, fillx, wrap 2, gapx 14, gapy 8",
+        JPanel tarjeta = new JPanel(new MigLayout("insets 8 12, fillx, wrap 2, gapx 10, gapy 5",
                 "[0:pref,grow,fill,sg editor][0:pref,grow,fill,sg editor]"));
         tarjeta.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        // Evitar sumar el margen del borde de tarjeta a los insets de MigLayout.
+        tarjeta.putClientProperty("FlatLaf.style", "border: 0,0,0,0");
         JLabel encabezado = new JLabel(titulo);
-        encabezado.putClientProperty("FlatLaf.styleClass", "seccion");
+        encabezado.setFont(encabezado.getFont().deriveFont(java.awt.Font.BOLD));
         tarjeta.add(encabezado, "span 2, growx, wrap");
         return tarjeta;
     }
 
     private static void agregarCampoEditor(JPanel tarjeta, JLabel rotulo, JComponent entrada) {
-        JPanel celda = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 3", "[0:pref,grow,fill]"));
+        JPanel celda = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 1", "[0:pref,grow,fill]"));
         celda.setOpaque(false);
         rotulo.setLabelFor(entrada);
         celda.add(rotulo);
         entrada.setMinimumSize(new java.awt.Dimension(0, 0));
-        celda.add(entrada, "growx, h 34!, wmin 0");
+        celda.add(entrada, "growx, h 28!, wmin 0");
         tarjeta.add(celda, "growx, wmin 0");
     }
 
@@ -1319,9 +1325,9 @@ public class FormProducto extends javax.swing.JPanel {
         lbProveedores.setText(editandoProducto ? "Editar producto" : "Nuevo producto");
         btnGuardar.setText(editandoProducto ? "Guardar cambios" : "Crear producto");
         EstiloHibrido.iconosBoton(editandoProducto ? "guardar_usuario.svg" : "nuevo_usuario.svg", btnGuardar);
-        dimensionAccionProducto(btnGuardar);
+        dimensionAccionEditor(btnGuardar);
         btnLimpiar.setText(editandoProducto ? "Restablecer campos" : "Limpiar campos");
-        dimensionAccionProducto(btnLimpiar);
+        dimensionAccionEditor(btnLimpiar);
         btnPromocion.setEnabled(permisoGuardar);
         lbCodigo1.setText(editandoProducto ? "Stock actual:" : "Stock inicial: *");
         reflejarProveedorEditor();
@@ -1334,6 +1340,15 @@ public class FormProducto extends javax.swing.JPanel {
         ProveedorItem item = (ProveedorItem) jcbProveedor.getSelectedItem();
         selectorProveedorEditor.mostrarProveedor(item == null ? null : item.getIdProveedor(),
                 item == null ? "" : item.toString());
+    }
+
+    private void dimensionAccionEditor(JButton boton) {
+        dimensionAccionProducto(boton);
+        java.awt.Dimension medida = boton.getPreferredSize();
+        medida.height = com.formdev.flatlaf.util.UIScale.scale(28);
+        boton.setPreferredSize(medida);
+        boton.setMinimumSize(medida);
+        boton.putClientProperty(com.formdev.flatlaf.FlatClientProperties.MINIMUM_HEIGHT, 28);
     }
 
     private void dimensionAccionProducto(JButton boton) {
