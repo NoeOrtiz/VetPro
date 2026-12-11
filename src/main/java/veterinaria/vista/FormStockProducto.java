@@ -311,7 +311,8 @@ public class FormStockProducto extends javax.swing.JPanel {
         sc.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         sc.getVerticalScrollBar().setUnitIncrement(16);
         d.add(sc,BorderLayout.CENTER); d.add(acciones,BorderLayout.SOUTH);
-        // Medir el contenido con el ancho definitivo para que el texto pueda envolver.
+        // Crear el peer y medir el contenido con el ancho definitivo antes de mostrar.
+        d.pack();
         d.setSize(ancho, Math.min(com.formdev.flatlaf.util.UIScale.scale(600), altoMaximo));
         d.validate();
         panel.setSize(Math.max(1, sc.getViewport().getExtentSize().width), panel.getHeight());
