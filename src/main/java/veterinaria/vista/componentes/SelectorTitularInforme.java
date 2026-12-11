@@ -130,7 +130,11 @@ public final class SelectorTitularInforme extends JPanel {
             columna.setPreferredWidth(preferidos[i]);
             columna.setCellRenderer(new veterinaria.vista.table.TableGradientCell(-1));
         }
+        // Reutilizar el resaltado naranja de VetPRO en todas las columnas buscables,
+        // sin reemplazar los renderizadores que ajustan el texto y el degradado.
+        var alturaCodigo = EstiloHibrido.envolverColumna(tabla, 0, filtro);
         var alturaNombre = EstiloHibrido.envolverColumna(tabla, 1, filtro);
+        var alturaDocumento = EstiloHibrido.envolverColumna(tabla, 2, filtro);
         // Hasta 15 registros, ajustados al espacio real y a las filas multilínea.
         PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 15, 0, 1, 2);
         paginas.preservarRenderizadoresPersonalizados();
@@ -146,7 +150,8 @@ public final class SelectorTitularInforme extends JPanel {
         altoPreferido = Math.min(altoPreferido, Math.max(120, pantalla.height - 260));
         scroll.setPreferredSize(new Dimension(770, altoPreferido));
         cuerpo.add(scroll, "grow, w 460:pref, h 100:pref");
-        paginas.activarFilasMultilinea(alturaNombre);
+        paginas.activarFilasMultilinea(fila -> Math.max(alturaNombre.applyAsInt(fila),
+                Math.max(alturaCodigo.applyAsInt(fila), alturaDocumento.applyAsInt(fila))));
         JButton cancelar = new JButton("Cancelar");
         JButton aceptar = new JButton("Seleccionar");
         EstiloHibrido.botonesSecundarios(cancelar);
