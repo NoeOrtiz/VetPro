@@ -20,6 +20,10 @@ import veterinaria.vista.application.Application;
 import veterinaria.util.PermisoUI;
 import veterinaria.servicio.RubroService;
 import veterinaria.util.ModeloTablaGenerico;
+import veterinaria.util.ui.EstiloHibrido;
+import net.miginfocom.swing.MigLayout;
+import javax.swing.*;
+import java.awt.BorderLayout;
 
 public class FormProducto extends javax.swing.JPanel {
 
@@ -36,6 +40,13 @@ public class FormProducto extends javax.swing.JPanel {
     private SesionUsuario sesion = Application.getSesionUsuario();
     private final RubroService rubroService = new RubroService();
     private final javax.swing.JButton btnPromocion = new javax.swing.JButton("Promoción");
+    private final JComboBox<String> filtroRubro = new JComboBox<>();
+    private final JComboBox<ProveedorItem> filtroProveedor = new JComboBox<>();
+    private final JButton btnLimpiarBusqueda = new JButton("Limpiar");
+    private final JButton btnLimpiarFiltros = new JButton("Limpiar filtros");
+    private final JButton btnPromocionar = new JButton("Promocionar");
+    private boolean restableciendoFiltros;
+    private boolean permisoNuevo, permisoEditar, permisoEliminar, permisoImprimir, permisoGuardar;
     private boolean promocionActivaFormulario;
     private java.time.LocalDate promocionInicioFormulario;
     private java.time.LocalDate promocionFinFormulario;
@@ -63,21 +74,28 @@ public class FormProducto extends javax.swing.JPanel {
             Object valor = jcbIva.getSelectedItem();
             jcbIva.setToolTipText(valor == null ? "Seleccione IVA" : valor.toString());
         });
+        configurarVistaListado();
         PermisoUI.aplicar(this);
+        permisoNuevo = btnNuevo.isEnabled();
+        permisoEditar = btnEditar.isEnabled();
+        permisoEliminar = btnEliminar.isVisible() && sesion != null && sesion.puede("FormProducto.ELIMINAR");
+        permisoImprimir = btnImprimir.isEnabled();
+        permisoGuardar = btnGuardar.isEnabled();
+        btnPromocionar.setEnabled(false);
         tableProductos.getTableHeader().setReorderingAllowed(false);
         if (tableProductos instanceof veterinaria.vista.table.AutoTable) {
             ((veterinaria.vista.table.AutoTable) tableProductos).setAjustarAnchoAutomaticamente(false);
         }
-        tableProductos.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS);
+        tableProductos.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_OFF);
         scroll.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent e) {
                 distribuirColumnasProductos();
             }
         });
         javax.swing.SwingUtilities.invokeLater(this::distribuirColumnasProductos);
-        initListeners();
         cargarCombosBoxs();
         cargarComboEstadoProducto();
+        cargarFiltrosListado();
         // En cualquier otro formulario (ej. FormProducto, FormMascota, etc.)
         operarTablas.ocultarColumnaId(tableProductos, 1);
 
@@ -103,29 +121,29 @@ public class FormProducto extends javax.swing.JPanel {
 
         jpDatosProducto.setVisible(false);
         cargarProductosEnTabla();
-        // El checkbox también pinta el degradado de la fila seleccionada.
-        tableProductos.getColumnModel().getColumn(0).setCellRenderer(
-                new veterinaria.vista.table.TableGradientCheckBoxRenderer());
-        // Crear la paginación DESPUÉS de configurar el modelo definitivo.
-        // Si se crea antes, el sorter puede conservar el modelo vacío inicial.
+        configurarRenderizadoresListado();
         paginacionProductos = veterinaria.util.GestorTablas.paginar(
                 tableProductos, txtBusqueda,
                 new veterinaria.util.GestorTablas.Configuracion(
                         new int[]{2, 3}, new int[]{2, 3}, 15));
+        paginacionProductos.preservarRenderizadoresPersonalizados();
         paginacionProductos.activarBusquedaPorPrefijo();
-        panelPaginacionProductos.add(paginacionProductos.getControles(),
-                java.awt.BorderLayout.CENTER);
-        // La tabla de Productos usa filas uniformes: activar el paginador
-        // compartido una vez que Swing haya incorporado la vista al JScrollPane.
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            if (javax.swing.SwingUtilities.getAncestorOfClass(
-                    javax.swing.JViewport.class, tableProductos) != null) {
-                paginacionProductos.activarTamanoAdaptable();
-            }
+        panelPaginacionProductos.add(paginacionProductos.getControles(), BorderLayout.CENTER);
+        var alturas = new java.util.ArrayList<java.util.function.IntUnaryOperator>();
+        for (int col : new int[]{2, 3, 4, 5, 6, 7, 8, 9, 11, 12}) {
+            int vista = tableProductos.convertColumnIndexToView(col);
+            alturas.add(EstiloHibrido.envolverColumna(tableProductos, vista,
+                    col == 2 || col == 3 ? txtBusqueda : null));
+        }
+        paginacionProductos.activarFilasMultilinea(fila -> alturas.stream()
+                .mapToInt(h -> h.applyAsInt(fila)).max().orElse(tableProductos.getRowHeight()));
+        btnLimpiarBusqueda.addActionListener(e -> {
+            paginacionProductos.limpiarBusqueda();
+            txtBusqueda.requestFocusInWindow();
         });
-        txtBusqueda.setLayout(new java.awt.BorderLayout());
-        txtBusqueda.add(paginacionProductos.getBotonLimpiar(), java.awt.BorderLayout.EAST);
+        initListeners();
         paginacionProductos.actualizar();
+        SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
         instalarDeseleccionAlClicFuera(this);
         // Conservar los renderizadores existentes: ofrecer el contenido íntegro
         // al pasar el mouse por columnas que pueden exceder su ancho.
@@ -135,8 +153,9 @@ public class FormProducto extends javax.swing.JPanel {
         btnEliminar.setEnabled(false);
 
         // PDF
-        btnImprimir.setVisible(false);
+        btnImprimir.setEnabled(false);
         btnImprimirLista.addActionListener(evt -> btnImprimirListaActionPerformed(evt));
+        actualizarAccionesListado();
     }
 
     /**
@@ -639,7 +658,9 @@ public class FormProducto extends javax.swing.JPanel {
         btnNuevo.setEnabled(false);
         btnEditar.setEnabled(false);
         btnEliminar.setEnabled(false);
-        btnImprimir.setVisible(false);
+        btnImprimir.setEnabled(false);
+        btnPromocionar.setEnabled(false);
+        SwingUtilities.invokeLater(txtCodigo::requestFocusInWindow);
     }//GEN-LAST:event_btnNuevoActionPerformed
 
     private void btnEditarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEditarActionPerformed
@@ -665,7 +686,9 @@ public class FormProducto extends javax.swing.JPanel {
         btnNuevo.setEnabled(false);
         btnEditar.setEnabled(false);
         btnEliminar.setEnabled(false);
-        btnImprimir.setVisible(false);
+        btnImprimir.setEnabled(false);
+        btnPromocionar.setEnabled(false);
+        SwingUtilities.invokeLater(txtNombre::requestFocusInWindow);
     }//GEN-LAST:event_btnEditarActionPerformed
 
     private void btnEliminarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEliminarActionPerformed
@@ -688,16 +711,20 @@ public class FormProducto extends javax.swing.JPanel {
             return;
         }
 
-        if (!confirmarEliminacionProducto(seleccionado)) {
-            Application.actualizarEstadoUsuario("Eliminación cancelada");
+        boolean activar = "Inactivo".equalsIgnoreCase(seleccionado.getEstado());
+        String accion = activar ? "Reactivar" : "Desactivar";
+        if (JOptionPane.showConfirmDialog(this, accion + " el producto " + seleccionado.getNombre() + "?",
+                accion + " producto", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            Application.actualizarEstadoUsuario("Cambio de estado cancelado");
             return;
         }
-
-        // Delegamos la eliminación al método que interactúa con el controlador
-        if (eliminarProductoSeleccionado()) {
-            JOptionPane.showMessageDialog(null, "Producto eliminado con éxito", "Información", JOptionPane.INFORMATION_MESSAGE);
-            mostrarPanelLista();
-            return;
+        try {
+            if (operandoProducto.cambiarEstadoProducto(seleccionado.getIdProducto(), activar)) {
+                JOptionPane.showMessageDialog(this, activar ? "Producto reactivado." : "Producto desactivado.");
+                mostrarPanelLista();
+            }
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Productos", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnEliminarActionPerformed
     private void btnImprimirListaActionPerformed(java.awt.event.ActionEvent evt) {
@@ -761,10 +788,10 @@ public class FormProducto extends javax.swing.JPanel {
                 mostrarPanelLista();
 
                 // Restablecer estados de botones si tu lógica lo requiere
-                btnNuevo.setEnabled(true);
+                btnNuevo.setEnabled(permisoNuevo);
                 btnEditar.setEnabled(false);
                 btnEliminar.setEnabled(false);
-                btnImprimir.setVisible(false);
+                btnImprimir.setEnabled(false);
             } else {
                 JOptionPane.showMessageDialog(this, "No se pudo guardar el producto.", "Error", JOptionPane.ERROR_MESSAGE);
             }
@@ -1068,45 +1095,207 @@ public class FormProducto extends javax.swing.JPanel {
         proveedor = obtenerProveedorSeleccionado();
     }
 
+    /** Reorganiza solo la vista: conserva los componentes y los eventos originales. */
+    private void configurarVistaListado() {
+        lbProveedores.setText("Gestión de productos");
+        EstiloHibrido.tituloPrincipal(lbProveedores);
+        panelHadear.removeAll();
+        panelHadear.setLayout(new BorderLayout());
+        panelHadear.add(lbProveedores, BorderLayout.WEST);
+        panelHadear.setOpaque(false);
+
+        btnNuevo.setText("Nuevo producto");
+        btnImprimir.setText("Imprimir ficha");
+        btnImprimirLista.setText("Imprimir listado");
+        btnEliminar.setText("Desactivar");
+        btnGuardar.setText("Guardar");
+        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
+        EstiloHibrido.botonesSutiles(btnLimpiarBusqueda, btnLimpiarFiltros, btnLimpiar);
+        EstiloHibrido.botonesSecundarios(btnCancelar, btnPromocion);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
+        EstiloHibrido.iconosBoton("guardar_usuario.svg", btnGuardar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiarBusqueda, btnLimpiarFiltros, btnLimpiar);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar);
+        EstiloHibrido.estilizarAccionOperacion(btnEditar, "editar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnPromocionar, "editar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnEliminar, "desactivar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnImprimir, "imprimir_recibo.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnImprimirLista, "imprimir_recibo.svg");
+        EstiloHibrido.alturaAcciones(btnNuevo, btnEditar, btnPromocionar, btnEliminar,
+                btnImprimir, btnImprimirLista, btnLimpiarBusqueda, btnLimpiarFiltros,
+                btnGuardar, btnCancelar, btnLimpiar, btnPromocion);
+        txtBusqueda.putClientProperty("JTextField.placeholderText", "Código o nombre del producto");
+        panelBotones.removeAll();
+        panelBotones.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 8", "[grow,fill]"));
+        panelBotones.setOpaque(false);
+        JPanel busqueda = new JPanel(new MigLayout("insets 0, fillx, gapx 8", "[][0:pref,grow,fill][][]"));
+        busqueda.setOpaque(false);
+        lbUsuarioBusqueda.setText("Buscar producto:");
+        busqueda.add(lbUsuarioBusqueda);
+        busqueda.add(txtBusqueda, "growx, hmin 34, wmin 0");
+        busqueda.add(btnLimpiarBusqueda);
+        busqueda.add(btnNuevo);
+        panelBotones.add(busqueda, "growx");
+
+        JPanel filtros = new JPanel(new MigLayout("insets 0, fillx, gapx 8",
+                "[][90:150:180,fill][][100:180:240,fill][][120:pref,grow,fill][]"));
+        filtros.setOpaque(false);
+        filtros.add(new JLabel("Estado:"));
+        filtros.add(jcbEstadoProducto, "hmin 34");
+        filtros.add(new JLabel("Rubro:"));
+        filtros.add(filtroRubro, "hmin 34");
+        filtros.add(new JLabel("Proveedor:"));
+        filtros.add(filtroProveedor, "hmin 34, wmin 0");
+        filtros.add(btnLimpiarFiltros);
+        panelBotones.add(filtros, "growx");
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        for (JButton boton : new JButton[]{btnEditar, btnPromocionar, btnEliminar, btnImprimir, btnImprimirLista})
+            acciones.add(boton);
+        panelBotones.add(acciones, "growx");
+
+        jpListaProductos.removeAll();
+        jpListaProductos.setLayout(new BorderLayout(0, 8));
+        jpListaProductos.setOpaque(false);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        jpListaProductos.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
+        jpListaProductos.add(panelPaginacionProductos, BorderLayout.SOUTH);
+        panelPaginacionProductos.setOpaque(false);
+        removeAll();
+        setLayout(new MigLayout("insets 12 16, fill, wrap 1, gapy 10",
+                "[grow,fill]", "[][][grow,fill]"));
+        add(panelHadear, "growx, hidemode 3");
+        add(panelBotones, "growx, hidemode 3");
+        add(jpDatosProducto, "growx, aligny top, hidemode 3, cell 0 2");
+        add(jpListaProductos, "grow, hidemode 3, cell 0 2");
+        btnPromocionar.addActionListener(e -> promocionarSeleccionado());
+        btnLimpiarFiltros.addActionListener(e -> {
+            restableciendoFiltros = true;
+            try {
+                jcbEstadoProducto.setSelectedItem("Activos");
+                filtroRubro.setSelectedIndex(0);
+                filtroProveedor.setSelectedIndex(0);
+                if (paginacionProductos != null) paginacionProductos.limpiarBusqueda();
+            } finally { restableciendoFiltros = false; }
+            cargarProductosEnTabla();
+            txtBusqueda.requestFocusInWindow();
+        });
+    }
+
+    private void cargarFiltrosListado() {
+        filtroRubro.addItem("Todos los rubros");
+        List<String> rubros = rubroService.listarNombresActivos();
+        if (rubros != null) rubros.stream().filter(java.util.Objects::nonNull)
+                .map(String::trim).filter(v -> !v.isEmpty()).distinct()
+                .sorted(String.CASE_INSENSITIVE_ORDER).forEach(filtroRubro::addItem);
+        filtroProveedor.addItem(new ProveedorItem(null, "Todos los proveedores"));
+        filtroProveedor.addItem(new ProveedorItem(0, "Sin proveedor"));
+        for (Proveedor p : operandoProveedor.buscarTodosLosProveedores()) {
+            if (p.getIdProveedor() == null) continue;
+            String nombre = java.util.Objects.toString(p.getRazonSocial(), "").trim();
+            if (nombre.isEmpty()) nombre = "Proveedor " + p.getIdProveedor();
+            filtroProveedor.addItem(new ProveedorItem(p.getIdProveedor(), nombre));
+        }
+    }
+
+    private void configurarRenderizadoresListado() {
+        EstiloHibrido.tablaClientes(tableProductos, 10);
+        tableProductos.getColumnModel().getColumn(0).setCellRenderer(
+                new veterinaria.vista.table.TableGradientCheckBoxRenderer());
+        for (int col : new int[]{11, 12}) {
+            int vista = tableProductos.convertColumnIndexToView(col);
+            tableProductos.getColumnModel().getColumn(vista).setCellRenderer(
+                    new veterinaria.vista.table.TableGradientCell());
+        }
+    }
+
     private void distribuirColumnasProductos() {
-        javax.swing.table.TableColumnModel cm = tableProductos.getColumnModel();
-        // El modelo contiene 11 columnas; ID (modelo 1) permanece oculta.
-        if (cm.getColumnCount() != 11) return;
+        var cm = tableProductos.getColumnModel();
+        if (cm.getColumnCount() != 13) return;
         int disponible = scroll.getViewport().getExtentSize().width;
         if (disponible <= 0) return;
-
-        // Anchos proporcionales para las 10 columnas visibles, incluidos
-        // Stock y Estado. Se recalculan al cambiar el ancho del viewport.
-        int[] porcentajes = {9, 6, 15, 8, 25, 9, 9, 8, 5, 6};
-        int asignado = 0;
-        int visible = 0;
+        // ID oculto, columnas originales intactas y dos columnas de promoción.
+        int[] base = {96, 0, 65, 135, 82, 155, 93, 93, 65, 58, 76, 106, 110};
+        int total = java.util.Arrays.stream(base).sum();
+        int extra = Math.max(0, disponible - total);
         for (int i = 0; i < cm.getColumnCount(); i++) {
-            javax.swing.table.TableColumn columna = cm.getColumn(i);
-            if (columna.getModelIndex() == 1) {
-                columna.setMinWidth(0);
-                columna.setMaxWidth(0);
-                columna.setPreferredWidth(0);
-                columna.setWidth(0);
+            var columna = cm.getColumn(i);
+            int m = columna.getModelIndex();
+            if (m == 1) {
+                columna.setMinWidth(0); columna.setMaxWidth(0);
+                columna.setPreferredWidth(0); columna.setWidth(0);
                 continue;
             }
-            int ancho = visible == porcentajes.length - 1
-                    ? disponible - asignado
-                    : disponible * porcentajes[visible] / 100;
-            columna.setMinWidth(35);
+            int ancho = base[m] + (m == 3 ? extra / 3 : m == 5 ? extra - extra / 3 : 0);
+            columna.setMinWidth(base[m]);
             columna.setMaxWidth(Integer.MAX_VALUE);
             columna.setPreferredWidth(ancho);
             columna.setWidth(ancho);
-            asignado += ancho;
-            visible++;
         }
-        // Solo abreviamos encabezados visuales; los nombres del modelo
-        // permanecen intactos para búsquedas, reportes y lógica existente.
         cm.getColumn(8).setHeaderValue("Unidad");
         cm.getColumn(9).setHeaderValue("Stock");
         tableProductos.getTableHeader().repaint();
     }
 
+    private static String promocionListado(Producto p) {
+        if (!p.isPromocionActiva()) return p.getPromocionInicio() == null && p.getPromocionFin() == null
+                ? "Sin promoción" : "Desactivada";
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        String estado = p.getPromocionInicio() == null || p.getPromocionFin() == null
+                || p.getPromocionInicio().isAfter(p.getPromocionFin()) ? "Vigencia incompleta"
+                : hoy.isBefore(p.getPromocionInicio()) ? "Programada"
+                : hoy.isAfter(p.getPromocionFin()) ? "Vencida" : "Vigente";
+        return java.util.Objects.toString(p.getDescuento(), "0") + " % — " + estado;
+    }
+
+    private static String vigenciaListado(Producto p) {
+        if (p.getPromocionInicio() == null && p.getPromocionFin() == null) return "—";
+        var f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        return (p.getPromocionInicio() == null ? "Sin inicio" : p.getPromocionInicio().format(f))
+                + " al " + (p.getPromocionFin() == null ? "Sin fin" : p.getPromocionFin().format(f));
+    }
+
+    private void promocionarSeleccionado() {
+        if (sesion == null || !sesion.puede("FormProducto.EDITAR") || !sesion.puede("FormProducto.GUARDAR")) return;
+        Producto seleccionado = obtenerProductoSeleccionadoDesdeTabla();
+        if (seleccionado == null) return;
+        JCheckBox activar = new JCheckBox("Aplicar automáticamente en Caja", seleccionado.isPromocionActiva());
+        JTextField descuento = new JTextField(java.util.Objects.toString(seleccionado.getDescuento(), ""), 10);
+        com.toedter.calendar.JDateChooser desde = new com.toedter.calendar.JDateChooser();
+        com.toedter.calendar.JDateChooser hasta = new com.toedter.calendar.JDateChooser();
+        desde.setDateFormatString("dd/MM/yyyy"); hasta.setDateFormatString("dd/MM/yyyy");
+        var zona = java.time.ZoneId.systemDefault();
+        if (seleccionado.getPromocionInicio() != null)
+            desde.setDate(java.util.Date.from(seleccionado.getPromocionInicio().atStartOfDay(zona).toInstant()));
+        if (seleccionado.getPromocionFin() != null)
+            hasta.setDate(java.util.Date.from(seleccionado.getPromocionFin().atStartOfDay(zona).toInstant()));
+        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(desde);
+        veterinaria.util.ui.DateChooserThemeSupport.estiloInforme(hasta);
+        JPanel panel = new JPanel(new MigLayout("insets 8, fillx, wrap 2, gapy 12", "[][160:230,grow,fill]"));
+        panel.add(new JLabel(seleccionado.getNombre()), "span, wrap");
+        panel.add(activar, "span, wrap");
+        panel.add(new JLabel("Descuento (%):")); panel.add(descuento, "hmin 34");
+        panel.add(new JLabel("Desde:")); panel.add(desde, "hmin 34");
+        panel.add(new JLabel("Hasta:")); panel.add(hasta, "hmin 34");
+        while (JOptionPane.showConfirmDialog(this, panel, "Promoción del producto",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+            try {
+                java.time.LocalDate i = desde.getDate() == null ? null : desde.getDate().toInstant().atZone(zona).toLocalDate();
+                java.time.LocalDate f = hasta.getDate() == null ? null : hasta.getDate().toInstant().atZone(zona).toLocalDate();
+                if (operandoProducto.actualizarPromocion(seleccionado.getIdProducto(), descuento.getText(),
+                        activar.isSelected(), i, f)) {
+                    cargarProductosEnTabla();
+                    JOptionPane.showMessageDialog(this, "Promoción actualizada correctamente.");
+                    return;
+                }
+            } catch (RuntimeException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Promoción", JOptionPane.WARNING_MESSAGE);
+            }
+        }
+    }
+
     private void cargarProductosEnTabla() {
+        if (restableciendoFiltros) return;
         String filtroEstado = obtenerFiltroEstadoProductoSeleccionado();
         List<Producto> productos;
 
@@ -1116,6 +1305,16 @@ public class FormProducto extends javax.swing.JPanel {
             productos = operandoProducto.buscarProductosPorEstado(filtroEstado);
         }
 
+        if (filtroRubro.getSelectedIndex() > 0) {
+            String rubro = (String) filtroRubro.getSelectedItem();
+            productos = productos.stream().filter(p -> p.getRubro() != null && p.getRubro().trim().equalsIgnoreCase(rubro)).toList();
+        }
+        ProveedorItem filtro = (ProveedorItem) filtroProveedor.getSelectedItem();
+        if (filtro != null && filtro.getIdProveedor() != null) {
+            Integer id = filtro.getIdProveedor();
+            productos = productos.stream().filter(p -> id == 0 ? p.getProveedor() == null
+                    : p.getProveedor() != null && id.equals(p.getProveedor().getIdProveedor())).toList();
+        }
         // Configuración del formateador numérico para Argentina ($ 2.000,00)
         java.text.DecimalFormatSymbols simbolos = new java.text.DecimalFormatSymbols(new java.util.Locale("es", "AR"));
         simbolos.setGroupingSeparator('.');
@@ -1130,7 +1329,7 @@ public class FormProducto extends javax.swing.JPanel {
         // Lo ideal es que modeloProductos sea un atributo de tu clase FormProducto.
         if (modeloProductos == null) {
             String[] columnas = {
-                "Seleccionar", "ID", "Código", "Nombre", "Rubro", "Descripción", "Precio Costo", "Precio Venta", "Unidad de Medida", "Stock Actual", "Estado"
+                "Seleccionar", "ID", "Código", "Nombre", "Rubro", "Descripción", "Precio Costo", "Precio Venta", "Unidad de Medida", "Stock Actual", "Estado", "Promoción", "Vigencia"
             };
 
             modeloProductos = operarTablas.configurarTablaGenerica(tableProductos, columnas, (productoBucle, columnIndex) -> {
@@ -1184,6 +1383,10 @@ public class FormProducto extends javax.swing.JPanel {
                         return stockMostrar;
                     case 10:
                         return productoBucle.getEstado();
+                    case 11:
+                        return promocionListado(productoBucle);
+                    case 12:
+                        return vigenciaListado(productoBucle);
                     default:
                         return null;
                 }
@@ -1203,8 +1406,9 @@ public class FormProducto extends javax.swing.JPanel {
 
         btnEditar.setEnabled(false);
         btnEliminar.setEnabled(false);
-        btnImprimir.setVisible(false);
+        btnImprimir.setEnabled(false);
         actualizarTabla();
+        actualizarAccionesListado();
     }
 
     private void actualizarTabla() {
@@ -1229,7 +1433,7 @@ public class FormProducto extends javax.swing.JPanel {
         txtStockMinimo.setText("0");
         proveedor = new Proveedor();
         producto = new Producto();
-        btnImprimir.setVisible(false);
+        btnImprimir.setEnabled(false);
         tableProductos.clearSelection();
         cargarCombosBoxs();
     }
@@ -1411,33 +1615,41 @@ public class FormProducto extends javax.swing.JPanel {
         veterinaria.util.GestorTablas.limpiarSeleccion(tableProductos);
         btnEditar.setEnabled(false);
         btnEliminar.setEnabled(false);
-        btnImprimir.setVisible(false);
+        btnImprimir.setEnabled(false);
+        btnPromocionar.setEnabled(false);
+    }
+
+    private void actualizarAccionesListado() {
+        boolean seleccion = veterinaria.util.GestorTablas.haySeleccion(tableProductos);
+        int fila = tableProductos.getSelectedRow();
+        boolean inactivo = fila >= 0 && "Inactivo".equalsIgnoreCase(
+                java.util.Objects.toString(tableProductos.getModel().getValueAt(tableProductos.convertRowIndexToModel(fila), 10), ""));
+        btnEliminar.setText(inactivo ? "Reactivar" : "Desactivar");
+        btnEditar.setEnabled(seleccion && permisoEditar);
+        btnEliminar.setEnabled(seleccion && permisoEliminar);
+        btnPromocionar.setEnabled(seleccion && permisoEditar && permisoGuardar);
+        btnImprimir.setEnabled(seleccion && permisoImprimir);
     }
 
     private void initListeners() {
-        veterinaria.util.GestorTablas.instalarSeleccion(tableProductos, () -> {
-            boolean seleccion = veterinaria.util.GestorTablas.haySeleccion(tableProductos);
-            btnEditar.setEnabled(seleccion);
-            btnEliminar.setEnabled(seleccion);
-            btnImprimir.setVisible(seleccion);
-        });
-
+        veterinaria.util.GestorTablas.instalarSeleccion(tableProductos, this::actualizarAccionesListado);
         jcbEstadoProducto.addActionListener(evt -> cargarProductosEnTabla());
-
-        // El filtro global y el resaltado son responsabilidad de PaginacionTablas.
-        // No instalar un segundo TableRowSorter que anule la paginación.
+        filtroRubro.addActionListener(evt -> cargarProductosEnTabla());
+        filtroProveedor.addActionListener(evt -> cargarProductosEnTabla());
     }
 
     private void mostrarPanelLista() {
         jpDatosProducto.setVisible(false);
         jpListaProductos.setVisible(true);
         panelBotones.setVisible(true);
-        btnNuevo.setEnabled(true);
+        btnNuevo.setEnabled(permisoNuevo);
         btnEditar.setEnabled(false);
         btnEliminar.setEnabled(false);
-        btnImprimir.setVisible(false);
+        btnImprimir.setEnabled(false);
         limpiarCamposFormulario();
         cargarProductosEnTabla();
+        revalidate(); repaint();
+        SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
