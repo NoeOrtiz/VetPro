@@ -46,6 +46,10 @@ public class FormProducto extends javax.swing.JPanel {
     private final JButton btnLimpiarFiltros = new JButton("Limpiar filtros");
     private final JButton btnPromocionar = new JButton("Promocionar");
     private boolean restableciendoFiltros;
+    private final veterinaria.vista.componentes.SelectorTitularInforme selectorProveedorEditor =
+            veterinaria.vista.componentes.SelectorTitularInforme.proveedorProducto();
+    private JScrollPane scrollEditorProducto;
+    private boolean editandoProducto;
     private boolean permisoNuevo, permisoEditar, permisoEliminar, permisoImprimir, permisoGuardar;
     private boolean promocionActivaFormulario;
     private java.time.LocalDate promocionInicioFormulario;
@@ -75,6 +79,7 @@ public class FormProducto extends javax.swing.JPanel {
             jcbIva.setToolTipText(valor == null ? "Seleccione IVA" : valor.toString());
         });
         configurarVistaListado();
+        configurarEditorProducto();
         PermisoUI.aplicar(this);
         permisoNuevo = btnNuevo.isEnabled();
         permisoEditar = btnEditar.isEnabled();
@@ -656,7 +661,9 @@ public class FormProducto extends javax.swing.JPanel {
 
     private void btnNuevoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNuevoActionPerformed
         Application.actualizarEstadoUsuario("CreandoProducto");
+        editandoProducto = false;
         limpiarCamposFormulario();
+        presentarEditorProducto();
         txtCodigo.setEnabled(true);
         jpDatosProducto.setVisible(true);
         jpListaProductos.setVisible(false);
@@ -686,6 +693,8 @@ public class FormProducto extends javax.swing.JPanel {
         }
 
         Application.actualizarEstadoUsuario("EditandoProducto");
+        editandoProducto = true;
+        presentarEditorProducto();
         jpDatosProducto.setVisible(true);
         jpListaProductos.setVisible(false);
         panelBotones.setVisible(false);
@@ -814,7 +823,13 @@ public class FormProducto extends javax.swing.JPanel {
     }//GEN-LAST:event_btnCancelarActionPerformed
 
     private void btnLimpiarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarActionPerformed
-        limpiarCamposFormulario();
+        if (editandoProducto && producto != null && producto.getIdProducto() != null) {
+            cargarDatosEditor(producto);
+            SwingUtilities.invokeLater(txtNombre::requestFocusInWindow);
+        } else {
+            limpiarCamposFormulario();
+            SwingUtilities.invokeLater(txtCodigo::requestFocusInWindow);
+        }
     }//GEN-LAST:event_btnLimpiarActionPerformed
 
     private void txtDescuentoKeyTyped(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_txtDescuentoKeyTyped
@@ -991,7 +1006,11 @@ public class FormProducto extends javax.swing.JPanel {
             return false;
         }
 
-        // Asignación de campos al formulario...
+        cargarDatosEditor(producto);
+        return true;
+    }
+
+    private void cargarDatosEditor(Producto producto) {
         proveedor = producto.getProveedor();
         txtCodigo.setText(producto.getCodigo());
         txtCodigo.setEnabled(false);
@@ -1012,8 +1031,7 @@ public class FormProducto extends javax.swing.JPanel {
         jcbEstado.setSelectedItem(producto.getEstado());
         txtStockInicial.setText(String.valueOf(producto.getStock() != null ? producto.getStock() : 0));
         txtStockMinimo.setText(String.valueOf(producto.getStockMinimo() != null ? producto.getStockMinimo() : 0));
-
-        return true;
+        txtDescuento.putClientProperty("JComponent.outline", promocionActivaFormulario ? "warning" : null);
     }
 
     private Double parseDoublePrecio(String raw) {
@@ -1097,10 +1115,13 @@ public class FormProducto extends javax.swing.JPanel {
             jcbProveedor.addItem(proveedorItem);
         }
         jcbProveedor.addActionListener(proveedorComboActionListener);
+        jcbEstado.setSelectedItem(TEXT_ESTADO_ACTIVO);
+        selectorProveedorEditor.mostrarProveedor(null, "");
     }
 
     private void onProveedorSeleccionado() {
         proveedor = obtenerProveedorSeleccionado();
+        reflejarProveedorEditor();
     }
 
     /** Reorganiza solo la vista: conserva los componentes y los eventos originales. */
@@ -1182,7 +1203,7 @@ public class FormProducto extends javax.swing.JPanel {
                 "[grow,fill]", "[][][grow,fill]"));
         add(panelHadear, "growx, hidemode 3");
         add(panelBotones, "growx, hidemode 3");
-        add(jpDatosProducto, "growx, aligny top, hidemode 3, cell 0 2");
+        add(jpDatosProducto, "grow, hidemode 3, cell 0 2");
         add(jpListaProductos, "grow, hidemode 3, cell 0 2");
         btnPromocionar.addActionListener(e -> promocionarSeleccionado());
         btnLimpiarBusqueda.setToolTipText("Borrar la búsqueda sin cambiar los filtros");
@@ -1197,6 +1218,128 @@ public class FormProducto extends javax.swing.JPanel {
             cargarProductosEnTabla();
             txtBusqueda.requestFocusInWindow();
         });
+    }
+
+    /** Editor de dos columnas y tarjetas, sin alterar las acciones de guardado. */
+    private void configurarEditorProducto() {
+        jpDatosProducto.removeAll();
+        jpDatosProducto.setLayout(new BorderLayout());
+        jpDatosProducto.setMinimumSize(new java.awt.Dimension(0, 0));
+        jpDatosProducto.setOpaque(false);
+        JPanel contenido = new JPanel(new MigLayout("insets 0 0 8 0, fillx, wrap 1, gapy 10", "[0:pref,grow,fill]"));
+        contenido.setOpaque(false);
+        lbCodigo.setText("Código: *");
+        lbNombre.setText("Nombre: *");
+        lbEstado.setText("Estado: *");
+        lbRubro.setText("Rubro: *");
+        lbUnidadDeMedida.setText("Unidad de medida:");
+        lbDescripcion.setText("Descripción breve:");
+        lbPrecios.setText("Precio de costo: *");
+        lbIva.setText("IVA: *");
+        lbDescuento.setText("Descuento (%):");
+        lbProveedor.setText("Proveedor: *");
+        lbCodigo1.setText("Stock inicial: *");
+        lbCodigo2.setText("Stock mínimo: *");
+
+        JPanel identificacion = tarjetaEditor("Datos del producto");
+        agregarCampoEditor(identificacion, lbCodigo, txtCodigo);
+        agregarCampoEditor(identificacion, lbNombre, txtNombre);
+        agregarCampoEditor(identificacion, lbEstado, jcbEstado);
+        agregarCampoEditor(identificacion, lbRubro, jcbRubro);
+        agregarCampoEditor(identificacion, lbUnidadDeMedida, jcbUMedida);
+        agregarCampoEditor(identificacion, lbDescripcion, txtDescripcion);
+        contenido.add(identificacion, "growx");
+
+        JPanel comercial = tarjetaEditor("Precio y proveedor");
+        agregarCampoEditor(comercial, lbPrecios, txtPrecio);
+        agregarCampoEditor(comercial, lbIva, jcbIva);
+        agregarCampoEditor(comercial, lbDescuento, txtDescuento);
+        JPanel promocion = new JPanel(new MigLayout("insets 0, fillx", "[grow]"));
+        promocion.setOpaque(false);
+        EstiloHibrido.estilizarAccionOperacion(btnPromocion, "promocion_producto.svg");
+        btnPromocion.setText("Configurar promoción");
+        dimensionAccionProducto(btnPromocion);
+        promocion.add(btnPromocion, "alignx left");
+        agregarCampoEditor(comercial, new JLabel("Promoción:"), promocion);
+        JPanel celdaProveedor = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 3", "[0:pref,grow,fill]"));
+        celdaProveedor.setOpaque(false);
+        celdaProveedor.add(lbProveedor);
+        celdaProveedor.add(selectorProveedorEditor, "growx, wmin 0");
+        comercial.add(celdaProveedor, "span 2, growx");
+        selectorProveedorEditor.addPropertyChangeListener("titular", e -> {
+            Integer id = selectorProveedorEditor.idSeleccionado();
+            seleccionarProveedorEnCombo(id);
+            reflejarProveedorEditor();
+        });
+        contenido.add(comercial, "growx");
+
+        JPanel inventario = tarjetaEditor("Inventario");
+        agregarCampoEditor(inventario, lbCodigo1, txtStockInicial);
+        agregarCampoEditor(inventario, lbCodigo2, txtStockMinimo);
+        contenido.add(inventario, "growx");
+
+        btnLimpiar.setText("Limpiar campos");
+        EstiloHibrido.botonesSutiles(btnLimpiar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
+        EstiloHibrido.estilizarAccionOperacion(btnCancelar, "cancelar_usuario.svg");
+        EstiloHibrido.botonesPrimarios(btnGuardar);
+        dimensionAccionProducto(btnLimpiar);
+        dimensionAccionProducto(btnCancelar);
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.add(btnLimpiar);
+        acciones.add(btnCancelar);
+        acciones.add(btnGuardar);
+        contenido.add(acciones, "growx");
+        // En pantallas de menor altura, desplazar el formulario completo.
+        JPanel superior = new JPanel(new BorderLayout());
+        superior.setOpaque(false);
+        superior.add(contenido, BorderLayout.NORTH);
+        scrollEditorProducto = new JScrollPane(superior);
+        scrollEditorProducto.setBorder(BorderFactory.createEmptyBorder());
+        scrollEditorProducto.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollEditorProducto.getVerticalScrollBar().setUnitIncrement(24);
+        jpDatosProducto.add(scrollEditorProducto, BorderLayout.CENTER);
+    }
+
+    private static JPanel tarjetaEditor(String titulo) {
+        JPanel tarjeta = new JPanel(new MigLayout("insets 12 16, fillx, wrap 2, gapx 14, gapy 8",
+                "[0:pref,grow,fill,sg editor][0:pref,grow,fill,sg editor]"));
+        tarjeta.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel encabezado = new JLabel(titulo);
+        encabezado.putClientProperty("FlatLaf.styleClass", "seccion");
+        tarjeta.add(encabezado, "span 2, growx, wrap");
+        return tarjeta;
+    }
+
+    private static void agregarCampoEditor(JPanel tarjeta, JLabel rotulo, JComponent entrada) {
+        JPanel celda = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 3", "[0:pref,grow,fill]"));
+        celda.setOpaque(false);
+        rotulo.setLabelFor(entrada);
+        celda.add(rotulo);
+        entrada.setMinimumSize(new java.awt.Dimension(0, 0));
+        celda.add(entrada, "growx, h 34!, wmin 0");
+        tarjeta.add(celda, "growx, wmin 0");
+    }
+
+    private void presentarEditorProducto() {
+        lbProveedores.setText(editandoProducto ? "Editar producto" : "Nuevo producto");
+        btnGuardar.setText(editandoProducto ? "Guardar cambios" : "Crear producto");
+        EstiloHibrido.iconosBoton(editandoProducto ? "guardar_usuario.svg" : "nuevo_usuario.svg", btnGuardar);
+        dimensionAccionProducto(btnGuardar);
+        btnLimpiar.setText(editandoProducto ? "Restablecer campos" : "Limpiar campos");
+        dimensionAccionProducto(btnLimpiar);
+        btnPromocion.setEnabled(permisoGuardar);
+        lbCodigo1.setText(editandoProducto ? "Stock actual:" : "Stock inicial: *");
+        reflejarProveedorEditor();
+        if (scrollEditorProducto != null) scrollEditorProducto.getVerticalScrollBar().setValue(0);
+        revalidate();
+        repaint();
+    }
+
+    private void reflejarProveedorEditor() {
+        ProveedorItem item = (ProveedorItem) jcbProveedor.getSelectedItem();
+        selectorProveedorEditor.mostrarProveedor(item == null ? null : item.getIdProveedor(),
+                item == null ? "" : item.toString());
     }
 
     private void dimensionAccionProducto(JButton boton) {
@@ -1693,6 +1836,8 @@ public class FormProducto extends javax.swing.JPanel {
     }
 
     private void mostrarPanelLista() {
+        editandoProducto = false;
+        lbProveedores.setText("Gestión de productos");
         jpDatosProducto.setVisible(false);
         jpListaProductos.setVisible(true);
         panelBotones.setVisible(true);
