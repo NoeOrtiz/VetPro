@@ -1,15 +1,21 @@
 package veterinaria.vista;
 
-import veterinaria.util.ui.TableLayoutSupport;
 import veterinaria.util.ui.EstiloHibrido;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
-import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.swing.BorderFactory;
+import javax.swing.JComboBox;
+import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.event.ListSelectionEvent;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import veterinaria.controlador.ProveedorControlador;
@@ -20,7 +26,11 @@ import veterinaria.persistencia.PersonaDAO;
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.core.ReporteService;
+import net.miginfocom.swing.MigLayout;
+import veterinaria.util.GestorTablas;
 import veterinaria.util.ManejoTablas;
+import veterinaria.util.PaginacionTablas;
+import veterinaria.vista.table.TableGradientCheckBoxRenderer;
 import veterinaria.util.SesionUsuario;
 import veterinaria.vista.application.Application;
 import veterinaria.util.Validaciones;
@@ -33,6 +43,12 @@ public class FormProveedores extends javax.swing.JPanel {
     private final Validaciones validar = new Validaciones();
     private boolean cuitListenerConfigurado = false;
     private final ManejoTablas operarTabla = new ManejoTablas();
+    private final JComboBox<String> filtroEstado = new JComboBox<>(new String[]{"Todos", "Activo", "Inactivo"});
+    private final JButton limpiarBusqueda = new JButton("Limpiar");
+    private PaginacionTablas paginas;
+    private boolean permisoEditar;
+    private boolean permisoEstado;
+    private boolean permisoFicha;
     private Proveedor proveedor = new Proveedor();
     private Persona personaProveedor = new Persona();
     private SesionUsuario sesion = Application.getSesionUsuario();
@@ -42,6 +58,11 @@ public class FormProveedores extends javax.swing.JPanel {
         initComponents();
         configurarPresentacion();
         PermisoUI.aplicar(this);
+        permisoEditar = btnEditar.isEnabled();
+        permisoEstado = btnEliminar.isVisible();
+        permisoFicha = btnImprimir.isEnabled();
+        operarTabla.asegurarSeleccionUnica(tableProveedores);
+        GestorTablas.instalarSeleccion(tableProveedores, this::actualizarAccionesSegunSeleccion);
         initListeners();
 
         // Evitar duplicar KeyListeners sobre CUIT (se llamaba en Nuevo/Editar)
@@ -53,15 +74,15 @@ public class FormProveedores extends javax.swing.JPanel {
         btnEliminar.setEnabled(false);
         cargarProveedoresEnTabla();
 
-        // PDF
-        btnImprimir.setVisible(false); // solo visible si hay un registro seleccionado
         btnImprimirLista.addActionListener(evt -> imprimirListaProveedores());
-        btnBuscar.addActionListener(evt -> ejecutarBusqueda());
-
-        List<Integer> columnasObjetivo = Arrays.asList(1, 2, 3, 7, 8);
-        operarTabla.aplicarFiltroYResaltado(tableProveedores, txtBusqueda, columnasObjetivo);
-        /*List<Integer> indicesColumnasConTooltip = Arrays.asList(2, 3, 5, 6);
-        operarTabla.mouseTooltipText(tableProveedores, indicesColumnasConTooltip);*/
+        limpiarBusqueda.addActionListener(evt -> {
+            paginas.limpiarBusqueda();
+            filtroEstado.setSelectedIndex(0);
+            txtBusqueda.requestFocusInWindow();
+        });
+        filtroEstado.addActionListener(evt -> actualizarFiltroEstado());
+        actualizarAccionesSegunSeleccion();
+        SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
     }
 
     private void asegurarValidacionCUIT() {
@@ -79,26 +100,108 @@ public class FormProveedores extends javax.swing.JPanel {
         lbProveedores.setText("Gestión de proveedores");
         EstiloHibrido.tituloPrincipal(lbProveedores);
         EstiloHibrido.titulos(lbDatosPersonales, lbDatosPersonales1, lbListProv);
-        lbUsuarioBusqueda.setText("Buscar proveedor");
         lbDatosPersonales.setText("Datos de contacto");
         lbDatosPersonales1.setText("Datos del proveedor");
         lbListProv.setText("Proveedores registrados");
-        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar, btnBuscar);
-        EstiloHibrido.botonesSecundarios(btnEditar, btnCancelar, btnImprimir, btnImprimirLista);
-        EstiloHibrido.botonesPeligro(btnEliminar);
-        EstiloHibrido.botonesSutiles(btnLimpiar);
-        EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
-        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
+        lbUsuarioBusqueda.setText("Buscar proveedor:");
+        txtBusqueda.putClientProperty("JTextField.placeholderText", "Razón social, CUIT, rubro o datos de contacto");
+
+        btnNuevo.setText("Nuevo proveedor");
+        btnImprimir.setText("Imprimir ficha");
+        btnImprimirLista.setText("Imprimir listado");
+        btnEliminar.setText("Desactivar");
+        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
         EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
-        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
-        EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimir, btnImprimirLista);
-        EstiloHibrido.alturaAcciones(btnNuevo, btnGuardar);
-        EstiloHibrido.alturaAcciones(btnEditar, btnCancelar, btnImprimir, btnImprimirLista);
-        EstiloHibrido.alturaAcciones(btnEliminar);
-        EstiloHibrido.alturaAcciones(btnBuscar);
-        EstiloHibrido.alturaAcciones(btnLimpiar);
-        tableProveedores.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
-        TableLayoutSupport.prepare(this);
+        EstiloHibrido.botonesSecundarios(btnCancelar);
+        EstiloHibrido.estilizarAccionOperacion(btnEditar, "editar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnEliminar, "desactivar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnImprimir, "imprimir_recibo.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnImprimirLista, "imprimir_recibo.svg");
+        EstiloHibrido.botonesSutiles(limpiarBusqueda, btnLimpiar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiarBusqueda, btnLimpiar);
+        for (JButton boton : new JButton[]{btnNuevo, btnEditar, btnEliminar, btnImprimir,
+                btnImprimirLista, limpiarBusqueda, btnGuardar, btnCancelar, btnLimpiar}) {
+            boton.setPreferredSize(null);
+            boton.setMinimumSize(null);
+            boton.setMaximumSize(null);
+            EstiloHibrido.alturaAcciones(boton);
+        }
+
+        panelHadear.removeAll();
+        panelHadear.setLayout(new BorderLayout());
+        panelHadear.add(lbProveedores, BorderLayout.WEST);
+
+        panelBotones.removeAll();
+        panelBotones.setLayout(new MigLayout("insets 0, fillx, hidemode 3",
+                "[][0:pref,grow,fill][][][100:125:150,fill][]"));
+        panelBotones.add(lbUsuarioBusqueda);
+        panelBotones.add(txtBusqueda, "h 34!");
+        panelBotones.add(limpiarBusqueda);
+        panelBotones.add(new JLabel("Estado:"));
+        panelBotones.add(filtroEstado, "h 34!");
+        panelBotones.add(btnNuevo);
+
+        tableProveedores.setPreferredSize(null);
+        tableProveedores.setMinimumSize(null);
+        tableProveedores.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        EstiloHibrido.tablaClientes(tableProveedores, 9);
+        var columnas = tableProveedores.getColumnModel();
+        columnas.getColumn(0).setCellRenderer(new TableGradientCheckBoxRenderer());
+        columnas.getColumn(2).setHeaderValue("Razón social");
+        columnas.getColumn(6).setHeaderValue("Domicilio comercial");
+        columnas.getColumn(7).setHeaderValue("Correo");
+        int[] anchos = {88, 63, 170, 96, 126, 95, 160, 145, 105, 83};
+        for (int i = 0; i < anchos.length; i++) {
+            columnas.getColumn(i).setPreferredWidth(anchos[i]);
+        }
+        columnas.getColumn(0).setMinWidth(tableProveedores.getTableHeader()
+                .getFontMetrics(tableProveedores.getTableHeader().getFont()).stringWidth("Seleccionar") + 20);
+        columnas.getColumn(9).setMinWidth(72);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll.setWheelScrollingEnabled(false);
+
+        paginas = new PaginacionTablas(tableProveedores, txtBusqueda, 15, 1, 2, 3, 4, 5, 6, 7, 8);
+        paginas.preservarRenderizadoresPersonalizados();
+        paginas.activarOrdenGlobal();
+        if (tableProveedores.getRowSorter() instanceof javax.swing.table.TableRowSorter<?> ordenador) {
+            ordenador.setSortable(0, false);
+        }
+        paginas.activarTamanoAdaptable();
+
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.add(btnEditar);
+        acciones.add(btnEliminar);
+        acciones.add(btnImprimir);
+        acciones.add(btnImprimirLista);
+        JPanel cabeceraListado = new JPanel(new BorderLayout(8, 0));
+        cabeceraListado.setOpaque(false);
+        cabeceraListado.add(lbListProv, BorderLayout.WEST);
+        cabeceraListado.add(acciones, BorderLayout.CENTER);
+        jpListaProveedores.removeAll();
+        jpListaProveedores.setLayout(new BorderLayout(0, 6));
+        jpListaProveedores.add(cabeceraListado, BorderLayout.NORTH);
+        jpListaProveedores.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
+        jpListaProveedores.add(paginas.getControles(), BorderLayout.SOUTH);
+
+        JPanel superior = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 8, hidemode 3", "[grow,fill]"));
+        superior.setOpaque(false);
+        removeAll();
+        superior.add(panelHadear);
+        superior.add(panelBotones);
+        superior.add(jpDatosPersonales);
+        superior.add(jpDatosProveedor);
+        setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
+        setLayout(new BorderLayout(0, 8));
+        add(superior, BorderLayout.NORTH);
+        add(jpListaProveedores, BorderLayout.CENTER);
+    }
+
+    private void actualizarFiltroEstado() {
+        String estado = (String) filtroEstado.getSelectedItem();
+        paginas.establecerFiltroAdicional(fila -> "Todos".equals(estado)
+                || estado.equalsIgnoreCase(String.valueOf(tableProveedores.getModel().getValueAt(fila, 9)).trim()));
+        actualizarAccionesSegunSeleccion();
     }
 
     @SuppressWarnings("unchecked")
@@ -586,20 +689,6 @@ public class FormProveedores extends javax.swing.JPanel {
     }// </editor-fold>//GEN-END:initComponents
 
     private void initListeners() {
-        // AUTO-SELECCION AL CLICKEAR FILA + visibilidad de botón imprimir
-        tableProveedores.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                seleccionarFilaDesdeClick(evt);
-            }
-        });
-
-        tableProveedores.getSelectionModel().addListSelectionListener((ListSelectionEvent e) -> {
-            if (!e.getValueIsAdjusting()) {
-                actualizarAccionesSegunSeleccion();
-            }
-        });
-
         txtApellido.addFocusListener(new FocusListener() {
             @Override
             public void focusGained(FocusEvent e) {
@@ -628,17 +717,18 @@ public class FormProveedores extends javax.swing.JPanel {
         });
     }
 
-    private void ejecutarBusqueda() {
-        txtBusqueda.requestFocusInWindow();
-        txtBusqueda.selectAll();
-        actualizarAccionesSegunSeleccion();
+    private void actualizarAccionesSegunSeleccion() {
+        int fila = operarTabla.comprobarElementoSeleccionado(tableProveedores);
+        boolean seleccion = fila >= 0 && jpListaProveedores.isVisible();
+        btnEditar.setEnabled(seleccion && permisoEditar);
+        btnEliminar.setEnabled(seleccion && permisoEstado);
+        btnEliminar.setText(seleccion && esInactivo(tableProveedores.getValueAt(fila, 9))
+                ? "Reactivar" : "Desactivar");
+        btnImprimir.setEnabled(seleccion && permisoFicha);
     }
 
-    private void actualizarAccionesSegunSeleccion() {
-        boolean haySeleccion = (operarTabla.comprobarElementoSeleccionado(tableProveedores) != -1);
-        btnEditar.setEnabled(haySeleccion);
-        btnEliminar.setEnabled(haySeleccion);
-        btnImprimir.setVisible(haySeleccion);
+    private boolean esInactivo(Object estado) {
+        return "Inactivo".equalsIgnoreCase(String.valueOf(estado).trim());
     }
 
     private String safeTrim(String value) {
@@ -729,50 +819,6 @@ public class FormProveedores extends javax.swing.JPanel {
     }
 
     // -------------------- Impresión PDF --------------------
-    private void actualizarBotonImprimir() {
-        boolean haySeleccion = (operarTabla.comprobarElementoSeleccionado(tableProveedores) != -1);
-        btnImprimir.setVisible(haySeleccion);
-    }
-
-    /**
-     * Al hacer click en una fila (fuera del checkbox), marca automáticamente el
-     * checkbox de esa fila y desmarca el resto.
-     */
-    private void seleccionarFilaDesdeClick(java.awt.event.MouseEvent evt) {
-        if (evt == null) {
-            return;
-        }
-
-        int viewRow = tableProveedores.rowAtPoint(evt.getPoint());
-        int viewCol = tableProveedores.columnAtPoint(evt.getPoint());
-        if (viewRow < 0) {
-            return;
-        }
-
-        // Selección visual
-        try {
-            tableProveedores.setRowSelectionInterval(viewRow, viewRow);
-        } catch (Exception ignore) {
-        }
-
-        // Si clickea el checkbox, permitimos toggle natural
-        if (viewCol == 0) {
-            SwingUtilities.invokeLater(this::actualizarBotonImprimir);
-            return;
-        }
-
-        try {
-            for (int i = 0; i < tableProveedores.getRowCount(); i++) {
-                if (i != viewRow && Boolean.TRUE.equals(tableProveedores.getValueAt(i, 0))) {
-                    tableProveedores.setValueAt(false, i, 0);
-                }
-            }
-            tableProveedores.setValueAt(true, viewRow, 0);
-        } catch (Exception ignore) {
-        }
-
-        SwingUtilities.invokeLater(this::actualizarBotonImprimir);
-    }
     private void btnNuevoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNuevoActionPerformed
         Application.actualizarEstadoUsuario("CreandoProveedor");
         asegurarValidacionCUIT();
@@ -812,51 +858,33 @@ public class FormProveedores extends javax.swing.JPanel {
         btnNuevo.setEnabled(false);
         btnEditar.setEnabled(false);
         btnEliminar.setEnabled(false);
-        btnImprimir.setVisible(false);
+        btnImprimir.setEnabled(false);
 }//GEN-LAST:event_btnEditarActionPerformed
 
 
     private void btnEliminarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEliminarActionPerformed
-        Integer selectedRow = operarTabla.comprobarElementoSeleccionado(tableProveedores);
-
-        String perm = "FormProveedores.ELIMINAR";
-        if (sesion == null || !sesion.puede(perm)) {
-            JOptionPane.showMessageDialog(
-                    null,
-                    "No tienes permisos suficientes para eliminar proveedores.",
-                    "Acceso restringido",
-                    JOptionPane.WARNING_MESSAGE
-            );
+        if (sesion == null || !sesion.puede("FormProveedores.ELIMINAR")) {
+            JOptionPane.showMessageDialog(this, "No tenés permiso para cambiar el estado de proveedores.",
+                    "Acceso restringido", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        if (selectedRow != -1) {
-            Application.actualizarEstadoUsuario("EliminandoProveedor");
+        Proveedor seleccionado = obtenerProveedorSeleccionadoDesdeTabla();
+        if (seleccionado == null) return;
+        boolean reactivar = esInactivo(seleccionado.getEstado());
+        String accion = reactivar ? "reactivación" : "desactivación";
+        int respuesta = JOptionPane.showConfirmDialog(this,
+                construirResumenProveedor(seleccionado, "¿Confirmás la " + accion + " del siguiente proveedor?"),
+                "Confirmar " + accion, JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (respuesta != JOptionPane.YES_OPTION) return;
 
-            Proveedor proveedorSeleccionado = obtenerProveedorSeleccionadoDesdeTabla();
-            if (proveedorSeleccionado == null) {
-                return;
-            }
-
-            int respuesta = JOptionPane.showConfirmDialog(
-                    this,
-                    construirResumenProveedor(proveedorSeleccionado, "¿Confirmás la eliminación del siguiente proveedor?"),
-                    "Confirmar eliminación",
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.WARNING_MESSAGE
-            );
-
-            if (respuesta == JOptionPane.YES_OPTION) {
-                if (eliminarProveedorSeleccionado()) {
-                    limpiarCamposFormulario();
-                    jpDatosProveedor.setVisible(false);
-                    cargarProveedoresEnTabla();
-                }
-            } else {
-                Application.actualizarEstadoUsuario("Eliminación cancelada");
-            }
+        boolean actualizado = reactivar ? operandoProveedor.reactivarProveedor(seleccionado)
+                : operandoProveedor.desactivarProveedor(seleccionado);
+        if (actualizado) {
+            cargarProveedoresEnTabla();
         } else {
-            JOptionPane.showMessageDialog(null, "Por favor seleccione un proveedor a ELIMINAR", "Advertencia", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "No se pudo completar la " + accion + " del proveedor.",
+                    "Proveedores", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnEliminarActionPerformed
 
@@ -890,7 +918,7 @@ public class FormProveedores extends javax.swing.JPanel {
         btnNuevo.setEnabled(true);
         btnEditar.setEnabled(false);
         btnEliminar.setEnabled(false);
-        btnImprimir.setVisible(false);
+        btnImprimir.setEnabled(false);
     }//GEN-LAST:event_btnCancelarActionPerformed
 
     private void btnLimpiarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarActionPerformed
@@ -1040,27 +1068,6 @@ public class FormProveedores extends javax.swing.JPanel {
             JOptionPane.showMessageDialog(null, "¡Debe seleccionar un proveedor a EDITAR!", "Advertencia", JOptionPane.WARNING_MESSAGE);
         }
         return bRetorno;
-    }
-
-    private boolean eliminarProveedorSeleccionado() {
-        int selectedRow = operarTabla.comprobarElementoSeleccionado(tableProveedores);
-        if (selectedRow != -1) {
-            var idProveedor = (Integer) tableProveedores.getValueAt(selectedRow, 1);
-            proveedor = operandoProveedor.buscarProveedorPorId(idProveedor);
-            if (proveedor == null) {
-                JOptionPane.showMessageDialog(this, "No se pudo recuperar el proveedor a eliminar.", "Error", JOptionPane.ERROR_MESSAGE);
-                return false;
-            }
-            if (operandoProveedor.eliminarProveedor(proveedor)) {
-                JOptionPane.showMessageDialog(null, "Proveedor eliminado con éxito", "Información", JOptionPane.INFORMATION_MESSAGE);
-                return true;
-            }
-            JOptionPane.showMessageDialog(this, "No se pudo eliminar el proveedor seleccionado.", "Error", JOptionPane.ERROR_MESSAGE);
-            return false;
-        } else {
-            JOptionPane.showMessageDialog(null, "Por favor seleccione un proveedor a ELIMINAR", "Advertencia", JOptionPane.WARNING_MESSAGE);
-            return false;
-        }
     }
 
     private void limpiarCamposFormulario() {
@@ -1258,7 +1265,7 @@ public class FormProveedores extends javax.swing.JPanel {
             };
             modelo.addRow(fila);
         }
-        operarTabla.asegurarSeleccionUnica(tableProveedores);
+        paginas.actualizar();
         actualizarAccionesSegunSeleccion();
     }
 
