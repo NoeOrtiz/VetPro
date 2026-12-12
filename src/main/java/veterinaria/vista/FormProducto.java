@@ -1574,6 +1574,12 @@ public class FormProducto extends javax.swing.JPanel {
         if (seleccionado == null) return;
         JCheckBox activar = new JCheckBox("Aplicar automáticamente en Caja", seleccionado.isPromocionActiva());
         JTextField descuento = new JTextField(java.util.Objects.toString(seleccionado.getDescuento(), ""), 10);
+        descuento.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusGained(java.awt.event.FocusEvent e) {
+                SwingUtilities.invokeLater(descuento::selectAll);
+            }
+        });
         com.toedter.calendar.JDateChooser desde = new com.toedter.calendar.JDateChooser();
         com.toedter.calendar.JDateChooser hasta = new com.toedter.calendar.JDateChooser();
         desde.setDateFormatString("dd/MM/yyyy"); hasta.setDateFormatString("dd/MM/yyyy");

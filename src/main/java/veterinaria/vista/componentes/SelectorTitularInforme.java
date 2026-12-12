@@ -96,7 +96,7 @@ public final class SelectorTitularInforme extends JPanel {
         String alto = "h " + EstiloHibrido.ALTO_BOTON_ACCION + "!";
         selector.add(selector.campo, "growx, wmin 0, " + alto);
         JButton buscar = new JButton("Buscar proveedor");
-        EstiloHibrido.botonesSecundarios(buscar);
+        EstiloHibrido.botonesPrimarios(buscar);
         EstiloHibrido.iconosBoton("buscar_primario.svg", buscar);
         buscar.addActionListener(e -> selector.abrir());
         selector.add(buscar, alto);
