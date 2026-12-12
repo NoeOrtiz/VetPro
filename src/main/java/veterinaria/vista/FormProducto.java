@@ -43,6 +43,7 @@ public class FormProducto extends javax.swing.JPanel {
     private final JComboBox<String> filtroRubro = new JComboBox<>();
     private final JComboBox<ProveedorItem> filtroProveedor = new JComboBox<>();
     private final JButton btnLimpiarBusqueda = new JButton("Limpiar");
+    private final JButton btnVerFicha = new JButton("Ver ficha");
     private final JButton btnPromocionar = new JButton("Promocionar");
     private boolean restableciendoFiltros;
     private final veterinaria.vista.componentes.SelectorTitularInforme selectorProveedorEditor =
@@ -141,7 +142,7 @@ public class FormProducto extends javax.swing.JPanel {
         paginacionProductos.activarBusquedaPorPrefijo();
         panelPaginacionProductos.add(paginacionProductos.getControles(), BorderLayout.CENTER);
         var alturas = new java.util.ArrayList<java.util.function.IntUnaryOperator>();
-        for (int col : new int[]{2, 3, 4, 5, 6, 7, 8, 9, 11, 12}) {
+        for (int col : new int[]{2, 3, 4, 7, 8, 9, 11}) {
             int vista = tableProductos.convertColumnIndexToView(col);
             alturas.add(EstiloHibrido.envolverColumnaAjustada(tableProductos, vista,
                     col == 2 || col == 3 ? txtBusqueda : null));
@@ -1174,7 +1175,9 @@ public class FormProducto extends javax.swing.JPanel {
         filtros.add(filtroProveedor, "h 34!, wmin 0");
         panelBotones.add(filtros, "growx");
         JPanel acciones = EstiloHibrido.filaAcciones();
-        for (JButton boton : new JButton[]{btnEditar, btnPromocionar, btnEliminar, btnImprimir, btnImprimirLista}) {
+        EstiloHibrido.estilizarAccionOperacion(btnVerFicha, "ver_recibo.svg");
+        btnVerFicha.addActionListener(e -> verFichaProducto());
+        for (JButton boton : new JButton[]{btnVerFicha, btnEditar, btnPromocionar, btnEliminar, btnImprimir, btnImprimirLista}) {
             dimensionAccionProducto(boton);
             acciones.add(boton);
         }
@@ -1237,12 +1240,13 @@ public class FormProducto extends javax.swing.JPanel {
         lbCodigo2.setText("Stock mínimo: *");
 
         JPanel identificacion = tarjetaEditor("Datos del producto");
-        agregarCampoEditor(identificacion, lbCodigo, txtCodigo, "wmax 170");
+        agregarCampoEditor(identificacion, lbCodigo, txtCodigo);
         agregarCampoEditor(identificacion, lbNombre, txtNombre);
-        agregarCampoEditor(identificacion, lbEstado, jcbEstado, "wmax 190");
+        agregarCampoEditor(identificacion, lbEstado, jcbEstado);
         agregarCampoEditor(identificacion, lbRubro, jcbRubro);
         agregarCampoEditor(identificacion, lbUnidadDeMedida, jcbUMedida);
-        agregarCampoEditor(identificacion, lbDescripcion, txtDescripcion);
+        JPanel descripcion = agregarCampoEditor(identificacion, lbDescripcion, txtDescripcion);
+        ((MigLayout) identificacion.getLayout()).setComponentConstraints(descripcion, "newline, span 3, growx, wmin 0");
         contenido.add(identificacion, "growx");
 
         JPanel comercial = tarjetaEditor("Precio y proveedor");
@@ -1312,7 +1316,7 @@ public class FormProducto extends javax.swing.JPanel {
         return tarjeta;
     }
 
-    private static void agregarCampoEditor(JPanel tarjeta, JLabel rotulo, JComponent entrada, String... ancho) {
+    private static JPanel agregarCampoEditor(JPanel tarjeta, JLabel rotulo, JComponent entrada, String... ancho) {
         JPanel celda = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 1", "[0:pref,grow,fill]"));
         celda.setOpaque(false);
         rotulo.setLabelFor(entrada);
@@ -1321,6 +1325,7 @@ public class FormProducto extends javax.swing.JPanel {
         String limite = ancho.length == 0 ? "" : ", " + ancho[0];
         celda.add(entrada, "growx, alignx left, h " + EstiloHibrido.ALTO_BOTON_ACCION + "!, wmin 0" + limite);
         tarjeta.add(celda, "growx, wmin 0");
+        return celda;
     }
 
     private void presentarEditorProducto() {
@@ -1408,8 +1413,8 @@ public class FormProducto extends javax.swing.JPanel {
         if (disponible <= 0) return;
 
         // Las columnas de texto aprovechan el ancho disponible y envuelven su contenido.
-        int[] base = {86, 0, 56, 94, 73, 113, 88, 88, 57, 42, 57, 87, 83};
-        int[] peso = {0, 0, 0, 3, 1, 4, 0, 0, 1, 0, 0, 2, 2};
+        int[] base = {90, 0, 65, 150, 95, 0, 0, 112, 84, 65, 71, 120, 0};
+        int[] peso = {0, 0, 0, 5, 2, 0, 0, 2, 1, 0, 0, 2, 0};
         for (int i = 0; i < base.length; i++) base[i] = com.formdev.flatlaf.util.UIScale.scale(base[i]);
         int totalBase = java.util.Arrays.stream(base).sum();
         int totalPeso = java.util.Arrays.stream(peso).sum();
@@ -1427,7 +1432,7 @@ public class FormProducto extends javax.swing.JPanel {
             int ancho = limite - anterior;
             anterior = limite;
             columna.setMinWidth(0);
-            columna.setMaxWidth(m == 1 ? 0 : Integer.MAX_VALUE);
+            columna.setMaxWidth(base[m] == 0 ? 0 : Integer.MAX_VALUE);
             columna.setPreferredWidth(ancho);
             columna.setWidth(ancho);
         }
@@ -1449,6 +1454,57 @@ public class FormProducto extends javax.swing.JPanel {
         var f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
         return (p.getPromocionInicio() == null ? "Sin inicio" : p.getPromocionInicio().format(f))
                 + " al " + (p.getPromocionFin() == null ? "Sin fin" : p.getPromocionFin().format(f));
+    }
+
+    private void verFichaProducto() {
+        Producto producto = obtenerProductoSeleccionadoDesdeTabla();
+        if (producto == null) return;
+        int filaVista = operarTablas.comprobarElementoSeleccionado(tableProductos);
+        if (filaVista < 0) return;
+        int fila = tableProductos.convertRowIndexToModel(filaVista);
+        var moneda = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("es-AR"));
+        JPanel ficha = new JPanel(new MigLayout("insets 0, fillx, wrap 1", "[grow,fill]"));
+        JPanel datos = tarjetaEditor("Datos del producto");
+        datoFicha(datos, "Código", producto.getCodigo());
+        datoFicha(datos, "Rubro", producto.getRubro());
+        datoFicha(datos, "Estado", producto.getEstado());
+        JTextArea descripcion = new JTextArea(java.util.Objects.toString(producto.getDescripcion(), ""), 2, 42);
+        descripcion.setEditable(false);
+        descripcion.setLineWrap(true);
+        descripcion.setWrapStyleWord(true);
+        datos.add(new JLabel("Descripción"), "span 3, wrap");
+        datos.add(new JScrollPane(descripcion), "span 3, growx");
+        ficha.add(datos);
+
+        JPanel comercial = tarjetaEditor("Precios y proveedor");
+        Double costo = producto.getPrecioCosto();
+        datoFicha(comercial, "Precio de costo", costo == null ? null : moneda.format(costo));
+        datoFicha(comercial, "Precio de venta", modeloProductos.getValueAt(fila, 7));
+        datoFicha(comercial, "IVA", producto.getIva());
+        datoFicha(comercial, "Promoción", promocionListado(producto));
+        datoFicha(comercial, "Vigencia", vigenciaListado(producto));
+        datoFicha(comercial, "Proveedor", producto.getProveedor() == null
+                ? null : producto.getProveedor().getRazonSocial());
+        ficha.add(comercial);
+
+        JPanel inventario = tarjetaEditor("Inventario");
+        datoFicha(inventario, "Stock", producto.getStock());
+        datoFicha(inventario, "Stock mínimo", producto.getStockMinimo());
+        datoFicha(inventario, "Unidad de medida", producto.getUmedida());
+        ficha.add(inventario);
+        JOptionPane.showMessageDialog(this, ficha,
+                "Ficha de " + producto.getNombre(), JOptionPane.PLAIN_MESSAGE);
+    }
+
+    private static void datoFicha(JPanel tarjeta, String titulo, Object valor) {
+        JPanel campo = new JPanel(new MigLayout("insets 0, wrap 1, gapy 2", "[grow,fill]"));
+        campo.setOpaque(false);
+        campo.add(new JLabel(titulo));
+        String texto = java.util.Objects.toString(valor, "").trim();
+        JLabel etiqueta = new JLabel(texto.isEmpty() ? "—" : texto);
+        etiqueta.setToolTipText(etiqueta.getText());
+        campo.add(etiqueta, "wmin 0");
+        tarjeta.add(campo, "growx, wmin 0");
     }
 
     private void promocionarSeleccionado() {
@@ -1828,6 +1884,7 @@ public class FormProducto extends javax.swing.JPanel {
         btnEliminar.setText(inactivo ? "Reactivar" : "Desactivar");
         if (inactivo) EstiloHibrido.botonesSecundarios(btnEliminar);
         else EstiloHibrido.botonesPeligro(btnEliminar);
+        btnVerFicha.setEnabled(seleccion);
         btnEditar.setEnabled(seleccion && permisoEditar);
         btnEliminar.setEnabled(seleccion && permisoEliminar);
         btnPromocionar.setEnabled(seleccion && permisoEditar && permisoGuardar);

@@ -90,10 +90,16 @@ public final class SelectorTitularInforme extends JPanel {
     public static SelectorTitularInforme proveedorProducto() {
         SelectorTitularInforme selector = proveedores(true);
         selector.removeAll();
-        selector.setLayout(new MigLayout("insets 0, fillx", "[0:pref,grow,fill]"));
-        selector.campo.putClientProperty("JTextField.placeholderText", "Clic para seleccionar proveedor");
+        selector.setLayout(new MigLayout("insets 0, fillx, gapx 8", "[0:pref,grow,fill][]"));
+        selector.campo.putClientProperty("JTextField.placeholderText", "Sin proveedor seleccionado");
         selector.campo.setToolTipText("Seleccionar proveedor (clic o Enter)");
-        selector.add(selector.campo, "growx, h 28!, wmin 0");
+        String alto = "h " + EstiloHibrido.ALTO_BOTON_ACCION + "!";
+        selector.add(selector.campo, "growx, wmin 0, " + alto);
+        JButton buscar = new JButton("Buscar proveedor");
+        EstiloHibrido.botonesSecundarios(buscar);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", buscar);
+        buscar.addActionListener(e -> selector.abrir());
+        selector.add(buscar, alto);
         return selector;
     }
 
