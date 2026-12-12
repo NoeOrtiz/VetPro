@@ -1,5 +1,7 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.TableLayoutSupport;
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.event.MouseAdapter;
@@ -59,17 +61,15 @@ public class FormRecibirPedido extends javax.swing.JPanel {
 
     public FormRecibirPedido() {
         initComponents();
-        jspOrdenesConfirmadas.setBorder(new TitledBorder("Órdenes CONFIRMADAS"));
-        jspPendientePorProducto.setBorder(new TitledBorder("Pendiente por Producto"));
-        jspHistorialDeRecepciones.setBorder(new TitledBorder("Historial de Recepciones (Remitos)"));
-        jspDetalleRecepcion.setBorder(new TitledBorder("Detalle de Recepción"));
-
-        // Ajustar título (en el diseñador quedó como "Visitas")
-        lbVisitas.setText("Recibir Pedidos (Ingreso por OC)");
+        jspOrdenesConfirmadas.setBorder(new TitledBorder("Órdenes confirmadas"));
+        jspPendientePorProducto.setBorder(new TitledBorder("Pendiente por producto"));
+        jspHistorialDeRecepciones.setBorder(new TitledBorder("Historial de recepciones"));
+        jspDetalleRecepcion.setBorder(new TitledBorder("Detalle de recepción"));
 
         PermisoUI.aplicar(this);
 
         configurarTablas();
+        configurarPresentacion();
         initListeners();
         cargarOrdenesConfirmadas();
     }
@@ -604,6 +604,8 @@ public class FormRecibirPedido extends javax.swing.JPanel {
             }
         };
         JTable t = new JTable(m);
+        t.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        TableLayoutSupport.prepare(t);
         t.setRowHeight(22);
 
         if (r.getItems() != null) {
@@ -676,7 +678,7 @@ public class FormRecibirPedido extends javax.swing.JPanel {
         if (hayExceso) {
             jspPendientePorProducto.setBorder(new TitledBorder("⚠ Pendiente por Producto (hay excedente)"));
         } else {
-            jspPendientePorProducto.setBorder(new TitledBorder("Pendiente por Producto"));
+            jspPendientePorProducto.setBorder(new TitledBorder("Pendiente por producto"));
         }
 
         btnRegistrarRecepcion.setEnabled(modelPendientes.getRowCount() > 0 && !hayExceso);
@@ -723,6 +725,25 @@ public class FormRecibirPedido extends javax.swing.JPanel {
 
     private String safe(String s) {
         return s == null ? "" : s;
+    }
+
+    private void configurarPresentacion() {
+        lbVisitas.setText("Recepción de pedidos");
+        EstiloHibrido.tituloPrincipal(lbVisitas);
+        EstiloHibrido.botonesPrimarios(btnRegistrarRecepcion, btnBuscar);
+        EstiloHibrido.botonesSecundarios(btnVer);
+        EstiloHibrido.botonesPeligro(btnAnular);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
+        EstiloHibrido.iconosBoton("ver_recibo.svg", btnVer);
+        EstiloHibrido.alturaAcciones(btnRegistrarRecepcion);
+        EstiloHibrido.alturaAcciones(btnVer);
+        EstiloHibrido.alturaAcciones(btnAnular);
+        EstiloHibrido.alturaAcciones(btnBuscar);
+        tableOrdenesConfirmadas.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        tablePendientePorProducto.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        tableHistorialDeRecepciones.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        tableDetalleRecepcion.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        TableLayoutSupport.prepare(this);
     }
 
     @SuppressWarnings("unchecked")

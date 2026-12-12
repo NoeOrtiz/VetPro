@@ -1,6 +1,8 @@
 
 package veterinaria.vista;
 
+import veterinaria.util.ui.TableLayoutSupport;
+import veterinaria.util.ui.EstiloHibrido;
 import com.toedter.calendar.JDateChooser;
 import java.awt.event.ItemEvent;
 import java.math.BigDecimal;
@@ -54,6 +56,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
     public FormOrdenesCompra() {
         initComponents();
+        configurarPresentacion();
         PermisoUI.aplicar(this);
         postInit();
     }
@@ -1085,6 +1088,29 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     // =======================
     // NetBeans UI (generated)
     // =======================
+
+    private void configurarPresentacion() {
+        lbInternaciones.setText("Gestión de órdenes de compra");
+        EstiloHibrido.tituloPrincipal(lbInternaciones);
+        EstiloHibrido.titulos(lbRegistarIngresos, lbListaDeOrdenes);
+        lbBusquedaOrdenCompra.setText("Buscar orden");
+        lbRegistarIngresos.setText("Nueva orden de compra");
+        lbListaDeOrdenes.setText("Órdenes de compra");
+        EstiloHibrido.botonesPrimarios(btnNuevaOrdenCompra, btnGuardarOrden, btnConfirmarOrden);
+        EstiloHibrido.botonesSecundarios(btnAgregarProducto, btnEditarOrdenPedido, btnCancelarOrden);
+        EstiloHibrido.botonesPeligro(btnEliminarOrdenPedido, btnQuitarProducto);
+        EstiloHibrido.botonesSutiles(btnLimpiarOrden);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiarOrden);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevaOrdenCompra);
+        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditarOrdenPedido);
+        EstiloHibrido.alturaAcciones(btnNuevaOrdenCompra, btnGuardarOrden, btnConfirmarOrden);
+        EstiloHibrido.alturaAcciones(btnAgregarProducto, btnEditarOrdenPedido, btnCancelarOrden);
+        EstiloHibrido.alturaAcciones(btnEliminarOrdenPedido, btnQuitarProducto);
+        EstiloHibrido.alturaAcciones(btnLimpiarOrden);
+        tableOrdenesDeCompras.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        tableOrdenPedido.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        TableLayoutSupport.prepare(this);
+    }
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents

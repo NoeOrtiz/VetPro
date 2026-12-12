@@ -1,5 +1,7 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.TableLayoutSupport;
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.util.Arrays;
@@ -38,6 +40,7 @@ public class FormProveedores extends javax.swing.JPanel {
 
     public FormProveedores() {
         initComponents();
+        configurarPresentacion();
         PermisoUI.aplicar(this);
         initListeners();
 
@@ -70,6 +73,32 @@ public class FormProveedores extends javax.swing.JPanel {
             cuitListenerConfigurado = true;
         } catch (Exception ignore) {
         }
+    }
+
+    private void configurarPresentacion() {
+        lbProveedores.setText("Gestión de proveedores");
+        EstiloHibrido.tituloPrincipal(lbProveedores);
+        EstiloHibrido.titulos(lbDatosPersonales, lbDatosPersonales1, lbListProv);
+        lbUsuarioBusqueda.setText("Buscar proveedor");
+        lbDatosPersonales.setText("Datos de contacto");
+        lbDatosPersonales1.setText("Datos del proveedor");
+        lbListProv.setText("Proveedores registrados");
+        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar, btnBuscar);
+        EstiloHibrido.botonesSecundarios(btnEditar, btnCancelar, btnImprimir, btnImprimirLista);
+        EstiloHibrido.botonesPeligro(btnEliminar);
+        EstiloHibrido.botonesSutiles(btnLimpiar);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
+        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
+        EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimir, btnImprimirLista);
+        EstiloHibrido.alturaAcciones(btnNuevo, btnGuardar);
+        EstiloHibrido.alturaAcciones(btnEditar, btnCancelar, btnImprimir, btnImprimirLista);
+        EstiloHibrido.alturaAcciones(btnEliminar);
+        EstiloHibrido.alturaAcciones(btnBuscar);
+        EstiloHibrido.alturaAcciones(btnLimpiar);
+        tableProveedores.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        TableLayoutSupport.prepare(this);
     }
 
     @SuppressWarnings("unchecked")

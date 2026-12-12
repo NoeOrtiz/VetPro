@@ -1,5 +1,6 @@
 package veterinaria.vista.componentes;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -64,6 +65,10 @@ public class AnularRecepcionDialog extends JDialog {
         root.add(south, BorderLayout.SOUTH);
 
         setContentPane(root);
+        EstiloHibrido.botonesSecundarios(btnCancel);
+        EstiloHibrido.botonesPeligro(btnOk);
+        EstiloHibrido.alturaAcciones(btnCancel);
+        EstiloHibrido.alturaAcciones(btnOk);
         pack();
         setLocationRelativeTo(parent);
 
