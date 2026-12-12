@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Dimension;
@@ -51,6 +52,16 @@ public class PanelTiposCitaPeluqueria extends JPanel {
     public PanelTiposCitaPeluqueria() {
         setLayout(new BorderLayout(12, 12));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        EstiloHibrido.botonesPrimarios(btnNuevo);
+        EstiloHibrido.botonesSecundarios(btnEditar, btnActivar, btnSubir, btnBajar, btnOrden, btnRefrescar);
+        EstiloHibrido.botonesPeligro(btnDesactivar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
+        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
+        EstiloHibrido.iconosBoton("actualizar.svg", btnRefrescar);
+        EstiloHibrido.alturaAcciones(btnNuevo);
+        EstiloHibrido.alturaAcciones(btnEditar, btnActivar, btnSubir, btnBajar, btnOrden, btnRefrescar);
+        EstiloHibrido.alturaAcciones(btnDesactivar);
+        table.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
 
         JPanel top = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         top.add(btnNuevo);

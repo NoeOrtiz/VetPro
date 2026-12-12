@@ -1,5 +1,7 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.TableLayoutSupport;
+import veterinaria.util.ui.EstiloHibrido;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
@@ -52,6 +54,7 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
 
     public FormHistorialTurnos() {
         initComponents();
+        configurarPresentacion();
 
         initColumnaMotivoCache();
         // Cargar combos
@@ -67,6 +70,20 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
         // Modo por defecto
         setModoFiltro(ModoFiltro.POR_ESTADO);
         cargarHistorialPorDefecto();
+    }
+
+    private void configurarPresentacion() {
+        jLabel1.setText("Historial de turnos de peluquería");
+        EstiloHibrido.tituloPrincipal(jLabel1);
+        EstiloHibrido.titulos(lbFiltrarPorFecha, lbFiltrarPorPaciente, lbFiltrarPorVeterinario, lbFiltrarPorEstado, lbTurnosRegistrados);
+        EstiloHibrido.botonesPrimarios(btnBuscar);
+        EstiloHibrido.botonesSecundarios(btnImprimir);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
+        EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimir);
+        EstiloHibrido.alturaAcciones(btnImprimir);
+        EstiloHibrido.alturaAcciones(btnBuscar);
+        tableTurnos.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        TableLayoutSupport.prepare(this);
     }
 
     @SuppressWarnings("unchecked")

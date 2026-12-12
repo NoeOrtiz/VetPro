@@ -1,6 +1,8 @@
 
 package veterinaria.vista;
 
+import veterinaria.util.ui.TableLayoutSupport;
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.Window;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -66,6 +68,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
 
     public FormTurnosPeluqueria() {
         initComponents();
+        configurarPresentacion();
         lbVeterinarioAsignado.setText("Veterinario: *");
         inicializarTiposCitaPeluqueria();
         wireTurnoHoraLabel();
@@ -298,6 +301,28 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
             String hf = s.getHoraFin() != null ? s.getHoraFin().format(HORA_FMT) : "--:--";
             lbHora.setText("Peluqueria: *  Hora: " + hi + " - " + hf);
         }
+    }
+
+    private void configurarPresentacion() {
+        jLabel1.setText("Turnos — estética y peluquería");
+        EstiloHibrido.tituloPrincipal(jLabel1);
+        EstiloHibrido.titulos(jLabel3);
+        jLabel3.setText("Turnos registrados");
+        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar, btnBuscar);
+        EstiloHibrido.botonesSecundarios(btnAtenderTurno, btnConfirmarTurno, btnEditar, btnCancelar);
+        EstiloHibrido.botonesPeligro(btnCancelarTurno, btnEliminar);
+        EstiloHibrido.botonesSutiles(btnLimpiar);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
+        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
+        EstiloHibrido.alturaAcciones(btnNuevo, btnGuardar);
+        EstiloHibrido.alturaAcciones(btnAtenderTurno, btnConfirmarTurno, btnEditar, btnCancelar);
+        EstiloHibrido.alturaAcciones(btnCancelarTurno, btnEliminar);
+        EstiloHibrido.alturaAcciones(btnBuscar);
+        EstiloHibrido.alturaAcciones(btnLimpiar);
+        tableTurnos.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        TableLayoutSupport.prepare(this);
     }
 
     @SuppressWarnings("unchecked")
