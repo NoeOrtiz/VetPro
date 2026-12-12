@@ -20,6 +20,7 @@ public class StockMovimientoDAO {
             TypedQuery<StockMovimiento> q = em.createQuery(
                     "SELECT sm FROM StockMovimiento sm "
                     + "LEFT JOIN FETCH sm.usuario u "
+                    + "LEFT JOIN FETCH u.persona "
                     + "LEFT JOIN FETCH sm.recibo r "
                     + "LEFT JOIN FETCH sm.compraRecepcion cr "
                     + "WHERE sm.producto.idProducto = :id "

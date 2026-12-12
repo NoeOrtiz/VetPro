@@ -48,6 +48,7 @@ public class ReciboDAO {
             Recibo recibo = em.createQuery(
                     "SELECT r FROM Recibo r "
                     + "LEFT JOIN FETCH r.cliente c "
+                    + "LEFT JOIN FETCH c.persona "
                     + "JOIN FETCH r.usuario u "
                     + "LEFT JOIN FETCH u.persona up "
                     + "WHERE r.idRecibo = :id", Recibo.class)

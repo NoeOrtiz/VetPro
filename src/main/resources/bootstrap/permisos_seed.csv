@@ -72,6 +72,7 @@ FormProducto.ELIMINAR;Eliminar en Productos;FUNCIONALIDAD
 FormProducto.NUEVO;Nuevo en Productos;FUNCIONALIDAD
 FormProducto.IMPRIMIR;Imprimir en Productos;FUNCIONALIDAD
 FormProducto.EXPORTAR;Exportar en Productos;FUNCIONALIDAD
+FormStockProducto.AJUSTAR;Ajustar existencias desde el Informe de stock;FUNCIONALIDAD
 FormProveedores.GUARDAR;Guardar/Registrar en Proveedores;FUNCIONALIDAD
 FormProveedores.EDITAR;Editar/Modificar en Proveedores;FUNCIONALIDAD
 FormProveedores.ELIMINAR;Eliminar en Proveedores;FUNCIONALIDAD

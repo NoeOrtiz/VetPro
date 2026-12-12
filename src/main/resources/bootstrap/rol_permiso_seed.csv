@@ -105,6 +105,7 @@ Administrador;FormProveedores.NUEVO;1
 Administrador;FormRecibirPedido.ANULAR;1
 Administrador;FormRecibirPedido.GUARDAR;1
 Administrador;FormStockProducto.IMPRIMIR;1
+Administrador;FormStockProducto.AJUSTAR;1
 Administrador;FormTurnosPeluqueria.EDITAR;1
 Administrador;FormTurnosPeluqueria.ELIMINAR;1
 Administrador;FormTurnosPeluqueria.EXPORTAR;1
