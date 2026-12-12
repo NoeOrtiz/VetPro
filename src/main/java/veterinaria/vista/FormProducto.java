@@ -1492,8 +1492,8 @@ public class FormProducto extends javax.swing.JPanel {
         JPanel datos = tarjetaEditor("Datos del producto");
         datoFicha(datos, "Rubro", producto.getRubro(), false);
         datoFicha(datos, "Estado comercial", producto.getEstado(), false);
-        datoFicha(datos, "Proveedor", producto.getProveedor() == null
-                ? null : producto.getProveedor().getRazonSocial(), false);
+        datos.add(celdaFichaProducto("Proveedor", producto.getProveedor() == null
+                ? null : producto.getProveedor().getRazonSocial(), false), "newline, span 3, growx, wmin 0");
         JPanel descripcion = celdaFichaProducto("Descripción", producto.getDescripcion(), false);
         datos.add(descripcion, "span 3, growx, wmin 0");
         ficha.add(datos);
