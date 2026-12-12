@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
@@ -67,7 +68,13 @@ public class PanelConfigVentas extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         JLabel title = new JLabel("Configuraciones de Ventas");
-        title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 14f));
+        EstiloHibrido.tituloPrincipal(title);
+        EstiloHibrido.botonesPrimarios(btnGuardar);
+        EstiloHibrido.botonesSecundarios(btnRecargar);
+        EstiloHibrido.iconosBoton("actualizar.svg", btnRecargar);
+        EstiloHibrido.alturaAcciones(btnGuardar);
+        EstiloHibrido.alturaAcciones(btnRecargar);
+        tblRubros.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
         JPanel header = new JPanel(new BorderLayout());
         header.add(title, BorderLayout.WEST);
         add(header, BorderLayout.NORTH);

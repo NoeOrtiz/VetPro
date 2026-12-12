@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Dimension;
@@ -58,7 +59,15 @@ public class PanelRubros extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         JLabel titulo = new JLabel("Configuración - Rubros");
-        titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 14f));
+        EstiloHibrido.tituloPrincipal(titulo);
+        EstiloHibrido.botonesPrimarios(btnNuevo);
+        EstiloHibrido.botonesSecundarios(btnEditar, btnActivarDesactivar, btnSincronizar, btnRefrescar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
+        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
+        EstiloHibrido.iconosBoton("actualizar.svg", btnRefrescar);
+        EstiloHibrido.alturaAcciones(btnNuevo);
+        EstiloHibrido.alturaAcciones(btnEditar, btnActivarDesactivar, btnSincronizar, btnRefrescar);
+        table.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
 
         JPanel top = new JPanel(new BorderLayout());
         top.add(titulo, BorderLayout.WEST);

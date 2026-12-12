@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.time.DayOfWeek;
@@ -63,6 +64,9 @@ public class PanelConfigServiciosAgenda extends JPanel {
     private final JButton btnGuardar = new JButton("Guardar");
 
     public PanelConfigServiciosAgenda() {
+        EstiloHibrido.tituloPrincipal(lbTitulo);
+        EstiloHibrido.botonesPrimarios(btnGuardar);
+        EstiloHibrido.alturaAcciones(btnGuardar);
         setLayout(new BorderLayout(12, 12));
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 

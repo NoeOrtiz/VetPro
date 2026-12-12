@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -23,7 +24,9 @@ public class PanelConfigHistoriaClinica extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(20, 22, 18, 22));
         JPanel cuerpo = new JPanel(new BorderLayout(0, 18));
         JPanel encabezado = new JPanel(new GridLayout(0, 1, 0, 7));
-        encabezado.add(new JLabel("EVENTOS INCLUIDOS EN LA HISTORIA CLÍNICA"));
+        JLabel titulo = new JLabel("Eventos incluidos en la historia clínica");
+        EstiloHibrido.tituloPrincipal(titulo);
+        encabezado.add(titulo);
         encabezado.add(new JLabel("Elegí qué actividades se muestran en la pantalla y en los PDF."));
         encabezado.add(new JLabel("Los registros ocultos no se eliminan ni se modifican."));
         cuerpo.add(encabezado, BorderLayout.NORTH);
@@ -36,6 +39,8 @@ public class PanelConfigHistoriaClinica extends JPanel {
         cuerpo.add(opciones, BorderLayout.CENTER);
         add(cuerpo, BorderLayout.NORTH);
         JButton guardar = new JButton("Guardar configuración");
+        EstiloHibrido.botonesPrimarios(guardar);
+        EstiloHibrido.alturaAcciones(guardar);
         guardar.addActionListener(e -> guardar());
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         acciones.add(guardar);

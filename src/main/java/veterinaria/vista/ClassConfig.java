@@ -1,7 +1,9 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import javax.swing.BorderFactory;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
@@ -20,9 +22,13 @@ public class ClassConfig extends JPanel {
     private final PanelConfigHistoriaClinica panelHistoriaClinica = new PanelConfigHistoriaClinica();
 
     public ClassConfig() {
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(0, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
 
+        JLabel titulo = new JLabel("Configuración");
+        EstiloHibrido.tituloPrincipal(titulo);
+        add(titulo, BorderLayout.NORTH);
+        tabs.putClientProperty("FlatLaf.style", "tabHeight: 36; tabInsets: 0,14,0,14");
         tabs.setTabPlacement(JTabbedPane.TOP);
         tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
 

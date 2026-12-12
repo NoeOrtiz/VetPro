@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.util.Arrays;
@@ -93,8 +94,15 @@ public class PanelRolesPermisos extends JPanel {
     public PanelRolesPermisos() {
         setLayout(new BorderLayout(12, 12));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        EstiloHibrido.tituloPrincipal(lbTitulo);
+        EstiloHibrido.botonesPrimarios(btnGuardarCambios, btnCrearYAsignar);
+        EstiloHibrido.botonesSecundarios(btnRefrescar);
+        EstiloHibrido.botonesPeligro(btnRevocar);
+        EstiloHibrido.iconosBoton("actualizar.svg", btnRefrescar);
+        EstiloHibrido.alturaAcciones(btnGuardarCambios, btnCrearYAsignar);
+        EstiloHibrido.alturaAcciones(btnRefrescar);
+        EstiloHibrido.alturaAcciones(btnRevocar);
 
-        lbTitulo.setFont(lbTitulo.getFont().deriveFont(java.awt.Font.BOLD, 14f));
 
         // Tabla
         model = new DefaultTableModel(new Object[][]{}, new String[]{"ID", "Nombre", "Descripción", "Tipo", "Acceso"}) {
@@ -112,6 +120,7 @@ public class PanelRolesPermisos extends JPanel {
             }
         };
         tablePermisos = new JTable(model);
+        tablePermisos.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
         tablePermisos.setRowHeight(22);
 
         // Ocultar ID

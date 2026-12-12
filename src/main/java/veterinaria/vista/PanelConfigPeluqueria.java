@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
@@ -121,10 +122,15 @@ public class PanelConfigPeluqueria extends JPanel {
         setLayout(new BorderLayout(12, 12));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
-        lbTitulo.setFont(lbTitulo.getFont().deriveFont(java.awt.Font.BOLD, 14f));
+        EstiloHibrido.tituloPrincipal(lbTitulo);
 
         // Cada servicio tiene su propio espacio. Evitamos un scroll principal innecesario.
         JTabbedPane servicios = new JTabbedPane();
+        EstiloHibrido.botonesPrimarios(btnGuardar);
+        EstiloHibrido.botonesSecundarios(btnRestaurar);
+        EstiloHibrido.alturaAcciones(btnGuardar);
+        EstiloHibrido.alturaAcciones(btnRestaurar);
+        servicios.putClientProperty("FlatLaf.style", "tabHeight: 34; tabInsets: 0,14,0,14");
         servicios.addTab("Peluquería", anclarSeccionArriba(buildPeluqueriaSection()));
         servicios.addTab("Laboratorio", anclarSeccionArriba(buildLaboratorioSection()));
         servicios.addTab("Hospitalización", anclarSeccionArriba(buildHospitalizacionSection()));

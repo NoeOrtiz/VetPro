@@ -1,5 +1,6 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Dimension;
@@ -62,7 +63,17 @@ public class PanelMetodosPago extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         JLabel titulo = new JLabel("Configuración - Métodos de Pago");
-        titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 14f));
+        EstiloHibrido.tituloPrincipal(titulo);
+        EstiloHibrido.botonesPrimarios(btnNuevo);
+        EstiloHibrido.botonesSecundarios(btnEditar, btnRefrescar);
+        EstiloHibrido.botonesPeligro(btnEliminar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
+        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
+        EstiloHibrido.iconosBoton("actualizar.svg", btnRefrescar);
+        EstiloHibrido.alturaAcciones(btnNuevo);
+        EstiloHibrido.alturaAcciones(btnEditar, btnRefrescar);
+        EstiloHibrido.alturaAcciones(btnEliminar);
+        table.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
 
         JPanel top = new JPanel(new BorderLayout());
         top.add(titulo, BorderLayout.WEST);
