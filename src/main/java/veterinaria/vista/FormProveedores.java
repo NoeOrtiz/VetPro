@@ -145,6 +145,10 @@ public class FormProveedores extends javax.swing.JPanel {
         panelBotones.add(filtroEstado, "h 34!");
         panelBotones.add(btnNuevo);
 
+        if (tableProveedores instanceof veterinaria.vista.table.AutoTable tabla) {
+            tabla.setAjustarAnchoAutomaticamente(false);
+            tabla.setAjustarAlturaAutomaticamente(false);
+        }
         tableProveedores.setPreferredSize(null);
         tableProveedores.setMinimumSize(null);
         tableProveedores.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
@@ -156,14 +160,18 @@ public class FormProveedores extends javax.swing.JPanel {
         for (int columnaModelo : new int[]{4, 5, 6, 7}) {
             columnas.removeColumn(columnas.getColumn(tableProveedores.convertColumnIndexToView(columnaModelo)));
         }
-        int[] anchos = {108, 78, 340, 145, 200, 100};
+        int anchoSeleccion = tableProveedores.getTableHeader()
+                .getFontMetrics(tableProveedores.getTableHeader().getFont()).stringWidth("Seleccionar") + 24;
+        int[] anchos = {anchoSeleccion, 74, 380, 144, 225, 90};
         for (int i = 0; i < anchos.length; i++) {
-            columnas.getColumn(i).setPreferredWidth(anchos[i]);
+            var columna = columnas.getColumn(i);
+            int ancho = i == 0 ? anchoSeleccion : com.formdev.flatlaf.util.UIScale.scale(anchos[i]);
+            columna.setPreferredWidth(ancho);
+            if (i != 2 && i != 4) {
+                columna.setMinWidth(ancho);
+                columna.setMaxWidth(ancho);
+            }
         }
-        columnas.getColumn(0).setMinWidth(tableProveedores.getTableHeader()
-                .getFontMetrics(tableProveedores.getTableHeader().getFont()).stringWidth("Seleccionar") + 20);
-        columnas.getColumn(tableProveedores.convertColumnIndexToView(1)).setMinWidth(66);
-        columnas.getColumn(tableProveedores.convertColumnIndexToView(9)).setMinWidth(76);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scroll.setWheelScrollingEnabled(false);
@@ -214,7 +222,7 @@ public class FormProveedores extends javax.swing.JPanel {
         jpDatosProveedor.removeAll();
         jpDatosPersonales.removeAll();
         jpDatosProveedor.setLayout(new MigLayout("insets 14 16, fillx, wrap 4, gapx 12, gapy 9",
-                "[0:pref,grow 2,fill][0:pref,grow,fill][0:pref,grow 2,fill][0:pref,grow,fill]"));
+                "[0:310,grow 3,fill][0:155,grow,fill][0:210,grow 2,fill][0:150,grow,fill]"));
         jpDatosPersonales.setLayout(new MigLayout("insets 14 16, fillx, wrap 4, gapx 12, gapy 9",
                 "[0:pref,grow,fill][0:pref,grow,fill][0:pref,grow,fill][0:pref,grow,fill]"));
         EstiloHibrido.superficies(jpDatosProveedor, jpDatosPersonales);
@@ -231,14 +239,14 @@ public class FormProveedores extends javax.swing.JPanel {
         jpDatosProveedor.add(campoFormulario(lbEstado, jcbEstado, null));
         jpDatosProveedor.add(lbValidacionCuit, "skip 1, span 3, hidemode 3");
         jpDatosProveedor.add(campoFormulario(lbDireccion2, txtDireccion, "Ej. Av. Uruguay 1234, Posadas"),
-                "span 4, growx");
+                "span 4, w 0:510:540, alignx left");
 
         jpDatosPersonales.add(lbDatosPersonales, "span 4");
         jpDatosPersonales.add(campoFormulario(lbNombre, txtNombre, "Ej. Juan"));
         jpDatosPersonales.add(campoFormulario(lbApellido, txtApellido, "Ej. Pérez"));
         jpDatosPersonales.add(campoFormulario(lbDireccion, txtDNI, "Ej. 30123456"));
         jpDatosPersonales.add(campoFormulario(lbTelefono, txtTelefono, "Ej. 3764 556677"));
-        jpDatosPersonales.add(campoFormulario(lbEmail, txtEmail, "Ej. ventas@proveedor.com"), "span 4, growx");
+        jpDatosPersonales.add(campoFormulario(lbEmail, txtEmail, "Ej. ventas@proveedor.com"), "span 4, w 0:360:420, alignx left");
 
         JPanel acciones = EstiloHibrido.filaAcciones();
         EstiloHibrido.iconosBoton("guardar_usuario.svg", btnGuardar);
