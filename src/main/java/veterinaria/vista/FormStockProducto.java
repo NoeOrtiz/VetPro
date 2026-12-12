@@ -41,7 +41,7 @@ public class FormStockProducto extends javax.swing.JPanel {
     private final JButton btnMovimientos = new JButton("Movimientos");
     private final JButton btnActualizarStock = new JButton("Actualizar");
     private final JLabel estadoConsulta = new JLabel(" ");
-    private final JTextArea resumenUnidades = new JTextArea();
+    private final JButton btnUnidades = new JButton("Por unidad");
     private final javax.swing.Timer demoraBusqueda = new javax.swing.Timer(260, e -> cargarTabla());
 
     public FormStockProducto() {
@@ -88,29 +88,31 @@ public class FormStockProducto extends javax.swing.JPanel {
         }
         jpHeader.removeAll();
         jpHeader.setOpaque(false);
-        jpHeader.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 3", "[0:pref,grow,fill]"));
+        jpHeader.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 6, hidemode 3", "[0:pref,grow,fill]"));
         jpHeader.add(lbInformeDeStockDePRoductos, "growx");
         JPanel busqueda = new JPanel(new MigLayout("insets 0, fillx", "[][0:pref,grow,fill][]"));
         busqueda.setOpaque(false);
-        busqueda.add(lbBuscarText); busqueda.add(txtBuscar, "h 28!, growx"); busqueda.add(btnLimpiar);
+        busqueda.add(lbBuscarText); busqueda.add(txtBuscar, "h 34!, growx, wmin 0"); busqueda.add(btnLimpiar);
         jpHeader.add(busqueda, "growx");
-        JPanel filtros = new JPanel(new MigLayout("insets 0, fillx, alignx center, gapx 10", "[][90:115:145,fill]14[][120:170:210,fill]14[][115:150:185,fill]"));
+        JPanel filtros = new JPanel(new MigLayout("insets 0, fillx, gapx 8", "[][0:pref,grow,fill]12[][0:pref,grow,fill]12[][0:pref,grow,fill]"));
         filtros.setOpaque(false);
-        filtros.add(lbCategoria); filtros.add(jcbCategoria, "h 28!");
-        filtros.add(lbProveedor); filtros.add(jcbProveedor, "h 28!");
-        filtros.add(lbEstadoStock); filtros.add(jcbEstadoStock, "h 28!");
+        filtros.add(lbCategoria); filtros.add(jcbCategoria, "h 34!, wmin 0");
+        filtros.add(lbProveedor); filtros.add(jcbProveedor, "h 34!, wmin 0");
+        filtros.add(lbEstadoStock); filtros.add(jcbEstadoStock, "h 34!, wmin 0");
         jpHeader.add(filtros, "growx");
         JPanel acciones = EstiloHibrido.filaAcciones();
-        ((java.awt.FlowLayout) acciones.getLayout()).setAlignment(java.awt.FlowLayout.CENTER);
-        for (JButton b : new JButton[]{btnMovimientos, btnVer, btnImprimir, btnImprimirLista}) acciones.add(b);
-        jpHeader.add(acciones, "growx");
-        JPanel encabezadoStock = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][]"));
+        ((java.awt.FlowLayout) acciones.getLayout()).setAlignment(java.awt.FlowLayout.RIGHT);
+        for (JButton b : new JButton[]{btnMovimientos, btnVer, btnImprimir, btnImprimirLista, btnActualizarStock}) {
+            acciones.add(b);
+        }
+        JPanel encabezadoStock = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][0:pref]"));
         encabezadoStock.setOpaque(false);
         lbListaDeProductosStock.setText("Productos y stock");
         lbListaDeProductosStock.setFont(lbListaDeProductosStock.getFont().deriveFont(java.awt.Font.BOLD));
-        encabezadoStock.add(lbListaDeProductosStock);
-        encabezadoStock.add(btnActualizarStock);
+        encabezadoStock.add(lbListaDeProductosStock, "aligny center");
+        encabezadoStock.add(acciones, "aligny center");
         jpHeader.add(encabezadoStock, "growx");
+        estadoConsulta.setVisible(false);
         jpHeader.add(estadoConsulta, "growx");
 
         jpListaProductos.removeAll();
@@ -125,25 +127,21 @@ public class FormStockProducto extends javax.swing.JPanel {
         jpListaProductos.add(scroll1, BorderLayout.CENTER);
 
         jpTotales.removeAll();
-        jpTotales.setLayout(new MigLayout("insets 6 10, fillx, wrap 4, gapx 10, gapy 2", "[0:pref,grow,fill][0:pref,grow,fill][0:pref,grow,fill][0:pref,grow,fill]"));
+        jpTotales.setLayout(new MigLayout("insets 6 10, fillx, wrap 5, gapx 12", "[0:pref,grow,fill,sg totales][0:pref,grow,fill,sg totales][0:pref,grow,fill,sg totales][0:pref,grow,fill,sg totales][]"));
         EstiloHibrido.superficies(jpTotales);
         jpTotales.putClientProperty("FlatLaf.style", "border: 0,0,0,0");
         agregarIndicador("Productos", txtTotalProductosListado);
-        agregarIndicador("Valor del inventario", txtValorTotalInventario);
-        agregarIndicador("En el mínimo o por debajo", txtCantidadProductosStockMinimo);
+        agregarIndicador("Valor del stock", txtValorTotalInventario);
+        agregarIndicador("Stock crítico", txtCantidadProductosStockMinimo);
+        txtCantidadProductosStockMinimo.setToolTipText("Productos en el mínimo o por debajo, incluidos los agotados.");
         agregarIndicador("Agotados", txtCantidadProductosSinStock);
-        resumenUnidades.setEditable(false); resumenUnidades.setFocusable(false);
-        resumenUnidades.setOpaque(false); resumenUnidades.setLineWrap(true);
-        resumenUnidades.setWrapStyleWord(true);
-        resumenUnidades.setFont(UIManager.getFont("Label.font"));
-        resumenUnidades.setRows(2);
-        resumenUnidades.setColumns(1);
-        resumenUnidades.setBorder(BorderFactory.createEmptyBorder());
-        JPanel unidades = new JPanel(new MigLayout("insets 0, fillx, gapx 8", "[][0:pref,grow,fill]"));
-        unidades.setOpaque(false);
-        unidades.add(new JLabel("Stock por unidad de medida:"), "aligny top");
-        unidades.add(resumenUnidades, "growx, wmin 0");
-        jpTotales.add(unidades, "span 4, growx, wrap");
+        EstiloHibrido.estilizarAccionOperacion(btnUnidades, "ver_recibo.svg");
+        EstiloHibrido.alturaAcciones(btnUnidades);
+        btnUnidades.setEnabled(false);
+        btnUnidades.addActionListener(e -> JOptionPane.showMessageDialog(this,
+                txtTotalUnidadesEnStock.getText().replace("  |  ", "\n"),
+                "Stock por unidad de medida", JOptionPane.PLAIN_MESSAGE));
+        jpTotales.add(btnUnidades, "aligny center");
         removeAll();
         setMinimumSize(new Dimension(0,0));
         setBorder(BorderFactory.createEmptyBorder(10,16,10,16));
@@ -572,7 +570,9 @@ public class FormStockProducto extends javax.swing.JPanel {
             }
         } catch (Exception ex) {
             estadoConsulta.setText("No se pudo actualizar el inventario.");
-            txtTotalProductosListado.setText("—"); txtTotalUnidadesEnStock.setText(""); resumenUnidades.setText("—");
+            estadoConsulta.setVisible(true);
+            btnUnidades.setEnabled(false);
+            txtTotalProductosListado.setText("—"); txtTotalUnidadesEnStock.setText("");
             txtValorTotalInventario.setText("—"); txtCantidadProductosStockMinimo.setText("—"); txtCantidadProductosSinStock.setText("—");
             JOptionPane.showMessageDialog(this, "Error al cargar stock: " + ex.getMessage(), "Stock", JOptionPane.ERROR_MESSAGE);
             paginas.actualizar();
@@ -624,11 +624,12 @@ public class FormStockProducto extends javax.swing.JPanel {
         txtTotalProductosListado.setText(String.valueOf(totalProductos));
         String desglose = unidades.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(java.util.stream.Collectors.joining("  |  "));
         txtTotalUnidadesEnStock.setText(desglose);
-        resumenUnidades.setText(desglose.isBlank() ? "Sin resultados" : desglose);
+        btnUnidades.setEnabled(!desglose.isBlank());
         txtValorTotalInventario.setText("$ " + df.format(valorInventario));
         txtCantidadProductosSinStock.setText(String.valueOf(sinStock));
         txtCantidadProductosStockMinimo.setText(String.valueOf(bajoMinimo + sinStock));
-        estadoConsulta.setText("Datos consultados — " + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")));
+        estadoConsulta.setVisible(false);
+        btnActualizarStock.setToolTipText("Última consulta — " + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")));
         pendienteConsulta = false;
         paginas.establecerFiltroAdicional(null);
         actualizarAcciones();
