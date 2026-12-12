@@ -123,7 +123,8 @@ public class FormStockProducto extends javax.swing.JPanel {
         jpListaProductos.setOpaque(false);
         scroll1.setBorder(BorderFactory.createEmptyBorder());
         scroll1.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll1.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll1.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll1.setWheelScrollingEnabled(false);
         scroll1.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         scroll1.setMinimumSize(new Dimension(0,0));
         jpListaProductos.setMinimumSize(new Dimension(0,0));

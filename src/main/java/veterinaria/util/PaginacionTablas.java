@@ -61,7 +61,7 @@ public final class PaginacionTablas {
         javax.swing.JViewport v = (javax.swing.JViewport)
                 SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, tabla);
         StringBuilder firma = new StringBuilder();
-        if (v != null) firma.append(v.getExtentSize().width).append(':').append(v.getExtentSize().height);
+        if (v != null) firma.append(v.getWidth()).append(':').append(v.getHeight());
         firma.append(':').append(tabla.getRowHeight());
         for (int i = 0; i < tabla.getColumnCount(); i++)
             firma.append(':').append(tabla.getColumnModel().getColumn(i).getWidth());
@@ -159,9 +159,16 @@ public final class PaginacionTablas {
         if (viewport == null) {
             throw new IllegalStateException("La tabla debe estar dentro de un JScrollPane");
         }
-        viewport.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override public void componentResized(java.awt.event.ComponentEvent e) {
-                programarRecalculo();
+        viewport.addChangeListener(new javax.swing.event.ChangeListener() {
+            private java.awt.Dimension ultimoTamano;
+
+            @Override
+            public void stateChanged(javax.swing.event.ChangeEvent e) {
+                java.awt.Dimension tamanoActual = viewport.getSize();
+                if (!tamanoActual.equals(ultimoTamano)) {
+                    ultimoTamano = tamanoActual;
+                    programarRecalculo();
+                }
             }
         });
         tabla.addPropertyChangeListener("rowHeight", e -> programarRecalculo());
@@ -186,14 +193,14 @@ public final class PaginacionTablas {
         if (!adaptable) return tamano;
         javax.swing.JViewport viewport = (javax.swing.JViewport)
                 SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, tabla);
-        if (viewport == null || viewport.getExtentSize().height <= 0) return tamano;
+        if (viewport == null || viewport.getHeight() <= 0) return tamano;
         // La capacidad se basa en la altura normal de la tabla, no en la
         // fila multilínea más alta de todo el modelo. No descontar páginas
         // artificialmente por un caso excepcional.
         int alturaFila = Math.max(1, tabla.getRowHeight() + tabla.getRowMargin());
         // El tamaño configurado es un máximo, nunca un mínimo obligatorio.
         // Reservar margen para evitar que la última fila quede parcialmente visible.
-        int altoDisponible = Math.max(1, viewport.getExtentSize().height - 4);
+        int altoDisponible = Math.max(1, viewport.getHeight() - 4);
         return Math.max(1, Math.min(tamano, altoDisponible / alturaFila));
     }
 
@@ -299,7 +306,7 @@ public final class PaginacionTablas {
             if (alturaFilaModelo != null) {
                 javax.swing.JViewport vista = (javax.swing.JViewport)
                         SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, tabla);
-                int disponible = vista == null ? 0 : Math.max(0, vista.getExtentSize().height - 6);
+                int disponible = vista == null ? 0 : Math.max(0, vista.getHeight() - 6);
                 if (disponible > 0) {
                     List<Integer> cortes = new ArrayList<>();
                     cortes.add(0);
