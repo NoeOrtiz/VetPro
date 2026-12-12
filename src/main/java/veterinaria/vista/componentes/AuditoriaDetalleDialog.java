@@ -1,5 +1,6 @@
 package veterinaria.vista.componentes;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.time.LocalDateTime;
@@ -28,6 +29,10 @@ public class AuditoriaDetalleDialog extends JDialog {
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        JLabel titulo = new JLabel("Detalle del evento");
+        EstiloHibrido.tituloPrincipal(titulo);
+        header.add(titulo);
 
         String fecha = "";
         if (a.getFechaHora() != null) {
@@ -67,15 +72,17 @@ public class AuditoriaDetalleDialog extends JDialog {
         add(new JScrollPane(area), BorderLayout.CENTER);
 
         JButton cerrar = new JButton("Cerrar");
+        EstiloHibrido.botonesSecundarios(cerrar);
+        EstiloHibrido.alturaAcciones(cerrar);
         cerrar.addActionListener(e -> dispose());
 
-        JPanel footer = new JPanel();
+        JPanel footer = EstiloHibrido.filaAcciones();
         footer.add(cerrar);
         add(footer, BorderLayout.SOUTH);
 
         setPreferredSize(new Dimension(700, 500));
         pack();
-        setLocationRelativeTo(parent);
+        EstiloHibrido.centrarDialogo(this);
     }
 
     private boolean notEmpty(String s) {

@@ -1,6 +1,7 @@
 
 package veterinaria.vista;
 
+import veterinaria.util.ui.EstiloHibrido;
 import javax.swing.JOptionPane;
 import veterinaria.util.PermisoUI;
 import veterinaria.util.ui.AuditoriaFormBinder;
@@ -44,7 +45,24 @@ public class FormAuditoria extends javax.swing.JPanel {
             jDateDesde.setDateFormatString("dd/MM/yyyy");
             jDateHasta.setDateFormatString("dd/MM/yyyy");
             organizarEncabezado(binder);
+            lbAuditoriaDeEventos.setText("Auditoría de eventos");
+            lbBuscarEvento.setText("Buscar");
+            lbListaServicios.setText("Eventos auditados");
+            EstiloHibrido.tituloPrincipal(lbAuditoriaDeEventos);
+            EstiloHibrido.titulos(lbListaServicios);
+            EstiloHibrido.botonesPrimarios(btnBuscar);
+            EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
+            EstiloHibrido.botonesSutiles(btnLimpiar);
+            EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
+            EstiloHibrido.estilizarAccionOperacion(btnVer, "ver_recibo.svg");
+            EstiloHibrido.estilizarAccionOperacion(btnImprimir, "imprimir_recibo.svg");
+            EstiloHibrido.estilizarAccionOperacion(btnImprimirLista, "imprimir_recibo.svg");
+            EstiloHibrido.alturaAcciones(btnBuscar, btnLimpiar, btnVer, btnImprimir, btnImprimirLista);
+            tableAuditoria.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+
             scroll1.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll1.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
+            scroll1.setWheelScrollingEnabled(false);
             for (com.toedter.calendar.JDateChooser fecha : new com.toedter.calendar.JDateChooser[]{jDateDesde, jDateHasta}) {
                 javax.swing.JTextField editor = (javax.swing.JTextField) fecha.getDateEditor().getUiComponent();
                 editor.setOpaque(true);

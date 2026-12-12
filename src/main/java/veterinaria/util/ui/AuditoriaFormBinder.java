@@ -88,6 +88,7 @@ public class AuditoriaFormBinder {
                 new veterinaria.util.GestorTablas.Configuracion(
                         new int[]{1, 2, 3, 4, 5, 6, 7}, new int[]{1, 2, 3, 4, 5, 6, 7}, 10));
         paginacion.activarBusquedaPorPrefijo();
+        paginacion.activarTamanoAdaptable();
         tableAuditoria.getColumnModel().getColumn(0).setCellRenderer(
                 new veterinaria.vista.table.TableGradientCheckBoxRenderer());
         veterinaria.util.GestorTablas.instalarSeleccion(tableAuditoria, this::actualizarBotones);
