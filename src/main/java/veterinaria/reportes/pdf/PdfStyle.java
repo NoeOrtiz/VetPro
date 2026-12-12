@@ -14,9 +14,9 @@ public final class PdfStyle {
     public static final Color INK = new Color(0x20, 0x30, 0x3D);
     public static final Color MUTED = new Color(0x64, 0x74, 0x82);
     public static final Color HAIR = new Color(0xD6, 0xE1, 0xE5);
-    public static final Color ACCENT = new Color(0x17, 0x76, 0x82);
-    public static final Color ACCENT_DARK = new Color(0x0E, 0x4D, 0x5B);
-    public static final Color ACCENT_SOFT = new Color(0xE8, 0xF5, 0xF5);
+    public static final Color ACCENT = new Color(0x42, 0x7D, 0x4B);
+    public static final Color ACCENT_DARK = new Color(0x24, 0x57, 0x34);
+    public static final Color ACCENT_SOFT = new Color(0xE8, 0xF3, 0xE5);
     public static final Color ZEBRA = new Color(0xF6, 0xF9, 0xFA);
-    public static final Color PANEL = new Color(0xED, 0xF3, 0xF5);
+    public static final Color PANEL = new Color(0xF0, 0xF6, 0xEE);
 }

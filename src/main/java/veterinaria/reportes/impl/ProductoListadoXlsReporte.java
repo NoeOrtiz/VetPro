@@ -42,6 +42,9 @@ public class ProductoListadoXlsReporte implements Reporte {
             // --- Estilos (paleta común de VetPRO) ---
             CellStyle estiloEncabezado = veterinaria.reportes.xls.XlsEstilo.encabezado(libro);
             CellStyle estiloCelda = veterinaria.reportes.xls.XlsEstilo.celda(libro);
+            CellStyle estiloPrecio = libro.createCellStyle();
+            estiloPrecio.cloneStyleFrom(estiloCelda);
+            estiloPrecio.setDataFormat(libro.createDataFormat().getFormat("\"$\" #,##0.00"));
 
             // 2. Armar los encabezados (saltando columnas de control si es necesario)
             Row filaEncabezado = hoja.createRow(0);
@@ -58,7 +61,7 @@ public class ProductoListadoXlsReporte implements Reporte {
                 }
 
                 // 🌟 FILTRO: Saltamos columnas de control si aplica
-                if (nombreColumna.contains("seleccionar")) {
+                if ((nombreColumna.contains("seleccionar") || nombreColumna.trim().equals("id"))) {
                     continue;
                 }
 
@@ -71,8 +74,8 @@ public class ProductoListadoXlsReporte implements Reporte {
             // 3. Volcar los datos aplicando el filtro de rubro
             int filaExcelIndice = 1; // Contador de filas creadas en el Excel
 
-            for (int filaVis = 0; filaVis < tabla.getRowCount(); filaVis++) {
-                int modelFila = tabla.convertRowIndexToModel(filaVis);
+            // El modelo conserva todas las filas del listado, incluso las otras páginas.
+            for (int modelFila = 0; modelFila < tabla.getModel().getRowCount(); modelFila++) {
 
                 // 🌟 EVALUACIÓN DEL FILTRO: Si no es "TODOS", filtramos por el rubro de la celda
                 if (!rubroFiltro.equalsIgnoreCase("TODOS") && colRubroIndex != -1) {
@@ -92,7 +95,7 @@ public class ProductoListadoXlsReporte implements Reporte {
                     String nombreColumna = tabla.getColumnName(colVis).toLowerCase();
 
                     // 🌟 FILTRO IDÉNTICO: Saltamos datos de columnas no deseadas
-                    if (nombreColumna.contains("seleccionar")) {
+                    if ((nombreColumna.contains("seleccionar") || nombreColumna.trim().equals("id"))) {
                         continue;
                     }
 
@@ -105,6 +108,15 @@ public class ProductoListadoXlsReporte implements Reporte {
                     if (valor != null) {
                         if (valor instanceof Number) {
                             celda.setCellValue(((Number) valor).doubleValue());
+                        } else if (nombreColumna.startsWith("precio") && valor.toString().strip().startsWith("$")) {
+                            try {
+                                String importe = valor.toString().strip().substring(1).strip();
+                                celda.setCellValue(new java.math.BigDecimal(
+                                        importe.replace(".", "").replace(',', '.')).doubleValue());
+                                celda.setCellStyle(estiloPrecio);
+                            } catch (NumberFormatException ex) {
+                                celda.setCellValue(valor.toString());
+                            }
                         } else {
                             celda.setCellValue(valor.toString());
                         }
@@ -113,6 +125,7 @@ public class ProductoListadoXlsReporte implements Reporte {
                 }
             }
 
+            filaEncabezado.setHeightInPoints(23);
             // 4. Fijar encabezado, agregar filtros y autoajustar columnas
             veterinaria.reportes.xls.XlsEstilo.finalizarTabla(hoja, 0, colExcel, filaExcelIndice - 1);
 

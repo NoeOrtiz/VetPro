@@ -64,7 +64,9 @@ public class ProductoListadoPdfReporte extends AbstractPdfReporte {
                     safe(m.getValueAt(r, colCosto)),
                     safe(m.getValueAt(r, colVenta)),
                     safe(m.getValueAt(r, colUM)),
-                    safe(m.getValueAt(r, colStock))
+                    safe(m.getValueAt(r, colStock)),
+                    m.getColumnCount() > 11 ? safe(m.getValueAt(r, 11)) : "",
+                    m.getColumnCount() > 12 ? safe(m.getValueAt(r, 12)) : ""
                 });
             }
         }
@@ -74,20 +76,13 @@ public class ProductoListadoPdfReporte extends AbstractPdfReporte {
             throw new Exception("No hay productos registrados para el rubro: " + rubroFiltro);
         }
 
-        pdf.down(8f);
-        // Mostramos en el PDF el total y el filtro aplicado
-        pdf.text(veterinaria.reportes.pdf.PdfStyle.TXT_FONT, 12, pdf.getMargin(), pdf.getY(),
-                "Filtro aplicado: " + rubroFiltro.toUpperCase() + " | Total de productos: " + rows.size());
-        pdf.down(14f);
-
-        String[] headers = {"CÓD.", "NOMBRE", "RUBRO", "DESCRIPCIÓN", "PR. COSTO", "PR. VENTA", "U.M.", "STOCK"};
-        float[] widths = {50f, 110f, 75f, 215f, 85f, 85f, 65f, 45f};
-
-        // Indicamos que la columna 3 (Descripción) es la única que necesita salto de línea automático
-        int[] wrapColumns = {3};
-
-        // Llamamos al motor genérico centralizado con la lista ya filtrada
-        renderTable(pdf, headers, widths, rows, wrapColumns, 7, 11f);
+        UsuarioPdfPresentacion.resumen(pdf, new String[]{"Productos", String.valueOf(rows.size())},
+                new String[]{"Rubro", rubroFiltro.equalsIgnoreCase("TODOS") ? "Todos" : rubroFiltro});
+        UsuarioPdfPresentacion.tabla(pdf,
+                new String[]{"Código", "Nombre", "Rubro", "Descripción", "Costo", "Precio venta",
+                    "Unidad", "Stock", "Promoción", "Vigencia"},
+                new float[]{49, 113, 76, 133, 67, 75, 54, 36, 77, 82}, rows,
+                () -> renderHeader(pdf, request));
     }
 
     private String safe(Object o) {

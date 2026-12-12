@@ -14,14 +14,14 @@ import org.apache.poi.ss.util.CellRangeAddress;
 
 /**
  * Estilos comunes de las exportaciones a Excel, con la misma paleta que los PDF
- * (acento naranja, encabezados sombreados, divisores grises finos).
+ * (acento verde, encabezados sombreados, divisores grises finos).
  */
 public final class XlsEstilo {
 
     // Índices de la paleta HSSF que se redefinen con los colores de VetPRO
-    private static final short NARANJA_SUAVE = IndexedColors.LIGHT_ORANGE.getIndex();
-    private static final short NARANJA = IndexedColors.ORANGE.getIndex();
-    private static final short NARANJA_OSCURO = IndexedColors.BROWN.getIndex();
+    private static final short VERDE_SUAVE = IndexedColors.LIGHT_ORANGE.getIndex();
+    private static final short VERDE = IndexedColors.ORANGE.getIndex();
+    private static final short VERDE_OSCURO = IndexedColors.BROWN.getIndex();
     private static final short GRIS_LINEA = IndexedColors.GREY_25_PERCENT.getIndex();
     private static final short GRIS_TEXTO = IndexedColors.GREY_50_PERCENT.getIndex();
     private static final short TINTA = IndexedColors.GREY_80_PERCENT.getIndex();
@@ -31,27 +31,27 @@ public final class XlsEstilo {
     private static void prepararPaleta(Workbook wb) {
         if (wb instanceof HSSFWorkbook) {
             HSSFPalette p = ((HSSFWorkbook) wb).getCustomPalette();
-            p.setColorAtIndex(NARANJA_SUAVE, (byte) 0xFD, (byte) 0xF1, (byte) 0xE2);
-            p.setColorAtIndex(NARANJA, (byte) 0xE8, (byte) 0x89, (byte) 0x0C);
-            p.setColorAtIndex(NARANJA_OSCURO, (byte) 0x9A, (byte) 0x55, (byte) 0x00);
+            p.setColorAtIndex(VERDE_SUAVE, (byte) 0xE8, (byte) 0xF3, (byte) 0xE5);
+            p.setColorAtIndex(VERDE, (byte) 0x42, (byte) 0x7D, (byte) 0x4B);
+            p.setColorAtIndex(VERDE_OSCURO, (byte) 0x24, (byte) 0x57, (byte) 0x34);
             p.setColorAtIndex(GRIS_LINEA, (byte) 0xDA, (byte) 0xDF, (byte) 0xE6);
             p.setColorAtIndex(GRIS_TEXTO, (byte) 0x6B, (byte) 0x72, (byte) 0x80);
             p.setColorAtIndex(TINTA, (byte) 0x1F, (byte) 0x24, (byte) 0x30);
         }
     }
 
-    /** Encabezado de tabla: fondo naranja suave, texto en negrita y borde inferior naranja. */
+    /** Encabezado de tabla: fondo verde suave, texto en negrita y borde inferior verde. */
     public static CellStyle encabezado(Workbook wb) {
         prepararPaleta(wb);
         Font f = wb.createFont();
         f.setBold(true);
-        f.setColor(NARANJA_OSCURO);
+        f.setColor(VERDE_OSCURO);
         CellStyle s = wb.createCellStyle();
         s.setFont(f);
-        s.setFillForegroundColor(NARANJA_SUAVE);
+        s.setFillForegroundColor(VERDE_SUAVE);
         s.setFillPattern(FillPatternType.SOLID_FOREGROUND);
         s.setBorderBottom(BorderStyle.MEDIUM);
-        s.setBottomBorderColor(NARANJA);
+        s.setBottomBorderColor(VERDE);
         s.setVerticalAlignment(VerticalAlignment.CENTER);
         return s;
     }
@@ -86,7 +86,7 @@ public final class XlsEstilo {
         CellStyle s = wb.createCellStyle();
         s.setFont(f);
         s.setBorderBottom(BorderStyle.MEDIUM);
-        s.setBottomBorderColor(NARANJA);
+        s.setBottomBorderColor(VERDE);
         return s;
     }
 
