@@ -14,6 +14,25 @@ public final class StockAjusteService {
 
     private final TxRunner tx = new TxRunner();
 
+    public enum Causa {
+        CONTEO("Conteo físico"),
+        MERMA("Merma"),
+        VENCIMIENTO("Vencimiento"),
+        CORRECCION_ENTRADA("Corrección de entrada"),
+        CORRECCION_SALIDA("Corrección de salida");
+
+        private final String etiqueta;
+
+        Causa(String etiqueta) {
+            this.etiqueta = etiqueta;
+        }
+
+        @Override
+        public String toString() {
+            return etiqueta;
+        }
+    }
+
     public record Saldo(int cantidad, Long ultimoMovimiento) { }
 
     public static boolean puedeAjustar() {
@@ -24,29 +43,33 @@ public final class StockAjusteService {
 
     public Saldo consultar(int idProducto) {
         exigirPermiso();
-        return tx.runInTx(em -> saldo(em, producto(em, idProducto, LockModeType.PESSIMISTIC_READ)));
+        // El dialecto MySQL 8 emite FOR SHARE para PESSIMISTIC_READ.
+        // FOR UPDATE también funciona en MariaDB y mantiene consistente la lectura del saldo.
+        return tx.runInTx(em -> saldo(em, producto(em, idProducto)));
     }
 
-    public void ajustar(int idProducto, Saldo observado, int cantidad, String motivo) {
+    public void ajustar(int idProducto, Saldo observado, Causa causa, int cantidad, String motivo) {
         Integer idUsuario = exigirPermiso();
         String detalle = motivo == null ? "" : motivo.trim();
-        if (cantidad < 0 || detalle.isEmpty() || detalle.length() > 255) {
-            throw new IllegalArgumentException("Ingresá un stock válido y un motivo de hasta 255 caracteres.");
+        if (causa == null || detalle.isEmpty()) {
+            throw new IllegalArgumentException("Indicá la causa y el motivo del ajuste.");
+        }
+        String observacion = causa + " — " + detalle;
+        if (observacion.length() > 255) {
+            throw new IllegalArgumentException("El motivo del ajuste es demasiado largo.");
         }
 
         tx.runInTx(em -> {
-            Producto producto = producto(em, idProducto, LockModeType.PESSIMISTIC_WRITE);
+            Producto producto = producto(em, idProducto);
             Saldo actual = saldo(em, producto);
             if (!actual.equals(observado)) {
                 throw new IllegalStateException("El stock cambió. Volvé a abrir el ajuste para consultar el saldo actualizado.");
             }
-            if (cantidad == actual.cantidad()) {
+            int resultante = calcularSaldo(actual.cantidad(), causa, cantidad);
+            if (resultante == actual.cantidad()) {
                 throw new IllegalArgumentException("La cantidad coincide con el stock actual.");
             }
-            long diferencia = (long) cantidad - actual.cantidad();
-            if (Math.abs(diferencia) > Integer.MAX_VALUE) {
-                throw new IllegalArgumentException("El ajuste excede el rango permitido.");
-            }
+            long diferencia = (long) resultante - actual.cantidad();
             Usuario usuario = em.find(Usuario.class, idUsuario);
             if (usuario == null || !usuario.isActivo()) {
                 throw new SecurityException("La cuenta del operador debe estar activa.");
@@ -60,12 +83,28 @@ public final class StockAjusteService {
                     : StockMovimientoTipo.AJUSTE_NEGATIVO);
             movimiento.setCantidad((int) Math.abs(diferencia));
             movimiento.setStockAntes(actual.cantidad());
-            movimiento.setStockDespues(cantidad);
-            movimiento.setObservacion(detalle);
-            producto.setStock(cantidad);
+            movimiento.setStockDespues(resultante);
+            movimiento.setObservacion(observacion);
+            producto.setStock(resultante);
             em.persist(movimiento);
             return null;
         });
+    }
+
+    public static int calcularSaldo(int actual, Causa causa, int cantidad) {
+        if (causa == null || cantidad < 0 || (causa != Causa.CONTEO && cantidad == 0)) {
+            throw new IllegalArgumentException("Ingresá una cantidad válida.");
+        }
+        long resultante = switch (causa) {
+            case CONTEO -> cantidad;
+            case CORRECCION_ENTRADA -> (long) actual + cantidad;
+            case MERMA, VENCIMIENTO, CORRECCION_SALIDA -> (long) actual - cantidad;
+        };
+        if (resultante < 0 || resultante > Integer.MAX_VALUE
+                || Math.abs(resultante - actual) > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("La cantidad excede las existencias o el rango permitido.");
+        }
+        return (int) resultante;
     }
 
     private static Saldo saldo(EntityManager em, Producto producto) {
@@ -75,8 +114,8 @@ public final class StockAjusteService {
         return new Saldo(Objects.requireNonNullElse(producto.getStock(), 0), ultimo);
     }
 
-    private static Producto producto(EntityManager em, int id, LockModeType bloqueo) {
-        Producto producto = em.find(Producto.class, id, bloqueo);
+    private static Producto producto(EntityManager em, int id) {
+        Producto producto = em.find(Producto.class, id, LockModeType.PESSIMISTIC_WRITE);
         if (producto == null) {
             throw new IllegalArgumentException("El producto seleccionado ya no existe.");
         }

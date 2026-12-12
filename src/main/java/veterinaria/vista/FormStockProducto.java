@@ -73,7 +73,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         EstiloHibrido.botonesSutiles(btnLimpiar);
         EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
         EstiloHibrido.estilizarAccionOperacion(btnVer, "ver_recibo.svg");
-        EstiloHibrido.estilizarAccionOperacion(btnAjustarStock, "editar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnAjustarStock, "ajustes_stock.svg");
         EstiloHibrido.estilizarAccionOperacion(btnMovimientos, "movimientos_stock.svg");
         EstiloHibrido.estilizarAccionOperacion(btnImprimir, "imprimir_recibo.svg");
         EstiloHibrido.estilizarAccionOperacion(btnImprimirLista, "imprimir_recibo.svg");
