@@ -11,11 +11,13 @@ import java.util.logging.Logger;
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import veterinaria.controlador.ProveedorControlador;
@@ -44,6 +46,7 @@ public class FormProveedores extends javax.swing.JPanel {
     private boolean cuitListenerConfigurado = false;
     private final ManejoTablas operarTabla = new ManejoTablas();
     private final JComboBox<String> filtroEstado = new JComboBox<>(new String[]{"Todos", "Activo", "Inactivo"});
+    private final JButton btnVerFicha = new JButton("Ver ficha");
     private final JButton limpiarBusqueda = new JButton("Limpiar");
     private PaginacionTablas paginas;
     private boolean permisoEditar;
@@ -74,6 +77,7 @@ public class FormProveedores extends javax.swing.JPanel {
         btnEliminar.setEnabled(false);
         cargarProveedoresEnTabla();
 
+        btnVerFicha.addActionListener(evt -> abrirFichaProveedor());
         btnImprimirLista.addActionListener(evt -> imprimirListaProveedores());
         limpiarBusqueda.addActionListener(evt -> {
             paginas.limpiarBusqueda();
@@ -113,13 +117,14 @@ public class FormProveedores extends javax.swing.JPanel {
         EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
         EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
         EstiloHibrido.botonesSecundarios(btnCancelar);
+        EstiloHibrido.estilizarAccionOperacion(btnVerFicha, "ver_recibo.svg");
         EstiloHibrido.estilizarAccionOperacion(btnEditar, "editar_usuario.svg");
         EstiloHibrido.estilizarAccionOperacion(btnEliminar, "desactivar_usuario.svg");
         EstiloHibrido.estilizarAccionOperacion(btnImprimir, "imprimir_recibo.svg");
         EstiloHibrido.estilizarAccionOperacion(btnImprimirLista, "imprimir_recibo.svg");
         EstiloHibrido.botonesSutiles(limpiarBusqueda, btnLimpiar);
         EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiarBusqueda, btnLimpiar);
-        for (JButton boton : new JButton[]{btnNuevo, btnEditar, btnEliminar, btnImprimir,
+        for (JButton boton : new JButton[]{btnNuevo, btnVerFicha, btnEditar, btnEliminar, btnImprimir,
                 btnImprimirLista, limpiarBusqueda, btnGuardar, btnCancelar, btnLimpiar}) {
             boton.setPreferredSize(null);
             boton.setMinimumSize(null);
@@ -148,15 +153,18 @@ public class FormProveedores extends javax.swing.JPanel {
         var columnas = tableProveedores.getColumnModel();
         columnas.getColumn(0).setCellRenderer(new TableGradientCheckBoxRenderer());
         columnas.getColumn(2).setHeaderValue("Razón social");
-        columnas.getColumn(6).setHeaderValue("Domicilio comercial");
-        columnas.getColumn(7).setHeaderValue("Correo");
-        int[] anchos = {88, 63, 170, 96, 126, 95, 160, 145, 105, 83};
+        // Los datos de contacto permanecen en el modelo para la ficha, el buscador y el PDF.
+        for (int columnaModelo : new int[]{4, 5, 6, 7}) {
+            columnas.removeColumn(columnas.getColumn(tableProveedores.convertColumnIndexToView(columnaModelo)));
+        }
+        int[] anchos = {108, 78, 340, 145, 200, 100};
         for (int i = 0; i < anchos.length; i++) {
             columnas.getColumn(i).setPreferredWidth(anchos[i]);
         }
         columnas.getColumn(0).setMinWidth(tableProveedores.getTableHeader()
                 .getFontMetrics(tableProveedores.getTableHeader().getFont()).stringWidth("Seleccionar") + 20);
-        columnas.getColumn(9).setMinWidth(72);
+        columnas.getColumn(tableProveedores.convertColumnIndexToView(1)).setMinWidth(66);
+        columnas.getColumn(tableProveedores.convertColumnIndexToView(9)).setMinWidth(76);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scroll.setWheelScrollingEnabled(false);
@@ -167,9 +175,14 @@ public class FormProveedores extends javax.swing.JPanel {
         if (tableProveedores.getRowSorter() instanceof javax.swing.table.TableRowSorter<?> ordenador) {
             ordenador.setSortable(0, false);
         }
-        paginas.activarTamanoAdaptable();
+        var altoRazonSocial = EstiloHibrido.envolverColumnaAjustada(tableProveedores,
+                tableProveedores.convertColumnIndexToView(2), txtBusqueda);
+        var altoRubro = EstiloHibrido.envolverColumnaAjustada(tableProveedores,
+                tableProveedores.convertColumnIndexToView(8), txtBusqueda);
+        paginas.activarFilasMultilinea(fila -> Math.max(altoRazonSocial.applyAsInt(fila), altoRubro.applyAsInt(fila)));
 
         JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.add(btnVerFicha);
         acciones.add(btnEditar);
         acciones.add(btnEliminar);
         acciones.add(btnImprimir);
@@ -720,11 +733,78 @@ public class FormProveedores extends javax.swing.JPanel {
     private void actualizarAccionesSegunSeleccion() {
         int fila = operarTabla.comprobarElementoSeleccionado(tableProveedores);
         boolean seleccion = fila >= 0 && jpListaProveedores.isVisible();
+        btnVerFicha.setEnabled(seleccion);
         btnEditar.setEnabled(seleccion && permisoEditar);
         btnEliminar.setEnabled(seleccion && permisoEstado);
         btnEliminar.setText(seleccion && esInactivo(tableProveedores.getValueAt(fila, 9))
                 ? "Reactivar" : "Desactivar");
         btnImprimir.setEnabled(seleccion && permisoFicha);
+    }
+
+    private void abrirFichaProveedor() {
+        int vista = operarTabla.comprobarElementoSeleccionado(tableProveedores);
+        if (vista < 0) return;
+        int fila = tableProveedores.convertRowIndexToModel(vista);
+        var modelo = tableProveedores.getModel();
+
+        JDialog ficha = new JDialog(SwingUtilities.getWindowAncestor(this), "Ficha de proveedor",
+                java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        ficha.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        JPanel contenido = new JPanel(new MigLayout("insets 16, fillx, wrap 2, gapx 12, gapy 10",
+                "[0:300,grow,fill,sg ficha][0:300,grow,fill,sg ficha]"));
+        JLabel titulo = new JLabel("Datos del proveedor");
+        EstiloHibrido.tituloPrincipal(titulo);
+        contenido.add(titulo, "span 2");
+
+        JPanel comercial = bloqueFicha("Datos comerciales");
+        agregarDatoFicha(comercial, "Razón social", modelo.getValueAt(fila, 2));
+        agregarDatoFicha(comercial, "Código", modelo.getValueAt(fila, 1));
+        agregarDatoFicha(comercial, "CUIT", modelo.getValueAt(fila, 3));
+        agregarDatoFicha(comercial, "Rubro", modelo.getValueAt(fila, 8));
+        agregarDatoFicha(comercial, "Estado", modelo.getValueAt(fila, 9));
+        JPanel contacto = bloqueFicha("Contacto");
+        agregarDatoFicha(contacto, "Nombre", modelo.getValueAt(fila, 4));
+        agregarDatoFicha(contacto, "Teléfono", modelo.getValueAt(fila, 5));
+        agregarDatoFicha(contacto, "Correo", modelo.getValueAt(fila, 7));
+        agregarDatoFicha(contacto, "Domicilio comercial", modelo.getValueAt(fila, 6));
+        contenido.add(comercial, "aligny top");
+        contenido.add(contacto, "aligny top");
+
+        JButton cerrar = new JButton("Cerrar");
+        EstiloHibrido.botonesSecundarios(cerrar);
+        EstiloHibrido.alturaAcciones(cerrar);
+        cerrar.addActionListener(e -> ficha.dispose());
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.add(cerrar);
+        ficha.add(contenido, BorderLayout.CENTER);
+        ficha.add(acciones, BorderLayout.SOUTH);
+        ficha.getRootPane().setDefaultButton(cerrar);
+        ficha.pack();
+        EstiloHibrido.centrarDialogo(ficha);
+        ficha.setVisible(true);
+    }
+
+    private JPanel bloqueFicha(String texto) {
+        JPanel bloque = new JPanel(new MigLayout("insets 12, fillx, wrap 1, gapy 4", "[0:pref,grow,fill]"));
+        EstiloHibrido.superficies(bloque);
+        JLabel titulo = new JLabel(texto);
+        EstiloHibrido.titulos(titulo);
+        bloque.add(titulo, "gapbottom 4");
+        return bloque;
+    }
+
+    private void agregarDatoFicha(JPanel bloque, String nombre, Object dato) {
+        String texto = java.util.Objects.toString(dato, "").trim();
+        JTextArea valor = new JTextArea(texto.isEmpty() ? "—" : texto);
+        valor.setFont(javax.swing.UIManager.getFont("Label.font").deriveFont(java.awt.Font.BOLD));
+        valor.setEditable(false);
+        valor.setOpaque(false);
+        valor.setLineWrap(true);
+        valor.setWrapStyleWord(true);
+        valor.setColumns(21);
+        valor.setBorder(BorderFactory.createEmptyBorder());
+        bloque.add(new JLabel(nombre));
+        bloque.add(valor, "wmin 0, gapbottom 3");
     }
 
     private boolean esInactivo(Object estado) {
