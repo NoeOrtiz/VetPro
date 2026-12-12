@@ -3,7 +3,6 @@ package veterinaria.vista;
 import java.awt.*;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import java.awt.event.*;
-import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.util.concurrent.ExecutionException;
 import java.util.logging.Level;
@@ -26,7 +25,6 @@ public class FormBienvenida extends JPanel {
     private Color card;
     private Color muted;
     private final JLabel fecha = new JLabel();
-    private final JLabel hora = new JLabel();
     private final Timer reloj;
     private final JLabel consultasHoy = new JLabel("—");
     private final JLabel enEspera = new JLabel("—");
@@ -83,10 +81,7 @@ public class FormBienvenida extends JPanel {
         fechaPanel.setLayout(new BoxLayout(fechaPanel, BoxLayout.Y_AXIS));
         fecha.putClientProperty("vetpro.home.accent", Boolean.TRUE);
         fecha.setForeground(accent);
-        hora.setForeground(muted);
         fechaPanel.add(fecha);
-        fechaPanel.add(Box.createVerticalStrut(5));
-        fechaPanel.add(hora);
         cabeceraResumen.add(fechaPanel, BorderLayout.EAST);
         resumen.add(cabeceraResumen, BorderLayout.NORTH);
         JPanel metricas = new JPanel(new GridLayout(1, 5, 12, 0));
@@ -199,7 +194,7 @@ public class FormBienvenida extends JPanel {
     @Override
     public void updateUI() {
         super.updateUI();
-        if (fecha != null && hora != null && getComponentCount() > 0) {
+        if (fecha != null && getComponentCount() > 0) {
             actualizarPaleta();
             aplicarPaleta(this);
             fecha.setForeground(accent);
@@ -255,10 +250,9 @@ public class FormBienvenida extends JPanel {
     }
 
     private void actualizarFecha() {
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDate hoy = LocalDate.now();
         Locale argentina = Locale.forLanguageTag("es-AR");
-        fecha.setText(ahora.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy", argentina)));
-        hora.setText(ahora.format(DateTimeFormatter.ofPattern("HH:mm 'hs.'", argentina)));
+        fecha.setText(hoy.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy", argentina)));
     }
 
     private JLabel titulo(String texto, int size) {
