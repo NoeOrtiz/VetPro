@@ -4,7 +4,6 @@ import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.FocusEvent;
-import java.awt.event.FocusListener;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -66,7 +65,7 @@ public class FormProveedores extends javax.swing.JPanel {
         permisoFicha = btnImprimir.isEnabled();
         operarTabla.asegurarSeleccionUnica(tableProveedores);
         GestorTablas.instalarSeleccion(tableProveedores, this::actualizarAccionesSegunSeleccion);
-        initListeners();
+        configurarSugerenciaRazonSocial();
 
         // Evitar duplicar KeyListeners sobre CUIT (se llamaba en Nuevo/Editar)
         asegurarValidacionCUIT();
@@ -202,12 +201,62 @@ public class FormProveedores extends javax.swing.JPanel {
         removeAll();
         superior.add(panelHadear);
         superior.add(panelBotones);
-        superior.add(jpDatosPersonales);
+        configurarFormularioProveedor();
         superior.add(jpDatosProveedor);
+        superior.add(jpDatosPersonales);
         setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
         setLayout(new BorderLayout(0, 8));
         add(superior, BorderLayout.NORTH);
         add(jpListaProveedores, BorderLayout.CENTER);
+    }
+
+    private void configurarFormularioProveedor() {
+        jpDatosProveedor.removeAll();
+        jpDatosPersonales.removeAll();
+        jpDatosProveedor.setLayout(new MigLayout("insets 14 16, fillx, wrap 4, gapx 12, gapy 9",
+                "[0:pref,grow 2,fill][0:pref,grow,fill][0:pref,grow 2,fill][0:pref,grow,fill]"));
+        jpDatosPersonales.setLayout(new MigLayout("insets 14 16, fillx, wrap 4, gapx 12, gapy 9",
+                "[0:pref,grow,fill][0:pref,grow,fill][0:pref,grow,fill][0:pref,grow,fill]"));
+        EstiloHibrido.superficies(jpDatosProveedor, jpDatosPersonales);
+        lbDatosPersonales.setText("Persona de contacto");
+        lbNombre1.setText("Razón social: *");
+        lbCUIT.setText("CUIT: *");
+        lbDireccion2.setText("Domicilio comercial: *");
+        lbEmail.setText("Correo electrónico: *");
+
+        jpDatosProveedor.add(lbDatosPersonales1, "span 4");
+        jpDatosProveedor.add(campoFormulario(lbNombre1, txtRazonSocial, "Ej. Agrovet del Sur SRL"));
+        jpDatosProveedor.add(campoFormulario(lbCUIT, txtCUIT, "Ej. 30-12345678-9"));
+        jpDatosProveedor.add(campoFormulario(lbFechaNacimiento, jcbRubro, null));
+        jpDatosProveedor.add(campoFormulario(lbEstado, jcbEstado, null));
+        jpDatosProveedor.add(lbValidacionCuit, "skip 1, span 3, hidemode 3");
+        jpDatosProveedor.add(campoFormulario(lbDireccion2, txtDireccion, "Ej. Av. Uruguay 1234, Posadas"),
+                "span 4, growx");
+
+        jpDatosPersonales.add(lbDatosPersonales, "span 4");
+        jpDatosPersonales.add(campoFormulario(lbNombre, txtNombre, "Ej. Juan"));
+        jpDatosPersonales.add(campoFormulario(lbApellido, txtApellido, "Ej. Pérez"));
+        jpDatosPersonales.add(campoFormulario(lbDireccion, txtDNI, "Ej. 30123456"));
+        jpDatosPersonales.add(campoFormulario(lbTelefono, txtTelefono, "Ej. 3764 556677"));
+        jpDatosPersonales.add(campoFormulario(lbEmail, txtEmail, "Ej. ventas@proveedor.com"), "span 4, growx");
+
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        EstiloHibrido.iconosBoton("guardar_usuario.svg", btnGuardar);
+        btnLimpiar.setText("Limpiar campos");
+        acciones.add(btnLimpiar);
+        acciones.add(btnCancelar);
+        acciones.add(btnGuardar);
+        jpDatosPersonales.add(acciones, "span 4, growx");
+    }
+
+    private JPanel campoFormulario(JLabel etiqueta, javax.swing.JComponent campo, String ejemplo) {
+        JPanel panel = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 4", "[0:pref,grow,fill]"));
+        panel.setOpaque(false);
+        etiqueta.setLabelFor(campo);
+        if (ejemplo != null) campo.putClientProperty("JTextField.placeholderText", ejemplo);
+        panel.add(etiqueta);
+        panel.add(campo, "h 34!, wmin 0");
+        return panel;
     }
 
     private void actualizarFiltroEstado() {
@@ -701,31 +750,13 @@ public class FormProveedores extends javax.swing.JPanel {
         );
     }// </editor-fold>//GEN-END:initComponents
 
-    private void initListeners() {
-        txtApellido.addFocusListener(new FocusListener() {
-            @Override
-            public void focusGained(FocusEvent e) {
-                // Este método se ejecuta cuando el txtField1 gana el foco (opcional)
-            }
-
+    private void configurarSugerenciaRazonSocial() {
+        txtApellido.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {
-                // Acción a realizar cuando txtField1 pierde el foco (al tabear o cambiar de campo)
-                String nombreApellido = txtNombre.getText() + " " + txtApellido.getText();
-                txtRazonSocial.setText(nombreApellido);
-            }
-        });
-
-        txtRazonSocial.addFocusListener(new FocusListener() {
-            @Override
-            public void focusGained(FocusEvent e) {
-                String nombreApellido = txtNombre.getText() + " " + txtApellido.getText();
-                txtRazonSocial.setText(nombreApellido);
-            }
-
-            @Override
-            public void focusLost(FocusEvent e) {
-                // Acción a realizar cuando txtField1 pierde el foco (al tabear o cambiar de campo)
+                if (txtRazonSocial.getText().isBlank()) {
+                    txtRazonSocial.setText((txtNombre.getText().trim() + " " + txtApellido.getText().trim()).trim());
+                }
             }
         });
     }
@@ -901,6 +932,9 @@ public class FormProveedores extends javax.swing.JPanel {
     // -------------------- Impresión PDF --------------------
     private void btnNuevoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNuevoActionPerformed
         Application.actualizarEstadoUsuario("CreandoProveedor");
+        lbProveedores.setText("Nuevo proveedor");
+        btnGuardar.setText("Crear proveedor");
+        SwingUtilities.invokeLater(txtRazonSocial::requestFocusInWindow);
         asegurarValidacionCUIT();
         panelBotones.setVisible(false);
         jpListaProveedores.setVisible(false);
@@ -928,6 +962,9 @@ public class FormProveedores extends javax.swing.JPanel {
         }
 
         Application.actualizarEstadoUsuario("EditandoProveedor");
+        lbProveedores.setText("Editar proveedor");
+        btnGuardar.setText("Guardar cambios");
+        SwingUtilities.invokeLater(txtRazonSocial::requestFocusInWindow);
         asegurarValidacionCUIT();
 
         panelBotones.setVisible(false);
@@ -979,6 +1016,7 @@ public class FormProveedores extends javax.swing.JPanel {
                 limpiarCamposFormulario();
                 jpDatosPersonales.setVisible(false);
                 jpDatosProveedor.setVisible(false);
+                lbProveedores.setText("Gestión de proveedores");
                 panelBotones.setVisible(true);
                 jpListaProveedores.setVisible(true);
                 btnNuevo.setEnabled(true);
@@ -991,6 +1029,7 @@ public class FormProveedores extends javax.swing.JPanel {
 
     private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
         limpiarCamposFormulario();
+        lbProveedores.setText("Gestión de proveedores");
         panelBotones.setVisible(true);
         jpListaProveedores.setVisible(true);
         jpDatosPersonales.setVisible(false);
