@@ -1470,7 +1470,21 @@ public class FormProducto extends javax.swing.JPanel {
         ficha.add(new JLabel("Código: " + java.util.Objects.toString(producto.getCodigo(), "—")), "gapbottom 4");
 
         JPanel inventario = tarjetaEditor("Disponibilidad");
-        datoFicha(inventario, "Stock actual", producto.getStock(), true);
+        Integer stockActual = producto.getStock();
+        int minimo = java.util.Objects.requireNonNullElse(producto.getStockMinimo(), 0);
+        JPanel disponibilidad = celdaFichaProducto("Stock actual", stockActual, true);
+        if (stockActual != null) {
+            String variante = stockActual <= 0 ? "error" : stockActual <= minimo ? "warning" : "ok";
+            java.awt.Color fondo = UIManager.getColor("App.status." + variante + ".background");
+            java.awt.Color texto = UIManager.getColor("App.status." + variante + ".foreground");
+            if (fondo != null) disponibilidad.setBackground(fondo);
+            if (texto != null) {
+                for (java.awt.Component componente : disponibilidad.getComponents()) {
+                    componente.setForeground(texto);
+                }
+            }
+        }
+        inventario.add(disponibilidad, "grow, wmin 0");
         datoFicha(inventario, "Stock mínimo", producto.getStockMinimo(), true);
         datoFicha(inventario, "Unidad de medida", producto.getUmedida(), false);
         ficha.add(inventario);
@@ -1490,7 +1504,7 @@ public class FormProducto extends javax.swing.JPanel {
         datoFicha(precios, "Precio de venta", modeloProductos.getValueAt(fila, 7), true);
         datoFicha(precios, "IVA", producto.getIva(), false);
         datoFicha(precios, "Promoción", promocionListado(producto), false);
-        precios.add(celdaFichaProducto("Vigencia", vigenciaListado(producto), false), "span 2, growx, wmin 0");
+        precios.add(celdaFichaProducto("Vigencia", vigenciaListado(producto), false), "span 2, grow, wmin 0");
         ficha.add(precios);
 
         JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this), "Ficha de producto",
@@ -1528,11 +1542,11 @@ public class FormProducto extends javax.swing.JPanel {
     }
 
     private static void datoFicha(JPanel bloque, String titulo, Object valor, boolean destacado) {
-        bloque.add(celdaFichaProducto(titulo, valor, destacado), "growx, wmin 0");
+        bloque.add(celdaFichaProducto(titulo, valor, destacado), "grow, wmin 0");
     }
 
     private static JPanel celdaFichaProducto(String titulo, Object valor, boolean destacado) {
-        JPanel celda = new JPanel(new MigLayout("insets 5 8, wrap 1, gapy 2", "[0:pref,grow,fill]"));
+        JPanel celda = new JPanel(new MigLayout("insets 5 8, wrap 1, gapy 2, aligny top", "[0:pref,grow,fill]"));
         celda.setBackground(UIManager.getColor("Panel.background"));
         celda.add(new JLabel(titulo));
         String texto = java.util.Objects.toString(valor, "").trim();
