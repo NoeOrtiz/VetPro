@@ -87,22 +87,23 @@ public class FormProducto extends javax.swing.JPanel {
         permisoGuardar = btnGuardar.isEnabled();
         btnPromocionar.setEnabled(false);
         tableProductos.getTableHeader().setReorderingAllowed(false);
+        tableProductos.getTableHeader().setResizingAllowed(false);
         if (tableProductos instanceof veterinaria.vista.table.AutoTable) {
             ((veterinaria.vista.table.AutoTable) tableProductos).setAjustarAnchoAutomaticamente(false);
             ((veterinaria.vista.table.AutoTable) tableProductos).setAjustarAlturaAutomaticamente(false);
             ((veterinaria.vista.table.AutoTable) tableProductos).setIgnorarActualizacionesCheckbox(true);
         }
-        tableProductos.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_OFF);
+        tableProductos.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS);
         tableProductos.putClientProperty("vetpro.seleccion.rapida", Boolean.TRUE);
         tableProductos.setOpaque(true);
         scroll.getViewport().setOpaque(true);
         scroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
-        scroll.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+        scroll.getViewport().setLayout(new javax.swing.ViewportLayout() {
+            @Override public void layoutContainer(java.awt.Container viewport) {
                 distribuirColumnasProductos();
+                super.layoutContainer(viewport);
             }
         });
-        javax.swing.SwingUtilities.invokeLater(this::distribuirColumnasProductos);
         cargarCombosBoxs();
         cargarComboEstadoProducto();
         cargarFiltrosListado();
@@ -154,7 +155,7 @@ public class FormProducto extends javax.swing.JPanel {
         // Conservar los renderizadores existentes: ofrecer el contenido íntegro
         // al pasar el mouse por columnas que pueden exceder su ancho.
         veterinaria.util.ManejoTablas.tooltipValorEnColumnas(
-                tableProductos, java.util.Arrays.asList(3, 4, 5, 8));
+                tableProductos, java.util.Arrays.asList(3, 4, 5, 8, 11, 12));
         btnEditar.setEnabled(false);
         btnEliminar.setEnabled(false);
 
@@ -1183,8 +1184,8 @@ public class FormProducto extends javax.swing.JPanel {
         jpListaProductos.removeAll();
         jpListaProductos.setLayout(new BorderLayout(0, 8));
         jpListaProductos.setOpaque(false);
-        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
-        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         // El viewport opaco y el repintado normal evitan restos de texto
         // que pueden quedar al cambiar el sorter dentro de una capa recortada.
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -1402,37 +1403,33 @@ public class FormProducto extends javax.swing.JPanel {
     private void distribuirColumnasProductos() {
         var cm = tableProductos.getColumnModel();
         if (cm.getColumnCount() != 13) return;
-        int disponible = scroll.getViewport().getExtentSize().width;
+        int disponible = scroll.getViewport().getWidth();
         if (disponible <= 0) return;
-        // ID oculto, columnas originales intactas y dos columnas de promoción.
-        int[] base = {91, 0, 66, 126, 85, 158, 106, 106, 83, 54, 75, 112, 110};
+
+        // Las columnas de texto aprovechan el ancho disponible y envuelven su contenido.
+        int[] base = {86, 0, 56, 94, 73, 113, 88, 88, 57, 42, 57, 87, 83};
+        int[] peso = {0, 0, 0, 3, 1, 4, 0, 0, 1, 0, 0, 2, 2};
         for (int i = 0; i < base.length; i++) base[i] = com.formdev.flatlaf.util.UIScale.scale(base[i]);
-        java.awt.FontMetrics fm = tableProductos.getFontMetrics(tableProductos.getFont());
-        for (int fila = 0; fila < tableProductos.getModel().getRowCount(); fila++) {
-            String unidad = java.util.Objects.toString(tableProductos.getModel().getValueAt(fila, 8), "");
-            base[8] = Math.max(base[8], fm.stringWidth(unidad) + 20);
-        }
-        int total = java.util.Arrays.stream(base).sum();
-        int extra = Math.max(0, disponible - total);
+        int totalBase = java.util.Arrays.stream(base).sum();
+        int totalPeso = java.util.Arrays.stream(peso).sum();
+        int acumulado = 0;
+        int pesoAcumulado = 0;
+        int anterior = 0;
         for (int i = 0; i < cm.getColumnCount(); i++) {
             var columna = cm.getColumn(i);
             int m = columna.getModelIndex();
-            if (m == 1) {
-                columna.setMinWidth(0); columna.setMaxWidth(0);
-                columna.setPreferredWidth(0); columna.setWidth(0);
-                continue;
-            }
-            int ancho = base[m] + (m == 3 ? extra / 3 : m == 5 ? extra - extra / 3 : 0);
-            columna.setMinWidth(base[m]);
-            columna.setMaxWidth(Integer.MAX_VALUE);
+            acumulado += base[m];
+            pesoAcumulado += peso[m];
+            int limite = disponible < totalBase
+                    ? (int) ((long) acumulado * disponible / totalBase)
+                    : acumulado + (int) ((long) pesoAcumulado * (disponible - totalBase) / totalPeso);
+            int ancho = limite - anterior;
+            anterior = limite;
+            columna.setMinWidth(0);
+            columna.setMaxWidth(m == 1 ? 0 : Integer.MAX_VALUE);
             columna.setPreferredWidth(ancho);
             columna.setWidth(ancho);
         }
-        cm.getColumn(tableProductos.convertColumnIndexToView(8)).setHeaderValue("Unidad");
-        cm.getColumn(tableProductos.convertColumnIndexToView(9)).setHeaderValue("Stock");
-        tableProductos.getTableHeader().repaint();
-        if (paginacionProductos != null) paginacionProductos.actualizar();
-        scroll.getViewport().repaint();
     }
 
     private static String promocionListado(Producto p) {
@@ -1595,13 +1592,13 @@ public class FormProducto extends javax.swing.JPanel {
             // Estado al final, manteniendo los índices originales del modelo y los reportes.
             tableProductos.moveColumn(tableProductos.convertColumnIndexToView(10),
                     tableProductos.getColumnCount() - 1);
+            tableProductos.getColumnModel().getColumn(tableProductos.convertColumnIndexToView(8)).setHeaderValue("Unidad");
+            tableProductos.getColumnModel().getColumn(tableProductos.convertColumnIndexToView(9)).setHeaderValue("Stock");
         }
 
         // Simplemente le pasamos la lista de productos al modelo genérico de forma limpia y segura
         modeloProductos.cargarDatos(productos);
-        // El modelo se recrea durante la carga: distribuir después de que
-        // Swing termine de instalar sus columnas visibles.
-        javax.swing.SwingUtilities.invokeLater(this::distribuirColumnasProductos);
+        distribuirColumnasProductos();
         if (paginacionProductos != null) {
             paginacionProductos.actualizar();
         }
