@@ -1237,30 +1237,30 @@ public class FormProducto extends javax.swing.JPanel {
         lbCodigo2.setText("Stock mínimo: *");
 
         JPanel identificacion = tarjetaEditor("Datos del producto");
-        agregarCampoEditor(identificacion, lbCodigo, txtCodigo);
+        agregarCampoEditor(identificacion, lbCodigo, txtCodigo, "wmax 170");
         agregarCampoEditor(identificacion, lbNombre, txtNombre);
-        agregarCampoEditor(identificacion, lbEstado, jcbEstado);
+        agregarCampoEditor(identificacion, lbEstado, jcbEstado, "wmax 190");
         agregarCampoEditor(identificacion, lbRubro, jcbRubro);
         agregarCampoEditor(identificacion, lbUnidadDeMedida, jcbUMedida);
         agregarCampoEditor(identificacion, lbDescripcion, txtDescripcion);
         contenido.add(identificacion, "growx");
 
         JPanel comercial = tarjetaEditor("Precio y proveedor");
-        agregarCampoEditor(comercial, lbPrecios, txtPrecio);
-        agregarCampoEditor(comercial, lbIva, jcbIva);
-        agregarCampoEditor(comercial, lbDescuento, txtDescuento);
+        agregarCampoEditor(comercial, lbPrecios, txtPrecio, "wmax 190");
+        agregarCampoEditor(comercial, lbIva, jcbIva, "wmax 190");
+        agregarCampoEditor(comercial, lbDescuento, txtDescuento, "wmax 160");
         JPanel promocion = new JPanel(new MigLayout("insets 0, fillx", "[grow]"));
         promocion.setOpaque(false);
         EstiloHibrido.estilizarAccionOperacion(btnPromocion, "promocion_producto.svg");
         btnPromocion.setText("Configurar promoción");
         dimensionAccionEditor(btnPromocion);
-        promocion.add(btnPromocion, "alignx left, h 28!");
-        agregarCampoEditor(comercial, new JLabel("Promoción:"), promocion);
+        promocion.add(btnPromocion, "alignx left, h " + EstiloHibrido.ALTO_BOTON_ACCION + "!");
         JPanel celdaProveedor = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 1", "[0:pref,grow,fill]"));
         celdaProveedor.setOpaque(false);
         celdaProveedor.add(lbProveedor);
-        celdaProveedor.add(selectorProveedorEditor, "growx, wmin 0");
-        comercial.add(celdaProveedor, "span 2, growx");
+        celdaProveedor.add(selectorProveedorEditor, "growx, h " + EstiloHibrido.ALTO_BOTON_ACCION + "!, wmin 0");
+        comercial.add(celdaProveedor, "span 2, growx, wmin 0");
+        agregarCampoEditor(comercial, new JLabel("Promoción:"), promocion);
         selectorProveedorEditor.addPropertyChangeListener("titular", e -> {
             Integer id = selectorProveedorEditor.idSeleccionado();
             seleccionarProveedorEnCombo(id);
@@ -1269,8 +1269,8 @@ public class FormProducto extends javax.swing.JPanel {
         contenido.add(comercial, "growx");
 
         JPanel inventario = tarjetaEditor("Inventario");
-        agregarCampoEditor(inventario, lbCodigo1, txtStockInicial);
-        agregarCampoEditor(inventario, lbCodigo2, txtStockMinimo);
+        agregarCampoEditor(inventario, lbCodigo1, txtStockInicial, "wmax 160");
+        agregarCampoEditor(inventario, lbCodigo2, txtStockMinimo, "wmax 160");
         contenido.add(inventario, "growx");
 
         btnLimpiar.setText("Limpiar campos");
@@ -1301,24 +1301,25 @@ public class FormProducto extends javax.swing.JPanel {
     }
 
     private static JPanel tarjetaEditor(String titulo) {
-        JPanel tarjeta = new JPanel(new MigLayout("insets 8 12, fillx, wrap 2, gapx 10, gapy 5",
-                "[0:pref,grow,fill,sg editor][0:pref,grow,fill,sg editor]"));
+        JPanel tarjeta = new JPanel(new MigLayout("insets 8 12, fillx, wrap 3, gapx 14, gapy 8",
+                "[0:pref,grow,fill,sg editor][0:pref,grow,fill,sg editor][0:pref,grow,fill,sg editor]"));
         tarjeta.putClientProperty("FlatLaf.styleClass", "tarjeta");
         // Evitar sumar el margen del borde de tarjeta a los insets de MigLayout.
         tarjeta.putClientProperty("FlatLaf.style", "border: 0,0,0,0");
         JLabel encabezado = new JLabel(titulo);
         encabezado.setFont(encabezado.getFont().deriveFont(java.awt.Font.BOLD));
-        tarjeta.add(encabezado, "span 2, growx, wrap");
+        tarjeta.add(encabezado, "span 3, growx, wrap");
         return tarjeta;
     }
 
-    private static void agregarCampoEditor(JPanel tarjeta, JLabel rotulo, JComponent entrada) {
+    private static void agregarCampoEditor(JPanel tarjeta, JLabel rotulo, JComponent entrada, String... ancho) {
         JPanel celda = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 1", "[0:pref,grow,fill]"));
         celda.setOpaque(false);
         rotulo.setLabelFor(entrada);
         celda.add(rotulo);
         entrada.setMinimumSize(new java.awt.Dimension(0, 0));
-        celda.add(entrada, "growx, h 28!, wmin 0");
+        String limite = ancho.length == 0 ? "" : ", " + ancho[0];
+        celda.add(entrada, "growx, alignx left, h " + EstiloHibrido.ALTO_BOTON_ACCION + "!, wmin 0" + limite);
         tarjeta.add(celda, "growx, wmin 0");
     }
 
