@@ -1,5 +1,6 @@
 package veterinaria.vista.componentes;
 
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Window;
@@ -39,6 +40,8 @@ public class InformeLaboratorioDialog extends JDialog {
         sp.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
         JButton btnCerrar = new JButton("Cerrar");
+        EstiloHibrido.botonesSecundarios(btnCerrar);
+        EstiloHibrido.alturaAcciones(btnCerrar);
         btnCerrar.addActionListener(e -> dispose());
 
         JPanel south = new JPanel();
@@ -50,7 +53,7 @@ public class InformeLaboratorioDialog extends JDialog {
 
         setPreferredSize(new Dimension(650, 520));
         pack();
-        setLocationRelativeTo(owner);
+        EstiloHibrido.centrarDialogo(this);
     }
 
     public static void mostrar(Window owner, Laboratorio lab) {

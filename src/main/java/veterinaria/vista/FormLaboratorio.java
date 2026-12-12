@@ -1,5 +1,7 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.TableLayoutSupport;
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.Window;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -86,6 +88,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
 
     public FormLaboratorio() {
         initComponents();
+        configurarPresentacion();
         PermisoUI.aplicar(this);
 
         // UX/UI: la botonera del header NO se deshabilita; se oculta según el estado
@@ -914,6 +917,30 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         }
 
         return true; // Todos los campos están completos
+    }
+
+    private void configurarPresentacion() {
+        lbLaboratorio.setText("Laboratorio — turnos y análisis");
+        EstiloHibrido.tituloPrincipal(lbLaboratorio);
+        EstiloHibrido.titulos(lbRegistarExtracciones, lbRegistarExtracciones1, lbListaDePacientes);
+        lbBusqueda.setText("Buscar");
+        lbRegistarExtracciones.setText("Extracción y análisis");
+        lbRegistarExtracciones1.setText("Recepción e informe");
+        lbListaDePacientes.setText("Pedidos de laboratorio");
+        EstiloHibrido.botonesPrimarios(btnAgendarExtraccion, btnGuardarTurno, btnGuardarInformeFinal);
+        EstiloHibrido.botonesSecundarios(btnEditarTurno, btnConfirmarExtraccion, btnEnviarLaboratorio, btnRecibirLaboratorio, btnVerInforme, btnImprimir, btnCancelar, btnCancelarInformeFinal);
+        EstiloHibrido.botonesPeligro(btnCancelarTurno);
+        EstiloHibrido.botonesSutiles(btnLimpiar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnAgendarExtraccion);
+        EstiloHibrido.iconosBoton("ver_recibo.svg", btnVerInforme);
+        EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimir);
+        EstiloHibrido.alturaAcciones(btnAgendarExtraccion, btnGuardarTurno, btnGuardarInformeFinal);
+        EstiloHibrido.alturaAcciones(btnEditarTurno, btnConfirmarExtraccion, btnEnviarLaboratorio, btnRecibirLaboratorio, btnVerInforme, btnImprimir, btnCancelar, btnCancelarInformeFinal);
+        EstiloHibrido.alturaAcciones(btnCancelarTurno);
+        EstiloHibrido.alturaAcciones(btnLimpiar);
+        tablePedidosLaboratorio.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        TableLayoutSupport.prepare(this);
     }
 
     @SuppressWarnings("unchecked")
