@@ -1463,48 +1463,95 @@ public class FormProducto extends javax.swing.JPanel {
         if (filaVista < 0) return;
         int fila = tableProductos.convertRowIndexToModel(filaVista);
         var moneda = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("es-AR"));
-        JPanel ficha = new JPanel(new MigLayout("insets 0, fillx, wrap 1", "[grow,fill]"));
+        JPanel ficha = new JPanel(new MigLayout("insets 14 16, fillx, wrap 1, gapy 10", "[0:pref,grow,fill]"));
+        JTextArea nombre = textoFichaProducto(producto.getNombre());
+        nombre.setFont(nombre.getFont().deriveFont(java.awt.Font.BOLD, 23f));
+        ficha.add(nombre, "growx, wmin 0");
+        ficha.add(new JLabel("Código: " + java.util.Objects.toString(producto.getCodigo(), "—")), "gapbottom 4");
+
+        JPanel inventario = tarjetaEditor("Disponibilidad");
+        datoFicha(inventario, "Stock actual", producto.getStock(), true);
+        datoFicha(inventario, "Stock mínimo", producto.getStockMinimo(), true);
+        datoFicha(inventario, "Unidad de medida", producto.getUmedida(), false);
+        ficha.add(inventario);
+
         JPanel datos = tarjetaEditor("Datos del producto");
-        datoFicha(datos, "Código", producto.getCodigo());
-        datoFicha(datos, "Rubro", producto.getRubro());
-        datoFicha(datos, "Estado", producto.getEstado());
-        JTextArea descripcion = new JTextArea(java.util.Objects.toString(producto.getDescripcion(), ""), 2, 42);
-        descripcion.setEditable(false);
-        descripcion.setLineWrap(true);
-        descripcion.setWrapStyleWord(true);
-        datos.add(new JLabel("Descripción"), "span 3, wrap");
-        datos.add(new JScrollPane(descripcion), "span 3, growx");
+        datoFicha(datos, "Rubro", producto.getRubro(), false);
+        datoFicha(datos, "Estado comercial", producto.getEstado(), false);
+        datoFicha(datos, "Proveedor", producto.getProveedor() == null
+                ? null : producto.getProveedor().getRazonSocial(), false);
+        JPanel descripcion = celdaFichaProducto("Descripción", producto.getDescripcion(), false);
+        datos.add(descripcion, "span 3, growx, wmin 0");
         ficha.add(datos);
 
-        JPanel comercial = tarjetaEditor("Precios y proveedor");
+        JPanel precios = tarjetaEditor("Precios y promoción");
         Double costo = producto.getPrecioCosto();
-        datoFicha(comercial, "Precio de costo", costo == null ? null : moneda.format(costo));
-        datoFicha(comercial, "Precio de venta", modeloProductos.getValueAt(fila, 7));
-        datoFicha(comercial, "IVA", producto.getIva());
-        datoFicha(comercial, "Promoción", promocionListado(producto));
-        datoFicha(comercial, "Vigencia", vigenciaListado(producto));
-        datoFicha(comercial, "Proveedor", producto.getProveedor() == null
-                ? null : producto.getProveedor().getRazonSocial());
-        ficha.add(comercial);
+        datoFicha(precios, "Precio de costo", costo == null ? null : moneda.format(costo), true);
+        datoFicha(precios, "Precio de venta", modeloProductos.getValueAt(fila, 7), true);
+        datoFicha(precios, "IVA", producto.getIva(), false);
+        datoFicha(precios, "Promoción", promocionListado(producto), false);
+        precios.add(celdaFichaProducto("Vigencia", vigenciaListado(producto), false), "span 2, growx, wmin 0");
+        ficha.add(precios);
 
-        JPanel inventario = tarjetaEditor("Inventario");
-        datoFicha(inventario, "Stock", producto.getStock());
-        datoFicha(inventario, "Stock mínimo", producto.getStockMinimo());
-        datoFicha(inventario, "Unidad de medida", producto.getUmedida());
-        ficha.add(inventario);
-        JOptionPane.showMessageDialog(this, ficha,
-                "Ficha de " + producto.getNombre(), JOptionPane.PLAIN_MESSAGE);
+        JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this), "Ficha de producto",
+                java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        JButton cerrar = new JButton("Cerrar");
+        EstiloHibrido.botonesPrimarios(cerrar);
+        EstiloHibrido.alturaAcciones(cerrar);
+        cerrar.addActionListener(e -> dialogo.dispose());
+        dialogo.getRootPane().setDefaultButton(cerrar);
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.add(cerrar);
+
+        JPanel contenido = new JPanel(new BorderLayout());
+        contenido.setOpaque(false);
+        contenido.add(ficha, BorderLayout.NORTH);
+        JScrollPane desplazamiento = new JScrollPane(contenido);
+        desplazamiento.setBorder(BorderFactory.createEmptyBorder());
+        desplazamiento.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        desplazamiento.getVerticalScrollBar().setUnitIncrement(16);
+        dialogo.add(desplazamiento, BorderLayout.CENTER);
+        dialogo.add(acciones, BorderLayout.SOUTH);
+
+        var area = EstiloHibrido.areaUtilDialogo(dialogo);
+        int ancho = Math.min(com.formdev.flatlaf.util.UIScale.scale(760), area.width - 32);
+        int altoMaximo = area.height - 40;
+        dialogo.pack();
+        dialogo.setSize(ancho, Math.min(altoMaximo, com.formdev.flatlaf.util.UIScale.scale(550)));
+        dialogo.validate();
+        int alto = contenido.getPreferredSize().height + acciones.getPreferredSize().height
+                + dialogo.getInsets().top + dialogo.getInsets().bottom + 8;
+        dialogo.setSize(ancho, Math.min(altoMaximo, alto));
+        EstiloHibrido.centrarDialogo(dialogo);
+        dialogo.setVisible(true);
     }
 
-    private static void datoFicha(JPanel tarjeta, String titulo, Object valor) {
-        JPanel campo = new JPanel(new MigLayout("insets 0, wrap 1, gapy 2", "[grow,fill]"));
-        campo.setOpaque(false);
-        campo.add(new JLabel(titulo));
+    private static void datoFicha(JPanel bloque, String titulo, Object valor, boolean destacado) {
+        bloque.add(celdaFichaProducto(titulo, valor, destacado), "growx, wmin 0");
+    }
+
+    private static JPanel celdaFichaProducto(String titulo, Object valor, boolean destacado) {
+        JPanel celda = new JPanel(new MigLayout("insets 5 8, wrap 1, gapy 2", "[0:pref,grow,fill]"));
+        celda.setBackground(UIManager.getColor("Panel.background"));
+        celda.add(new JLabel(titulo));
         String texto = java.util.Objects.toString(valor, "").trim();
-        JLabel etiqueta = new JLabel(texto.isEmpty() ? "—" : texto);
-        etiqueta.setToolTipText(etiqueta.getText());
-        campo.add(etiqueta, "wmin 0");
-        tarjeta.add(campo, "growx, wmin 0");
+        JTextArea dato = textoFichaProducto(texto.isEmpty() ? "—" : texto);
+        if (destacado) dato.setFont(dato.getFont().deriveFont(java.awt.Font.BOLD, 19f));
+        celda.add(dato, "growx, wmin 0");
+        return celda;
+    }
+
+    private static JTextArea textoFichaProducto(String valor) {
+        JTextArea texto = new JTextArea(java.util.Objects.toString(valor, ""), 1, 1);
+        texto.setEditable(false);
+        texto.setFocusable(false);
+        texto.setOpaque(false);
+        texto.setBorder(BorderFactory.createEmptyBorder());
+        texto.setLineWrap(true);
+        texto.setWrapStyleWord(true);
+        texto.setFont(UIManager.getFont("Label.font"));
+        return texto;
     }
 
     private void promocionarSeleccionado() {
