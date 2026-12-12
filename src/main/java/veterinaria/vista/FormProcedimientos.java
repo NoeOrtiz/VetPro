@@ -1,6 +1,8 @@
 
 package veterinaria.vista;
 
+import veterinaria.util.ui.TableLayoutSupport;
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.Component;
 import java.awt.event.ItemEvent;
 import java.awt.event.MouseAdapter;
@@ -78,6 +80,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
 
     public FormProcedimientos() {
         initComponents();
+        configurarPresentacion();
         PermisoUI.aplicar(this);
         initListeners();
         jpRegistrarProcedimientos.setVisible(false);
@@ -843,6 +846,25 @@ private void syncObservacionesPorEstado() {
             JOptionPane.showMessageDialog(this, "Por favor, seleccione un Procedimiento para eliminar.", "Advertencia", JOptionPane.WARNING_MESSAGE);
         }
         return false;
+    }
+
+    private void configurarPresentacion() {
+        lbInternaciones.setText("Procedimientos");
+        EstiloHibrido.tituloPrincipal(lbInternaciones);
+        EstiloHibrido.titulos(lbRegistarIngresos, lbListaDePacientes);
+        lbBusqueda.setText("Buscar paciente");
+        lbListaDePacientes.setText("Procedimientos registrados");
+        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
+        EstiloHibrido.botonesSecundarios(btnEditar, btnCancelar);
+        EstiloHibrido.botonesSutiles(btnLimpiar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
+        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
+        EstiloHibrido.alturaAcciones(btnNuevo, btnGuardar);
+        EstiloHibrido.alturaAcciones(btnEditar, btnCancelar);
+        EstiloHibrido.alturaAcciones(btnLimpiar);
+        tableProcedimientos.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        TableLayoutSupport.prepare(this);
     }
 
     @SuppressWarnings("unchecked")

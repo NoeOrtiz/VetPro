@@ -1,5 +1,7 @@
 package veterinaria.vista;
 
+import veterinaria.util.ui.TableLayoutSupport;
+import veterinaria.util.ui.EstiloHibrido;
 import java.awt.Component;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
@@ -80,6 +82,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
 
     public FormHospitalizaciones() {
         initComponents();
+        configurarPresentacion();
         try {
             tableHospitalizaciones.setPreferredSize(null);
             tableHospitalizaciones.setMinimumSize(null);
@@ -1382,6 +1385,28 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
             JOptionPane.showMessageDialog(this, "Por favor, seleccione una Hospitalización para eliminar.", "Advertencia", JOptionPane.WARNING_MESSAGE);
         }
         return false;
+    }
+
+    private void configurarPresentacion() {
+        lbInternaciones.setText("Hospitalización");
+        EstiloHibrido.tituloPrincipal(lbInternaciones);
+        EstiloHibrido.titulos(lbTituloAgendaHospitalizacion, lbRegistarIngresos, lbAltaPaciente, lbListaDeHospitalizaciones);
+        lbBusqueda.setText("Buscar paciente");
+        lbListaDeHospitalizaciones.setText("Hospitalizaciones registradas");
+        EstiloHibrido.botonesPrimarios(btnAgendarHospitalizacion, btnGuardar);
+        EstiloHibrido.botonesSecundarios(btnRegistrarIngresoHospitalizacion, btnAltaPacienteHospitalizacion, btnEditarHospitalizacion, btnVerRegistro, btnImprimirRegistro, btnCancelar);
+        EstiloHibrido.botonesPeligro(btnCancelarHospitalizacion);
+        EstiloHibrido.botonesSutiles(btnLimpiar);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnAgendarHospitalizacion);
+        EstiloHibrido.iconosBoton("ver_recibo.svg", btnVerRegistro);
+        EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimirRegistro);
+        EstiloHibrido.alturaAcciones(btnAgendarHospitalizacion, btnGuardar);
+        EstiloHibrido.alturaAcciones(btnRegistrarIngresoHospitalizacion, btnAltaPacienteHospitalizacion, btnEditarHospitalizacion, btnVerRegistro, btnImprimirRegistro, btnCancelar);
+        EstiloHibrido.alturaAcciones(btnCancelarHospitalizacion);
+        EstiloHibrido.alturaAcciones(btnLimpiar);
+        tableHospitalizaciones.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
+        TableLayoutSupport.prepare(this);
     }
 
     @SuppressWarnings("unchecked")
