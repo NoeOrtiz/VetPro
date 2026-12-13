@@ -803,7 +803,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         boolean ingresoVigente=false;
         if(p){ Hospitalizacion h=hospitalizacionControlador.buscarHospitalizacionPorId((Integer)tableHospitalizaciones.getModel().getValueAt(tableHospitalizaciones.convertRowIndexToModel(f),1)); ingresoVigente=HospitalizacionService.horarioDeIngresoAlcanzado(h); }
         btnRegistrarIngresoHospitalizacion.setEnabled(p&&ingresoVigente&&hospitalizacionService.puedeRegistrarIngreso());
-        btnRegistrarIngresoHospitalizacion.setToolTipText(!p?"Seleccioná un ingreso pendiente":!hospitalizacionService.puedeRegistrarIngreso()?"No tenés permiso para registrar el ingreso":!ingresoVigente?"Disponible desde la fecha y hora programadas":null);
+        String fechaProgramada=java.util.Objects.toString(tableHospitalizaciones.getModel().getValueAt(tableHospitalizaciones.convertRowIndexToModel(f),4),"");
+        btnRegistrarIngresoHospitalizacion.setToolTipText(!p?"Seleccioná un ingreso pendiente":!hospitalizacionService.puedeRegistrarIngreso()?"No tenés permiso para registrar el ingreso":!ingresoVigente?"Disponible desde el "+fechaProgramada:null);
         btnAltaPacienteHospitalizacion.setEnabled(i&&permiso("GUARDAR")&&hospitalizacionService.esVeterinario());btnCancelarHospitalizacion.setEnabled(p&&permiso("ELIMINAR"));
     }
     private void initListeners(){
@@ -1431,9 +1432,10 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
 
         jpAgendarHospitalizacion.removeAll();jpAgendarHospitalizacion.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 6,hidemode 3","[grow,fill]"));EstiloHibrido.tituloPrincipal(tituloIngresoUrgente);tituloIngresoUrgente.setVisible(false);jpAgendarHospitalizacion.add(tituloIngresoUrgente);jpAgendarHospitalizacion.add(lbTituloAgendaHospitalizacion);
         String columnas="[0:300:320,fill][0:300:320,fill][grow,fill]";
-        JPanel paciente=tarjeta("Paciente",columnas),selector=new JPanel(new MigLayout("insets 0,fillx","[][]"));selector.setOpaque(false);
-        selector.add(buscarCliente,"h 34!");selector.add(quitarCliente,"h 34!");
-        paciente.add(campo("Paciente: *",pacienteVisible),"cell 0 1");paciente.add(campo("Cliente: *",clienteVisible),"cell 1 1");paciente.add(selector,"cell 2 1,aligny bottom");
+        JPanel paciente=tarjeta("Paciente",columnas),selector=new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT,6,0));selector.setOpaque(false);
+        EstiloHibrido.alturaAcciones(buscarCliente,quitarCliente);
+        selector.add(buscarCliente);selector.add(quitarCliente);
+        paciente.add(campo("Paciente: *",pacienteVisible),"cell 0 1");paciente.add(campo("Cliente: *",clienteVisible),"cell 1 1");paciente.add(selector,"cell 2 1,alignx left,aligny bottom");
         paciente.add(resumenPaciente,"cell 0 2,span 3,growx");jpAgendarHospitalizacion.add(paciente);
         JPanel motivo=tarjeta("Motivo y horario",columnas);
         motivo.add(campo("Tipo de atención: *",modalidad),"cell 0 1");
@@ -1464,9 +1466,10 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         jpAltaPaciente.removeAll();jpAltaPaciente.setLayout(new MigLayout("insets 0,fillx,wrap 1","[grow,fill]"));jpAltaPaciente.add(lbAltaPaciente);JPanel alta=tarjeta("Alta médica","[grow,fill]");alta.add(resumenAlta,"wrap");alta.add(campo("Fecha y hora de alta: *",spFechaHoraAlta),"wrap");alta.add(new JLabel("Tratamiento e indicaciones: *"),"wrap");alta.add(jScrollPane1,"growx,h 150!,wrap");jpAltaPaciente.add(alta);
         jpButtonPanel.removeAll();jpButtonPanel.setLayout(new MigLayout("insets 0,fillx","[grow][][][]"));jpButtonPanel.add(new JPanel(),"growx");jpButtonPanel.add(btnLimpiar,"h 34!");jpButtonPanel.add(btnCancelar,"h 34!,w 150!");jpButtonPanel.add(btnGuardar,"h 34!,w 150!");
         removeAll();setLayout(new BorderLayout(0,6));setBorder(BorderFactory.createEmptyBorder(8,12,8,12));
-        JPanel cuerpo=new JPanel(new MigLayout("insets 0,fill,wrap 1,hidemode 3,gapy 5","[grow,fill]","[][][][][grow,fill]"));cuerpo.setOpaque(false);
-        cuerpo.add(jpHeader,"cell 0 0,growx");cuerpo.add(jpAgendarHospitalizacion,"cell 0 1,growx");cuerpo.add(jpRegistrarIngresos,"cell 0 2,growx");cuerpo.add(jpAltaPaciente,"cell 0 3,growx");cuerpo.add(jpListaHospitalizaciones,"cell 0 4,grow");
-        add(cuerpo,BorderLayout.CENTER);add(jpButtonPanel,BorderLayout.SOUTH);
+        JPanel cuerpo=new JPanel(new MigLayout("insets 0,fill,wrap 1,hidemode 3,gapy 5","[grow,fill]","[][][][][][grow,fill]"));cuerpo.setOpaque(false);
+        cuerpo.add(jpHeader,"cell 0 0,growx");cuerpo.add(jpAgendarHospitalizacion,"cell 0 1,growx");cuerpo.add(jpRegistrarIngresos,"cell 0 2,growx");cuerpo.add(jpAltaPaciente,"cell 0 3,growx");
+        cuerpo.add(jpButtonPanel,"cell 0 4,growx,gaptop 8");cuerpo.add(jpListaHospitalizaciones,"cell 0 5,grow");
+        add(cuerpo,BorderLayout.CENTER);
         setMinimumSize(new Dimension(0,0));
     }
     private void abrirIngresoInmediato(){
