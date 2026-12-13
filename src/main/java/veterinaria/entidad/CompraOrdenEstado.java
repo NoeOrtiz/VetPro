@@ -22,7 +22,7 @@ public enum CompraOrdenEstado {
     }
 
     public boolean admiteRecepcion() {
-        return this == CONFIRMADA || this == ENVIADA || this == REC_PARCIAL;
+        return this == ENVIADA || this == REC_PARCIAL;
     }
 
     public boolean admiteAnulacion() {

@@ -68,7 +68,10 @@ public class FormRecibirPedido extends JPanel {
     }
 
     private void configurarTablas() {
-        modelOrdenes = lectura("ID", "N.º de orden", "Fecha", "Proveedor", "CUIT", "Estado");
+        modelOrdenes = new DefaultTableModel(new String[]{"Seleccionar", "N.º de orden", "Fecha", "Proveedor", "CUIT", "Estado", "ID"}, 0) {
+            @Override public Class<?> getColumnClass(int c) { return c == 0 ? Boolean.class : c == 6 ? Integer.class : String.class; }
+            @Override public boolean isCellEditable(int f, int c) { return c == 0; }
+        };
         modelPendientes = new DefaultTableModel(new String[]{"ID", "Código", "Producto", "Unidad", "Pedido", "Recibido", "Pendiente", "Recibir ahora", "Costo orden", "Costo entrega"}, 0) {
             @Override public boolean isCellEditable(int f, int c) { return permisoGuardar && (c == 7 || c == 9); }
         };
@@ -76,7 +79,18 @@ public class FormRecibirPedido extends JPanel {
         tableOrdenesConfirmadas.setModel(modelOrdenes);
         tablePendientePorProducto.setModel(modelPendientes);
         tableHistorialDeRecepciones.setModel(modelRecepciones);
-        prepararTabla(tableOrdenesConfirmadas, new int[]{0, 110, 100, 330, 140, 150}, true);
+        prepararTabla(tableOrdenesConfirmadas, new int[]{90, 110, 100, 330, 140, 150, 0}, false);
+        tableOrdenesConfirmadas.removeColumn(tableOrdenesConfirmadas.getColumnModel().getColumn(6));
+        var seleccion = tableOrdenesConfirmadas.getColumnModel().getColumn(0);
+        seleccion.setMinWidth(85);
+        seleccion.setMaxWidth(105);
+        seleccion.setCellRenderer(new veterinaria.vista.table.TableGradientCheckBoxRenderer());
+        for (int i = 1; i < tableOrdenesConfirmadas.getColumnCount(); i++)
+            tableOrdenesConfirmadas.getColumnModel().getColumn(i).setCellRenderer(new TableGradientCell(0));
+        new veterinaria.util.ManejoTablas().asegurarSeleccionUnica(tableOrdenesConfirmadas);
+        tableOrdenesConfirmadas.putClientProperty("vetpro.seleccion.rapida", Boolean.TRUE);
+        if (tableOrdenesConfirmadas instanceof veterinaria.vista.table.AutoTable auto)
+            auto.setIgnorarActualizacionesCheckbox(true);
         prepararTabla(tablePendientePorProducto, new int[]{0, 65, 220, 78, 65, 70, 75, 100, 105, 110}, true);
         prepararTabla(tableHistorialDeRecepciones, new int[]{0, 180, 180, 180, 140}, true);
         tablePendientePorProducto.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
@@ -160,11 +174,11 @@ public class FormRecibirPedido extends JPanel {
         paginasOrdenes.activarBusquedaPorPrefijo();
         txtBusqueda.setLayout(new BorderLayout());
         txtBusqueda.add(paginasOrdenes.getBotonLimpiar(), BorderLayout.EAST);
-        var altoProv = EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 2, txtBusqueda);
-        EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 0, txtBusqueda);
-        EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 3, txtBusqueda);
+        var altoProv = EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 3, txtBusqueda);
+        EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 1, txtBusqueda);
+        EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 4, txtBusqueda);
         paginasOrdenes.activarFilasMultilinea(altoProv);
-        tableOrdenesConfirmadas.getColumnModel().getColumn(4).setCellRenderer(new TableGradientCell(-1) {
+        tableOrdenesConfirmadas.getColumnModel().getColumn(5).setCellRenderer(new TableGradientCell(0) {
             private String estado;
             @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int col) {
                 super.getTableCellRendererComponent(t, "", s, f, r, col);
@@ -240,10 +254,12 @@ public class FormRecibirPedido extends JPanel {
     private void initListeners() {
         btnBuscar.addActionListener(e -> paginasOrdenes.actualizar());
         filtroEstado.addActionListener(e -> cargarOrdenes());
-        tableOrdenesConfirmadas.getSelectionModel().addListSelectionListener(e -> actualizarAcciones());
+        veterinaria.util.GestorTablas.instalarSeleccion(tableOrdenesConfirmadas, this::actualizarAcciones);
+        tableOrdenesConfirmadas.getRowSorter().addRowSorterListener(e -> SwingUtilities.invokeLater(this::actualizarAcciones));
         tableOrdenesConfirmadas.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                int col = tableOrdenesConfirmadas.columnAtPoint(e.getPoint());
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e) && col > 0 && tableOrdenesConfirmadas.rowAtPoint(e.getPoint()) >= 0) {
                     if (recibir.isEnabled()) recibir.doClick(); else if (historial.isEnabled()) historial.doClick();
                 }
             }
@@ -277,23 +293,26 @@ public class FormRecibirPedido extends JPanel {
                 int f = filtroEstado.getSelectedIndex();
                 if (f == 0 && !s.admiteRecepcion() || f == 1 && s != CompraOrdenEstado.REC_PARCIAL
                         || f == 2 && !cerrada || f == 3 && !s.admiteRecepcion() && !cerrada && s != CompraOrdenEstado.ANULADA) continue;
-                modelOrdenes.addRow(new Object[]{o.getIdCompraOrden(), o.getNumeroOrden(),
+                modelOrdenes.addRow(new Object[]{Boolean.FALSE, o.getNumeroOrden(),
                     o.getFechaPedido() == null ? "" : fecha.format(o.getFechaPedido()), proveedor(o),
-                    o.getProveedor() == null ? "" : o.getProveedor().getCuit(), s.etiqueta()});
+                    o.getProveedor() == null ? "" : o.getProveedor().getCuit(), s.etiqueta(), o.getIdCompraOrden()});
             }
         } finally { cargando = false; }
         paginasOrdenes.actualizar();
         actualizarAcciones();
     }
 
+    private int filaElegida() {
+        return new veterinaria.util.ManejoTablas().comprobarElementoSeleccionado(tableOrdenesConfirmadas);
+    }
     private Integer idElegido() {
-        int fila = tableOrdenesConfirmadas.getSelectedRow();
-        return fila < 0 ? null : (Integer) modelOrdenes.getValueAt(tableOrdenesConfirmadas.convertRowIndexToModel(fila), 0);
+        int fila = filaElegida();
+        return fila < 0 ? null : (Integer) modelOrdenes.getValueAt(tableOrdenesConfirmadas.convertRowIndexToModel(fila), 6);
     }
     private void actualizarAcciones() {
-        int fila = tableOrdenesConfirmadas.getSelectedRow();
+        int fila = filaElegida();
         String s = fila < 0 ? "" : Objects.toString(modelOrdenes.getValueAt(tableOrdenesConfirmadas.convertRowIndexToModel(fila), 5), "");
-        recibir.setEnabled(!cargando && permisoGuardar && (s.equals("Enviada") || s.equals("Recepción parcial") || s.equals("Aprobada")));
+        recibir.setEnabled(!cargando && permisoGuardar && (s.equals("Enviada") || s.equals("Recepción parcial")));
         historial.setEnabled(!cargando && fila >= 0);
     }
     private String proveedor(CompraOrden o) { return o.getProveedor() == null ? "" : safe(o.getProveedor().getRazonSocial()); }

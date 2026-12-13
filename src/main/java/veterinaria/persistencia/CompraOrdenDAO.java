@@ -104,7 +104,7 @@ public class CompraOrdenDAO {
     }
 
     public List<CompraOrden> buscarRecepcionables(String texto) {
-        return buscarPorEstados(texto, List.of(CompraOrdenEstado.CONFIRMADA, CompraOrdenEstado.ENVIADA,
+        return buscarPorEstados(texto, List.of(CompraOrdenEstado.ENVIADA,
                 CompraOrdenEstado.REC_PARCIAL), false);
     }
 
