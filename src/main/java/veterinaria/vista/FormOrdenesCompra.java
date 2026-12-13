@@ -62,8 +62,11 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private final JButton editarLinea = new JButton("Editar línea");
     private final JButton buscarProveedorOrden = new JButton("Buscar proveedor");
     private final JButton buscarProductoOrden = new JButton("Buscar producto");
-    private final JButton imprimirOrden = new JButton("Imprimir orden");
+    private final JButton imprimirOrden = new JButton("Imprimir OC");
     private final JButton btnHistorial = new JButton("Historial");
+    private final JButton historialListado = new JButton("Historial");
+    private final List<JComponent> controlesEdicionLinea = new ArrayList<>();
+    private javax.swing.table.TableColumn columnaSeleccionLinea;
     private final JButton guardarYConfirmar = new JButton("Guardar y confirmar");
     private final JTextField observaciones = new JTextField();
     private final JTextField costoUnitario = new JTextField();
@@ -174,7 +177,11 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         buscarProveedorOrden.addActionListener(e -> buscarEnCombo(jcbProveedor, "Buscar proveedor"));
         buscarProductoOrden.addActionListener(e -> buscarEnCombo(jcbProductoProducto, "Buscar producto del rubro"));
         imprimirOrden.addActionListener(e -> imprimirDetalleOrden());
-        btnHistorial.addActionListener(e -> abrirHistorial());
+        btnHistorial.addActionListener(e -> abrirHistorial(ordenEnEdicion));
+        historialListado.addActionListener(e -> {
+            Integer id = getIdOrdenSeleccionadaEnLista();
+            if (id != null) abrirHistorial(ordenCtrl.buscarPorId(id));
+        });
         guardarYConfirmar.addActionListener(e -> guardarOrden(true));
         jcbProductoProducto.addActionListener(e -> sugerirCostoUnitario());
 
@@ -213,7 +220,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 int row = tableOrdenPedido.rowAtPoint(e.getPoint());
-                if (row >= 0) {
+                if (row >= 0 && modoEdicion) {
                     if (tableOrdenPedido.columnAtPoint(e.getPoint()) > 0) {
                         tableOrdenPedido.setValueAt(Boolean.TRUE, row, 0);
                     }
@@ -232,6 +239,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         boolean pendiente = seleccionado && ESTADO_PENDIENTE.equals(tableOrdenesDeCompras.getValueAt(vista,
                 tableOrdenesDeCompras.convertColumnIndexToView(5)));
         verOrden.setEnabled(seleccionado);
+        historialListado.setEnabled(seleccionado);
         btnEditarOrdenPedido.setEnabled(pendiente && permisoEditar);
         btnEliminarOrdenPedido.setEnabled(pendiente && permisoAnular);
         btnConfirmarOrden.setEnabled(pendiente && permisoConfirmar);
@@ -781,11 +789,11 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         imprimirTabla(modelo, "Órdenes de compra");
     }
 
-    private void abrirHistorial() {
-        if (ordenEnEdicion == null || ordenEnEdicion.getIdCompraOrden() == null) return;
+    private void abrirHistorial(CompraOrden orden) {
+        if (orden == null || orden.getIdCompraOrden() == null) return;
         List<veterinaria.entidad.Auditoria> cambios;
         try {
-            cambios = ordenCtrl.historial(ordenEnEdicion.getIdCompraOrden());
+            cambios = ordenCtrl.historial(orden.getIdCompraOrden());
         } catch (RuntimeException ex) {
             veterinaria.util.AppLog.error(FormOrdenesCompra.class, "No se pudo cargar el historial", ex);
             JOptionPane.showMessageDialog(this, "No se pudo consultar el historial de la orden.");
@@ -796,10 +804,10 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
                 java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         JPanel contenido = new JPanel(new MigLayout("insets 14 16, fillx, wrap 1, gapy 8", "[0:pref,grow,fill]"));
-        JLabel titulo = new JLabel("Orden " + ordenEnEdicion.getNumeroOrden());
+        JLabel titulo = new JLabel("Orden " + orden.getNumeroOrden());
         EstiloHibrido.tituloPrincipal(titulo);
         contenido.add(titulo);
-        if (ordenEnEdicion.getFechaPedido() != null) contenido.add(new JLabel(fmtFecha.format(ordenEnEdicion.getFechaPedido())));
+        if (orden.getFechaPedido() != null) contenido.add(new JLabel(fmtFecha.format(orden.getFechaPedido())));
         JPanel tarjeta = new JPanel(new MigLayout("insets 12, fillx, wrap 1, gapy 8", "[0:pref,grow,fill]"));
         tarjeta.putClientProperty("FlatLaf.styleClass", "tarjeta");
         JLabel seccion = new JLabel("Cambios de estado");
@@ -970,6 +978,20 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         boolean guardada = ordenEnEdicion != null && ordenEnEdicion.getIdCompraOrden() != null;
         imprimirOrden.setEnabled(!enabled && guardada);
         btnHistorial.setEnabled(guardada);
+        boolean soloLectura = !enabled && guardada;
+        btnHistorial.setVisible(!soloLectura || !isOrdenConfirmada());
+        btnLimpiarOrden.setVisible(!soloLectura);
+        btnGuardarOrden.setVisible(!soloLectura);
+        guardarYConfirmar.setVisible(!soloLectura);
+        buscarProveedorOrden.setVisible(!soloLectura);
+        for (JComponent control : controlesEdicionLinea) control.setVisible(!soloLectura);
+        int columnaVisible = tableOrdenPedido.convertColumnIndexToView(0);
+        if (soloLectura && columnaVisible >= 0) {
+            tableOrdenPedido.removeColumn(columnaSeleccionLinea);
+        } else if (!soloLectura && columnaVisible < 0) {
+            tableOrdenPedido.addColumn(columnaSeleccionLinea);
+            tableOrdenPedido.moveColumn(tableOrdenPedido.getColumnCount() - 1, 0);
+        }
         costoUnitario.setEnabled(enabled);
         btnLimpiarOrden.setEnabled(enabled);
         btnAgregarProducto.setEnabled(enabled);
@@ -1263,7 +1285,8 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         EstiloHibrido.estilizarAccionOperacion(buscarProductoOrden, "buscar.svg");
         EstiloHibrido.estilizarAccionOperacion(imprimirOrden, "imprimir_recibo.svg");
         EstiloHibrido.estilizarAccionOperacion(btnHistorial, "movimientos_stock.svg");
-        EstiloHibrido.alturaAcciones(btnHistorial);
+        EstiloHibrido.estilizarAccionOperacion(historialListado, "movimientos_stock.svg");
+        EstiloHibrido.alturaAcciones(btnHistorial, historialListado);
         configurarListadoOrdenes();
         configurarEditorOrden();
 
@@ -1293,7 +1316,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         filtros.add(limpiarBusqueda);
         filaAcciones.add(filtros, BorderLayout.WEST);
         JPanel acciones = EstiloHibrido.filaAcciones();
-        for (JButton boton : new JButton[]{verOrden, btnEditarOrdenPedido, btnEliminarOrdenPedido,
+        for (JButton boton : new JButton[]{verOrden, historialListado, btnEditarOrdenPedido, btnEliminarOrdenPedido,
                 btnConfirmarOrden, imprimirListado}) acciones.add(boton);
         filaAcciones.add(acciones, BorderLayout.CENTER);
         jpHeader.add(filaAcciones);
@@ -1410,9 +1433,11 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         datos.add(campoOrden("Observaciones", observaciones), "growx");
 
         JPanel productos = FormProducto.tarjetaEditor("Productos");
-        productos.add(campoOrden("Producto: *", conBusqueda(jcbProductoProducto, buscarProductoOrden)), "growx");
-        productos.add(campoOrden("Cantidad: *", txtCantidadProducto), "growx");
-        productos.add(campoOrden("Costo unitario: *", costoUnitario), "growx");
+        for (JPanel control : List.of(campoOrden("Producto: *", conBusqueda(jcbProductoProducto, buscarProductoOrden)),
+                campoOrden("Cantidad: *", txtCantidadProducto), campoOrden("Costo unitario: *", costoUnitario))) {
+            controlesEdicionLinea.add(control);
+            productos.add(control, "growx, hidemode 3");
+        }
         JPanel lineas = EstiloHibrido.filaAcciones();
         lineas.add(btnAgregarProducto);
         lineas.add(editarLinea);
@@ -1425,7 +1450,8 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         rubro.add(jcbCategoriaProducto, "h 34!");
         opcionesLinea.add(rubro, BorderLayout.WEST);
         opcionesLinea.add(lineas, BorderLayout.CENTER);
-        productos.add(opcionesLinea, "span 3, growx");
+        controlesEdicionLinea.add(opcionesLinea);
+        productos.add(opcionesLinea, "span 3, growx, hidemode 3");
         EstiloHibrido.tablaClientes(tableOrdenPedido, -1);
         tableOrdenPedido.setMinimumSize(null);
         tableOrdenPedido.setPreferredSize(null);
@@ -1435,7 +1461,8 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
             tabla.setIgnorarActualizacionesCheckbox(true);
         }
         var columnasItems = tableOrdenPedido.getColumnModel();
-        columnasItems.getColumn(0).setCellRenderer(new TableGradientCheckBoxRenderer());
+        columnaSeleccionLinea = columnasItems.getColumn(0);
+        columnaSeleccionLinea.setCellRenderer(new TableGradientCheckBoxRenderer());
         for (int i = 1; i < columnasItems.getColumnCount(); i++) {
             columnasItems.getColumn(i).setCellRenderer(new TableGradientCell(0) {
                 @Override public java.awt.Component getTableCellRendererComponent(JTable tabla, Object valor,
