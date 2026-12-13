@@ -32,6 +32,16 @@ public class HospitalizacionService {
         var s=SesionUsuario.getInstancia();
         return s!=null && s.getUsuario()!=null && s.getRol()!=null && "Veterinario".equalsIgnoreCase(s.getRol().getNombreRol());
     }
+    public boolean puedeRegistrarIngreso() {
+        var s=SesionUsuario.getInstancia();
+        return permiso("GUARDAR") && s!=null && s.getRol()!=null
+                && (esVeterinario() || "Administrador".equalsIgnoreCase(s.getRol().getNombreRol()));
+    }
+    private Usuario profesionalIngreso(EntityManager em, Usuario previsto) {
+        Integer id=esVeterinario()?SesionUsuario.getInstancia().getUsuario().getIdUsuario():previsto==null?null:previsto.getIdUsuario();
+        Usuario u=id==null?null:em.find(Usuario.class,id);
+        return u!=null && u.isActivo() && u.getRol()!=null && "Veterinario".equalsIgnoreCase(u.getRol().getNombreRol())?u:null;
+    }
     private void bloquear(EntityManager em) {
         em.createNativeQuery("INSERT INTO configuracion (clave,valor,descripcion) VALUES ('HOSPITALIZACION_MUTEX','1','Control transaccional de ingresos') ON DUPLICATE KEY UPDATE valor=valor").executeUpdate();
     }
@@ -69,14 +79,16 @@ public class HospitalizacionService {
     }
 
     public boolean registrarIngresoUrgencia(Hospitalizacion h) {
-        if(!permiso("GUARDAR") || !esVeterinario() || !pacienteValido(h) || h.getDiagnostico()==null || h.getDiagnostico().isBlank()) return false;
+        if(!puedeRegistrarIngreso() || !pacienteValido(h) || h.getDiagnostico()==null || h.getDiagnostico().isBlank()) return false;
         EntityManager em=JPAUtil.getEntityManager();
         try {
             em.getTransaction().begin(); bloquear(em);
             Mascota m=em.find(Mascota.class,h.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE);
             if(m==null || m.getCliente()==null || !java.util.Objects.equals(m.getCliente().getIdCliente(),h.getCliente().getIdCliente()) || !modalidadPermitida(em,h) || !capacidadDisponible(em,h) || existeOtroInternado(em,m.getIdMascota(),null)) return false;
             var actor=em.getReference(Usuario.class,SesionUsuario.getInstancia().getUsuario().getIdUsuario());
-            h.setMascota(m);h.setCliente(m.getCliente());h.setUsuarioGestion(actor);h.setVeterinario(actor);
+            Usuario profesional=profesionalIngreso(em,h.getVeterinario());
+            if(profesional==null)return false;
+            h.setMascota(m);h.setCliente(m.getCliente());h.setUsuarioGestion(actor);h.setVeterinario(profesional);
             h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
             h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());h.setSlot(null);
             em.persist(h);em.getTransaction().commit();return true;
@@ -218,7 +230,7 @@ public class HospitalizacionService {
         return h!=null && h.getFechaIngreso()!=null && h.getHora()!=null && !h.getFechaIngreso().atTime(h.getHora()).isAfter(LocalDateTime.now());
     }
     public boolean registrarIngresoPendiente(Integer idHospitalizacion,String diagnostico,Integer idUsuarioGestion) {
-        if(idHospitalizacion==null || !permiso("GUARDAR") || !esVeterinario() || diagnostico==null || diagnostico.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario()))return false;
+        if(idHospitalizacion==null || !puedeRegistrarIngreso() || diagnostico==null || diagnostico.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario()))return false;
         EntityManager em=JPAUtil.getEntityManager();
         try{
             em.getTransaction().begin();bloquear(em);
@@ -232,7 +244,8 @@ public class HospitalizacionService {
                 s.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);h.setSlot(null);
             }
             var actor=em.getReference(Usuario.class,idUsuarioGestion);
-            h.setVeterinario(actor);h.setUsuarioGestion(actor);h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
+            Usuario profesional=profesionalIngreso(em,h.getVeterinario());if(profesional==null)return false;
+            h.setVeterinario(profesional);h.setUsuarioGestion(actor);h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
             h.setDiagnostico(diagnostico);h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());em.getTransaction().commit();return true;
         }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
