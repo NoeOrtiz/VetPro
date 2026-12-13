@@ -89,6 +89,9 @@ public class PanelConfigPeluqueria extends JPanel {
     private final JSpinner spDuracionLab = new JSpinner(new SpinnerNumberModel(
             ConfiguracionService.DEFAULT_DURACION_TURNO_LABORATORIO_MIN, 5, 480, 5));
 
+    private final JSpinner spCapacidadLab = new JSpinner(new SpinnerNumberModel(1, 1, 20, 1));
+    private final javax.swing.JTextField labDesde = new javax.swing.JTextField(6), labHasta = new javax.swing.JTextField(6), labTardeDesde = new javax.swing.JTextField(6), labTardeHasta = new javax.swing.JTextField(6);
+
     // ---------------- Hospitalización ----------------
     private final JLabel lbHospDias = new JLabel("Días habilitados:");
     private final JCheckBox hosLun = new JCheckBox("Lun");
@@ -214,6 +217,11 @@ public class PanelConfigPeluqueria extends JPanel {
 
         addRow(panel, c, row++, lbLabDias, buildDiasPanel(labLun, labMar, labMie, labJue, labVie, labSab, labDom));
         addRow(panel, c, row++, lbDuracionLab, spDuracionLab);
+        addRow(panel, c, row++, new JLabel("Capacidad simultánea"), spCapacidadLab);
+        addRow(panel, c, row++, new JLabel("Mañana - Desde (HH:mm)"), labDesde);
+        addRow(panel, c, row++, new JLabel("Mañana - Hasta (HH:mm)"), labHasta);
+        addRow(panel, c, row++, new JLabel("Tarde - Desde (HH:mm)"), labTardeDesde);
+        addRow(panel, c, row++, new JLabel("Tarde - Hasta (HH:mm)"), labTardeHasta);
         addHelpRow(panel, c, row++, helpLab);
 
         return panel;
@@ -310,6 +318,8 @@ public class PanelConfigPeluqueria extends JPanel {
 
             // Laboratorio
             spDuracionLab.setValue(ConfiguracionService.DEFAULT_DURACION_TURNO_LABORATORIO_MIN);
+            spCapacidadLab.setValue(1);
+            labDesde.setText("09:00"); labHasta.setText("11:00"); labTardeDesde.setText("17:00"); labTardeHasta.setText("20:00");
             setDiasFromConfig(labLun, labMar, labMie, labJue, labVie, labSab, labDom,
                     ConfiguracionService.DEFAULT_DIAS_HABILITADOS_LABORATORIO);
 
@@ -359,6 +369,11 @@ public class PanelConfigPeluqueria extends JPanel {
                         ConfiguracionService.DEFAULT_DIAS_HABILITADOS_PELUQUERIA));
 
         // Laboratorio
+        spCapacidadLab.setValue(Math.max(1, Math.min(20, configService.getInt("LABORATORIO_CAPACIDAD", 1))));
+        labDesde.setText(configService.getString("LABORATORIO_MANANA_DESDE", "09:00"));
+        labHasta.setText(configService.getString("LABORATORIO_MANANA_HASTA", "11:00"));
+        labTardeDesde.setText(configService.getString("LABORATORIO_TARDE_DESDE", "17:00"));
+        labTardeHasta.setText(configService.getString("LABORATORIO_TARDE_HASTA", "20:00"));
         spDuracionLab.setValue(configService.getInt(
                 ConfiguracionService.KEY_DURACION_TURNO_LABORATORIO_MIN,
                 ConfiguracionService.DEFAULT_DURACION_TURNO_LABORATORIO_MIN));
@@ -449,6 +464,11 @@ public class PanelConfigPeluqueria extends JPanel {
 
         // Laboratorio
         int durLab = (Integer) spDuracionLab.getValue();
+        try {
+            var a = java.time.LocalTime.parse(labDesde.getText().trim()); var b = java.time.LocalTime.parse(labHasta.getText().trim());
+            var d = java.time.LocalTime.parse(labTardeDesde.getText().trim()); var e = java.time.LocalTime.parse(labTardeHasta.getText().trim());
+            if (!b.isAfter(a) || !e.isAfter(d) || d.isBefore(b)) throw new IllegalArgumentException();
+        } catch (RuntimeException ex) { JOptionPane.showMessageDialog(this, "Revisá los horarios de Laboratorio (HH:mm, sin superposición)."); return; }
         String diasLab = buildDiasConfig(labLun, labMar, labMie, labJue, labVie, labSab, labDom);
         if (diasLab.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Debe habilitar al menos un día para Laboratorio.", "Validación",
@@ -496,6 +516,11 @@ public class PanelConfigPeluqueria extends JPanel {
                 "Días habilitados para Laboratorio (1=Lun ... 7=Dom)");
         ok &= configService.setInt(ConfiguracionService.KEY_DURACION_TURNO_LABORATORIO_MIN, durLab,
                 "Duración estándar del turno de Laboratorio (minutos)");
+        ok &= configService.setInt("LABORATORIO_CAPACIDAD", (Integer) spCapacidadLab.getValue(), "Capacidad simultánea de Laboratorio");
+        ok &= configService.setString("LABORATORIO_MANANA_DESDE", labDesde.getText().trim(), "Inicio mañana Laboratorio");
+        ok &= configService.setString("LABORATORIO_MANANA_HASTA", labHasta.getText().trim(), "Fin mañana Laboratorio");
+        ok &= configService.setString("LABORATORIO_TARDE_DESDE", labTardeDesde.getText().trim(), "Inicio tarde Laboratorio");
+        ok &= configService.setString("LABORATORIO_TARDE_HASTA", labTardeHasta.getText().trim(), "Fin tarde Laboratorio");
 
         // Hospitalización
         ok &= configService.setString(ConfiguracionService.KEY_DIAS_HABILITADOS_HOSPITALIZACION, diasHosp,

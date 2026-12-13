@@ -4,6 +4,7 @@ public enum EstadoLaboratorio {
 
     PENDIENTE("Pendiente"),
     CONFIRMADO("Confirmado"),
+    EN_EXTRACCION("En extracción"),
     PROCESADO("Procesado"),
     ENVIADO("Enviado"),
     RECIBIDO("Recibido"),

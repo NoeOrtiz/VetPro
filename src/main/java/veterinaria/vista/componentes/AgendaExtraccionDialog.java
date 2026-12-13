@@ -22,8 +22,8 @@ public final class AgendaExtraccionDialog {
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private AgendaExtraccionDialog() {}
 
-    public static AgendaSlot elegir(Component padre, List<Usuario> veterinarios, AgendaSlotService servicio,
-            Predicate<LocalDate> habilitado, AgendaSlot actual, AgendaSlot preseleccionado) {
+    public static AgendaSlot elegir(Component padre, veterinaria.servicio.AgendaLaboratorioService servicio,
+            veterinaria.entidad.Laboratorio actual, AgendaSlot preseleccionado) {
         JDialog d = new JDialog(SwingUtilities.getWindowAncestor(padre), "Elegir turno de extracción", Dialog.ModalityType.APPLICATION_MODAL);
         JPanel cuerpo = new JPanel(new MigLayout("insets 16, fill, wrap 1, gapy 10", "[grow,fill]", "[][][][grow,fill][][]"));
         JLabel titulo = new JLabel("Agenda de extracciones");
@@ -37,7 +37,7 @@ public final class AgendaExtraccionDialog {
         cuerpo.add(navegacion);
         JPanel dias = new JPanel(new GridLayout(1, 7, 6, 0));
         cuerpo.add(dias);
-        DefaultTableModel modelo = new DefaultTableModel(new String[]{"Horario", "Veterinario asignado", "Disponibilidad"}, 0) {
+        DefaultTableModel modelo = new DefaultTableModel(new String[]{"Horario", "Servicio", "Disponibilidad"}, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         JTable tabla = new JTable(modelo);
@@ -76,30 +76,18 @@ public final class AgendaExtraccionDialog {
             LocalDate dia = fecha[0];
             tabla.clearSelection(); modelo.setRowCount(0); opciones.clear(); usar.setEnabled(false);
             paginas.actualizar();
-            if (!habilitado.test(dia)) { aviso.setText("El servicio no atiende este día."); return; }
+            if (!servicio.habilitado(dia)) { aviso.setText("El servicio no atiende este día."); return; }
             aviso.setText("Consultando horarios disponibles...");
             new SwingWorker<List<AgendaSlot>, Void>() {
                 @Override protected List<AgendaSlot> doInBackground() {
-                    List<AgendaSlot> disponibles = new ArrayList<>();
-                    for (Usuario vet : veterinarios) disponibles.addAll(servicio.listarLibres(dia, vet));
-                    if (actual != null && dia.equals(actual.getFecha())) disponibles.add(actual);
-                    LocalTime ahora = LocalTime.now();
-                    disponibles.removeIf(s -> (actual == null || !Objects.equals(actual.getIdSlot(), s.getIdSlot()))
-                            && dia.equals(LocalDate.now()) && s.getHoraInicio().isBefore(ahora));
-                    disponibles.sort(Comparator.comparing(AgendaSlot::getHoraInicio)
-                            .thenComparing(s -> actual != null && Objects.equals(actual.getIdSlot(), s.getIdSlot()) ? 0 : 1)
-                            .thenComparing(s -> s.getVeterinario().getIdUsuario()));
-                    // Un horario por franja: se asigna automáticamente un profesional disponible.
-                    Map<String,AgendaSlot> franjas = new LinkedHashMap<>();
-                    for (AgendaSlot s : disponibles) franjas.putIfAbsent(s.getHoraInicio()+"-"+s.getHoraFin(), s);
-                    return new ArrayList<>(franjas.values());
+                    return servicio.listarDisponibles(dia, actual == null ? null : actual.getIdLaboratorio());
                 }
                 @Override protected void done() {
                     if (version != revision[0] || !d.isDisplayable()) return;
                     try {
                         opciones.addAll(get());
                         for (AgendaSlot s : opciones) modelo.addRow(new Object[]{s.getHoraInicio().format(HORA)+" - "+s.getHoraFin().format(HORA),
-                                nombre(s.getVeterinario()), actual != null && Objects.equals(actual.getIdSlot(), s.getIdSlot()) ? "Turno actual" : "Libre"});
+                                "Laboratorio", actual != null && Objects.equals(actual.getFechaExtraccion(), s.getFecha()) && Objects.equals(actual.getHoraExtraccion(), s.getHoraInicio()) ? "Turno actual" : "Libre"});
                         paginas.actualizar();
                         aviso.setText(opciones.isEmpty() ? "No hay horarios libres para este día." : opciones.size()+" horarios disponibles");
                     } catch (Exception ex) { aviso.setText("No se pudieron consultar los horarios. Elegí otro día para reintentar."); }
@@ -113,7 +101,7 @@ public final class AgendaExtraccionDialog {
             anterior.setEnabled(lunes[0].isAfter(inicioHoy));
             for (int i=0;i<7;i++) {
                 LocalDate dia = lunes[0].plusDays(i);
-                boolean pasado = dia.isBefore(LocalDate.now()), atiende = habilitado.test(dia);
+                boolean pasado = dia.isBefore(LocalDate.now()), atiende = servicio.habilitado(dia);
                 JButton boton = new JButton("<html><center>"+dia.format(DIA)+"<br>"+(pasado?"Pasado":atiende?"Consultar":"Sin atención")+"</center></html>");
                 if (dia.equals(fecha[0])) EstiloHibrido.botonesPrimarios(boton); else EstiloHibrido.botonesSecundarios(boton);
                 boton.setEnabled(!pasado && atiende);

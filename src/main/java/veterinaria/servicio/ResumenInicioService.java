@@ -61,12 +61,8 @@ public class ResumenInicioService {
             long extracciones = -1;
             var sesion = veterinaria.util.SesionUsuario.getInstancia();
             if (sesion != null && sesion.getUsuario() != null && sesion.puede("FormLaboratorio")) {
-                boolean admin = sesion.getRol() != null && sesion.getRol().getNombreRol().toLowerCase(java.util.Locale.ROOT).contains("admin");
-                String jpql = "SELECT COUNT(l) FROM Laboratorio l LEFT JOIN l.veterinario v WHERE l.fechaExtraccion = :dia AND l.estado IN ('Pendiente', 'Confirmado')";
-                if (!admin) jpql += " AND (LOWER(l.usuarioGestion) = LOWER(:nombre) OR v.idUsuario = :id)";
-                var consulta = em.createQuery(jpql, Long.class).setParameter("dia", fecha);
-                if (!admin) consulta.setParameter("nombre", sesion.getNombreApellido()).setParameter("id", sesion.getUsuario().getIdUsuario());
-                extracciones = consulta.getSingleResult();
+                extracciones = em.createQuery("SELECT COUNT(l) FROM Laboratorio l WHERE l.fechaExtraccion = :dia AND l.estado IN ('Pendiente', 'Confirmado', 'En extracción')", Long.class)
+                        .setParameter("dia", fecha).getSingleResult();
             }
             return new Indicadores(((Number) atenciones[0]).longValue(), ((Number) atenciones[1]).longValue(),
                     ((Number) atenciones[2]).longValue(), ((Number) atenciones[3]).longValue(),

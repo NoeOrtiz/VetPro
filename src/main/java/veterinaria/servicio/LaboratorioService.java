@@ -22,11 +22,26 @@ public class LaboratorioService {
     private final LaboratorioDAO laboratorioDAO = new LaboratorioDAO();
 
     private boolean autorizado(Laboratorio lab) {
-        var sesion = SesionUsuario.getInstancia();
-        if (sesion == null || sesion.getUsuario() == null || lab == null || !sesion.puede("FormLaboratorio.GUARDAR")) return false;
-        if (sesion.getRol() != null && "Administrador".equalsIgnoreCase(sesion.getRol().getNombreRol())) return true;
-        if (lab.getVeterinario() != null && java.util.Objects.equals(sesion.getUsuario().getIdUsuario(), lab.getVeterinario().getIdUsuario())) return true;
-        return lab.getUsuarioGestion() != null && lab.getUsuarioGestion().equalsIgnoreCase(sesion.getNombreApellido());
+        var s = SesionUsuario.getInstancia();
+        return lab != null && s != null && s.getUsuario() != null && s.puede("FormLaboratorio") && s.puede("FormLaboratorio.GUARDAR");
+    }
+
+    public boolean esVeterinario() {
+        var s = SesionUsuario.getInstancia();
+        return s != null && s.getUsuario() != null && s.getRol() != null
+                && "Veterinario".equalsIgnoreCase(s.getRol().getNombreRol());
+    }
+
+    public boolean esResponsable(Laboratorio lab) {
+        return esVeterinario() && lab != null && lab.getVeterinario() != null
+                && java.util.Objects.equals(lab.getVeterinario().getIdUsuario(), SesionUsuario.getInstancia().getUsuario().getIdUsuario());
+    }
+
+    private void liberarSlotAnterior(EntityManager em, Laboratorio lab) {
+        if (lab.getSlot() == null) return;
+        AgendaSlot anterior = slotDAO.findByIdForUpdate(em, lab.getSlot().getIdSlot());
+        lab.setSlot(null);
+        if (anterior != null) anterior.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);
     }
 
     private boolean programado(Laboratorio lab) {
@@ -44,21 +59,31 @@ public class LaboratorioService {
     public boolean avanzarEstado(Integer id, EstadoLaboratorio esperado, EstadoLaboratorio destino) {
         if (id == null || esperado == null || destino == null) return false;
         boolean permitido = esperado == EstadoLaboratorio.PENDIENTE && destino == EstadoLaboratorio.CONFIRMADO
-                || (esperado == EstadoLaboratorio.PENDIENTE || esperado == EstadoLaboratorio.CONFIRMADO) && destino == EstadoLaboratorio.PROCESADO
+                || (esperado == EstadoLaboratorio.PENDIENTE || esperado == EstadoLaboratorio.CONFIRMADO) && destino == EstadoLaboratorio.EN_EXTRACCION
+                || esperado == EstadoLaboratorio.EN_EXTRACCION && destino == EstadoLaboratorio.PROCESADO
                 || esperado == EstadoLaboratorio.PROCESADO && destino == EstadoLaboratorio.ENVIADO
                 || esperado == EstadoLaboratorio.ENVIADO && destino == EstadoLaboratorio.RECIBIDO;
         if (!permitido) return false;
         EntityManager em = JPAUtil.getEntityManager();
         try {
             em.getTransaction().begin();
+            AgendaLaboratorioService.bloquear(em);
             Laboratorio lab = em.find(Laboratorio.class, id, LockModeType.PESSIMISTIC_WRITE);
             if (!autorizado(lab) || EstadoLaboratorio.fromEtiqueta(lab.getEstado()) != esperado) return false;
-            if (programado(lab)) {
-                if (lab.getSlot() == null) return false;
-                AgendaSlot slot = slotDAO.findByIdForUpdate(em, lab.getSlot().getIdSlot());
-                if (slot == null || slot.getEstadoSlot() != AgendaSlot.EstadoSlot.RESERVADO) return false;
-                if (destino == EstadoLaboratorio.PROCESADO && slot.getFecha().isAfter(LocalDate.now())) return false;
+            if (destino == EstadoLaboratorio.EN_EXTRACCION) {
+                if (!esVeterinario() || lab.getFechaExtraccion() == null || lab.getFechaExtraccion().isAfter(LocalDate.now())) return false;
+                var profesional = SesionUsuario.getInstancia().getUsuario();
+                long ocupadas = em.createQuery("SELECT COUNT(l) FROM Laboratorio l WHERE l.veterinario.idUsuario = :id AND l.estado = :estado", Long.class)
+                        .setParameter("id", profesional.getIdUsuario()).setParameter("estado", EstadoLaboratorio.EN_EXTRACCION.getEtiqueta()).getSingleResult();
+                if (ocupadas > 0) return false;
+                long enCurso = em.createQuery("SELECT COUNT(l) FROM Laboratorio l WHERE l.estado = :estado", Long.class)
+                        .setParameter("estado", EstadoLaboratorio.EN_EXTRACCION.getEtiqueta()).getSingleResult();
+                if (enCurso >= AgendaLaboratorioService.capacidad(em)) return false;
+                liberarSlotAnterior(em, lab);
+                lab.setVeterinario(em.getReference(veterinaria.entidad.Usuario.class, profesional.getIdUsuario()));
+                lab.setUsuarioAtiende(SesionUsuario.getInstancia().getNombreApellido());
             }
+            if (destino == EstadoLaboratorio.PROCESADO && !esResponsable(lab)) return false;
             if (destino == EstadoLaboratorio.ENVIADO) lab.setFechaEnvio(LocalDate.now());
             if (destino == EstadoLaboratorio.RECIBIDO) lab.setFechaRecepcion(LocalDate.now());
             lab.setEstado(destino.getEtiqueta());
@@ -70,112 +95,54 @@ public class LaboratorioService {
         }
     }
 
-    public boolean reservarExtraccion(Laboratorio lab, Long idSlot) {
-        if (!estudioValido(lab) || idSlot == null || !autorizado(lab)) return false;
-
-        EntityManager em = JPAUtil.getEntityManager();
-        try {
-            em.getTransaction().begin();
-
-            AgendaSlot slot = slotDAO.findByIdForUpdate(em, idSlot);
-            if (slot == null || slot.getEstadoSlot() != AgendaSlot.EstadoSlot.LIBRE || slot.getFecha().isBefore(LocalDate.now())) {
-                em.getTransaction().rollback();
-                return false;
-            }
-
-            
-
-Laboratorio existente = laboratorioDAO.buscarPorSlotId(em, idSlot);
-if (existente != null) {
-    em.getTransaction().rollback();
-    return false;
-}
-slot.setEstadoSlot(AgendaSlot.EstadoSlot.RESERVADO);
-            em.merge(slot);
-
-            lab.setSlot(slot);
-            lab.setFechaExtraccion(slot.getFecha());
-            lab.setHoraExtraccion(slot.getHoraInicio());
-            lab.setVeterinario(slot.getVeterinario());
-
-            if (lab.getEstado() == null || lab.getEstado().isBlank()) {
-                lab.setEstado(EstadoLaboratorio.PENDIENTE.getEtiqueta());
-            }
-
-            em.persist(lab);
-            em.getTransaction().commit();
-            return true;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) em.getTransaction().rollback();
-            throw e;
-        } finally {
-            em.close();
-        }
+    public boolean reservarExtraccion(Laboratorio lab, LocalDate dia, LocalTime hora) {
+        return guardarReserva(lab, dia, hora, true);
     }
 
-    public boolean actualizarExtraccionReasignandoSlot(Laboratorio lab, Long idNuevoSlot) {
-        if (!estudioValido(lab) || lab.getIdLaboratorio() == null || idNuevoSlot == null) return false;
+    public boolean actualizarExtraccionReasignandoSlot(Laboratorio lab, LocalDate dia, LocalTime hora) {
+        return guardarReserva(lab, dia, hora, false);
+    }
 
+    private boolean guardarReserva(Laboratorio lab, LocalDate dia, LocalTime hora, boolean alta) {
+        if (!estudioValido(lab) || !autorizado(lab) || dia == null || hora == null) return false;
         EntityManager em = JPAUtil.getEntityManager();
         try {
             em.getTransaction().begin();
-
-            Laboratorio managed = em.find(Laboratorio.class, lab.getIdLaboratorio(), LockModeType.PESSIMISTIC_WRITE);
-            if (!autorizado(managed) || !programado(managed) || !java.util.Objects.equals(managed.getSlot() == null ? null : managed.getSlot().getIdSlot(), lab.getSlot() == null ? null : lab.getSlot().getIdSlot())) {
-                em.getTransaction().rollback();
-                return false;
-            }
-
-            boolean cambio = managed.getSlot() == null || !idNuevoSlot.equals(managed.getSlot().getIdSlot());
-            if (cambio && managed.getSlot() != null) {
-                AgendaSlot old = slotDAO.findByIdForUpdate(em, managed.getSlot().getIdSlot());
-                if (old != null) {
-                    old.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);
-                    em.merge(old);
-                }
-                managed.setSlot(null);
-            }
-
-            AgendaSlot nuevo = slotDAO.findByIdForUpdate(em, idNuevoSlot);
-            if (nuevo == null || (cambio && (nuevo.getEstadoSlot() != AgendaSlot.EstadoSlot.LIBRE || nuevo.getFecha().isBefore(LocalDate.now()))) || (!cambio && nuevo.getEstadoSlot() != AgendaSlot.EstadoSlot.RESERVADO)) {
-                em.getTransaction().rollback();
-                return false;
-            }
-            nuevo.setEstadoSlot(AgendaSlot.EstadoSlot.RESERVADO);
-            em.merge(nuevo);
-
-            if (cambio) managed.setEstado(EstadoLaboratorio.PENDIENTE.getEtiqueta());
-            managed.setSlot(nuevo);
-            managed.setFechaExtraccion(nuevo.getFecha());
-            managed.setHoraExtraccion(nuevo.getHoraInicio());
-            managed.setVeterinario(nuevo.getVeterinario());
-
-            managed.setMascota(lab.getMascota());
-            managed.setCliente(lab.getCliente());
-            managed.setMotivoExtraccion(lab.getMotivoExtraccion());
-            managed.setTipoAnalisis(lab.getTipoAnalisis());
-            managed.setDiagnostico(lab.getDiagnostico());
-            // Conservar el responsable original del pedido.
-
-            em.merge(managed);
+            AgendaLaboratorioService.bloquear(em);
+            Laboratorio pedido = alta ? lab : em.find(Laboratorio.class, lab.getIdLaboratorio(), LockModeType.PESSIMISTIC_WRITE);
+            if (!autorizado(pedido) || (!alta && !programado(pedido))) return false;
+            if (!alta && (!java.util.Objects.equals(pedido.getFechaExtraccion(), lab.getFechaExtraccion())
+                    || !java.util.Objects.equals(pedido.getHoraExtraccion(), lab.getHoraExtraccion()))) return false;
+            boolean cambio = alta || !java.util.Objects.equals(pedido.getFechaExtraccion(), dia)
+                    || !java.util.Objects.equals(pedido.getHoraExtraccion(), hora);
+            if (cambio && !AgendaLaboratorioService.disponible(em, dia, hora, pedido.getIdLaboratorio())) return false;
+            if (!alta) liberarSlotAnterior(em, pedido);
+            pedido.setSlot(null);
+            pedido.setVeterinario(null);
+            pedido.setUsuarioAtiende(null);
+            pedido.setFechaExtraccion(dia);
+            pedido.setHoraExtraccion(hora);
+            if (cambio) pedido.setEstado(EstadoLaboratorio.PENDIENTE.getEtiqueta());
+            pedido.setMotivoExtraccion(lab.getMotivoExtraccion());
+            pedido.setTipoAnalisis(lab.getTipoAnalisis());
+            if (alta) em.persist(pedido);
             em.getTransaction().commit();
             return true;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) em.getTransaction().rollback();
-            throw e;
         } finally {
+            if (em.getTransaction().isActive()) em.getTransaction().rollback();
             em.close();
         }
     }
 
     public boolean cancelarExtraccion(Integer idLaboratorio) {
-        if (idLaboratorio == null) return false;
+        if (idLaboratorio == null || !SesionUsuario.getInstancia().puede("FormLaboratorio.ELIMINAR")) return false;
         EntityManager em = JPAUtil.getEntityManager();
         try {
             em.getTransaction().begin();
 
+            AgendaLaboratorioService.bloquear(em);
             Laboratorio managed = em.find(Laboratorio.class, idLaboratorio, LockModeType.PESSIMISTIC_WRITE);
-            if (!autorizado(managed) || !(programado(managed) || EstadoLaboratorio.PROCESADO.getEtiqueta().equalsIgnoreCase(managed.getEstado()))) {
+            if (!autorizado(managed) || !(programado(managed) || (esResponsable(managed) && (EstadoLaboratorio.PROCESADO.getEtiqueta().equalsIgnoreCase(managed.getEstado()) || EstadoLaboratorio.EN_EXTRACCION.getEtiqueta().equalsIgnoreCase(managed.getEstado()))))) {
                 em.getTransaction().rollback();
                 return false;
             }
@@ -209,7 +176,7 @@ slot.setEstadoSlot(AgendaSlot.EstadoSlot.RESERVADO);
             em.getTransaction().begin();
 
             Laboratorio managed = em.find(Laboratorio.class, idLaboratorio, LockModeType.PESSIMISTIC_WRITE);
-            if (!autorizado(managed) || !EstadoLaboratorio.RECIBIDO.getEtiqueta().equalsIgnoreCase(managed.getEstado())) {
+            if (!autorizado(managed) || !esResponsable(managed) || !EstadoLaboratorio.RECIBIDO.getEtiqueta().equalsIgnoreCase(managed.getEstado())) {
                 em.getTransaction().rollback();
                 return false;
             }
