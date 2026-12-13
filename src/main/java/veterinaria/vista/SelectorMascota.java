@@ -68,7 +68,6 @@ final class SelectorMascota {
         PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 10,
                 new int[]{0, 2, 3}, new int[]{0, 2, 3});
         paginas.activarBusquedaPorPrefijo();
-        paginas.preservarRenderizadoresPersonalizados();
         filtro.setLayout(new BorderLayout());
         filtro.add(paginas.getBotonLimpiar(), BorderLayout.EAST);
 
