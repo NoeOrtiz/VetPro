@@ -151,7 +151,8 @@ public class FormProveedores extends javax.swing.JPanel {
         panelHadear.add(lbProveedores, BorderLayout.WEST);
 
         panelBotones.removeAll();
-        panelBotones.setLayout(new MigLayout("insets 0, fillx, hidemode 3",
+        // Igualar el margen derecho con la fila inferior de acciones.
+        panelBotones.setLayout(new MigLayout("insets 0 0 0 8, fillx, hidemode 3",
                 "[][0:pref,grow,fill][][][100:125:150,fill][]"));
         panelBotones.add(lbUsuarioBusqueda);
         panelBotones.add(txtBusqueda, "h 34!");
