@@ -23,6 +23,10 @@ public class CompraOrdenDAO {
         EntityManager em = getEntityManager();
         try {
             em.getTransaction().begin();
+            if (!estadoGuardable(orden)) {
+                em.getTransaction().rollback();
+                return false;
+            }
             prepararParaPersistencia(em, orden);
             em.persist(orden); // cascada persiste items
             registrarCambioEstado(em, orden, null, "Orden registrada");
@@ -43,7 +47,7 @@ public class CompraOrdenDAO {
         try {
             em.getTransaction().begin();
             CompraOrden actual = em.find(CompraOrden.class, orden.getIdCompraOrden(), LockModeType.PESSIMISTIC_WRITE);
-            if (actual == null || actual.getEstado() != CompraOrdenEstado.BORRADOR) {
+            if (actual == null || actual.getEstado() != CompraOrdenEstado.BORRADOR || !estadoGuardable(orden)) {
                 em.getTransaction().rollback();
                 return false;
             }
@@ -61,6 +65,11 @@ public class CompraOrdenDAO {
         } finally {
             if (em != null) em.close();
         }
+    }
+
+    private boolean estadoGuardable(CompraOrden orden) {
+        return orden.getEstado() == CompraOrdenEstado.BORRADOR
+                || orden.getEstado() == CompraOrdenEstado.PEND_APROBACION;
     }
 
     public CompraOrden buscarPorId(Integer idCompraOrden) {
@@ -87,6 +96,19 @@ public class CompraOrdenDAO {
     }
 
     public List<CompraOrden> buscarTodos(String texto, String estado, boolean incluirAnuladas) {
+        CompraOrdenEstado filtro = parseEstado(estado);
+        List<CompraOrdenEstado> estados = filtro == CompraOrdenEstado.APROBADA
+                ? List.of(CompraOrdenEstado.APROBADA, CompraOrdenEstado.CONFIRMADA)
+                : filtro == null ? List.of() : List.of(filtro);
+        return buscarPorEstados(texto, estados, incluirAnuladas);
+    }
+
+    public List<CompraOrden> buscarRecepcionables(String texto) {
+        return buscarPorEstados(texto, List.of(CompraOrdenEstado.CONFIRMADA, CompraOrdenEstado.ENVIADA,
+                CompraOrdenEstado.REC_PARCIAL), false);
+    }
+
+    private List<CompraOrden> buscarPorEstados(String texto, List<CompraOrdenEstado> estados, boolean incluirAnuladas) {
         EntityManager em = getEntityManager();
         try {
             String jpql = "SELECT DISTINCT o FROM CompraOrden o "
@@ -96,14 +118,13 @@ public class CompraOrdenDAO {
                     + "WHERE 1=1";
 
             boolean hasTexto = texto != null && !texto.isBlank();
-            CompraOrdenEstado estadoEnum = parseEstado(estado);
-            boolean hasEstado = estadoEnum != null;
+            boolean hasEstado = !estados.isEmpty();
 
             if (hasTexto) {
-                jpql += " AND (LOWER(o.numeroOrden) LIKE :t OR LOWER(p.razonSocial) LIKE :t)";
+                jpql += " AND (LOWER(o.numeroOrden) LIKE :t OR LOWER(p.razonSocial) LIKE :t OR LOWER(p.cuit) LIKE :t)";
             }
             if (hasEstado) {
-                jpql += " AND o.estado = :e";
+                jpql += " AND o.estado IN :estados";
             } else if (!incluirAnuladas) {
                 jpql += " AND o.estado <> :anulada";
             }
@@ -116,7 +137,7 @@ public class CompraOrdenDAO {
                 q.setParameter("t", "%" + texto.toLowerCase() + "%");
             }
             if (hasEstado) {
-                q.setParameter("e", estadoEnum);
+                q.setParameter("estados", estados);
             } else if (!incluirAnuladas) {
                 q.setParameter("anulada", CompraOrdenEstado.ANULADA);
             }
@@ -128,27 +149,53 @@ public class CompraOrdenDAO {
     }
 
     public boolean anular(Integer idCompraOrden) throws Exception {
+        return cambiarEstado(idCompraOrden, CompraOrdenEstado.ANULADA, "Orden anulada");
+    }
+
+    public boolean cambiarEstado(Integer id, CompraOrdenEstado destino, String detalle) throws Exception {
         EntityManager em = getEntityManager();
         try {
             em.getTransaction().begin();
-            CompraOrden o = em.find(CompraOrden.class, idCompraOrden, LockModeType.PESSIMISTIC_WRITE);
-            if (o == null || o.getEstado() != CompraOrdenEstado.BORRADOR) {
+            CompraOrden orden = em.find(CompraOrden.class, id, LockModeType.PESSIMISTIC_WRITE);
+            if (orden == null || !transicionPermitida(em, orden, destino)) {
                 em.getTransaction().rollback();
                 return false;
             }
-            CompraOrdenEstado anterior = o.getEstado();
-            o.setEstado(CompraOrdenEstado.ANULADA);
-            registrarCambioEstado(em, o, anterior, "Orden anulada");
+            CompraOrdenEstado anterior = orden.getEstado();
+            orden.setEstado(destino);
+            registrarCambioEstado(em, orden, anterior, detalle);
             em.getTransaction().commit();
             return true;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) {
-                em.getTransaction().rollback();
-            }
-            throw e;
+        } catch (Exception ex) {
+            if (em.getTransaction().isActive()) em.getTransaction().rollback();
+            throw ex;
         } finally {
-            if (em != null) em.close();
+            em.close();
         }
+    }
+
+    private boolean transicionPermitida(EntityManager em, CompraOrden orden, CompraOrdenEstado destino) {
+        CompraOrdenEstado actual = orden.getEstado();
+        if (actual == null || destino == null) return false;
+        if (destino == CompraOrdenEstado.ANULADA) {
+            return actual.admiteAnulacion() && em.createQuery(
+                    "SELECT COUNT(r) FROM CompraRecepcion r WHERE r.orden.idCompraOrden = :id AND r.estado = :estado",
+                    Long.class).setParameter("id", orden.getIdCompraOrden())
+                    .setParameter("estado", veterinaria.entidad.CompraRecepcionEstado.CONFIRMADA)
+                    .getSingleResult() == 0;
+        }
+        if (destino == CompraOrdenEstado.CERRADA_PARCIAL) return actual == CompraOrdenEstado.REC_PARCIAL;
+        return destino == actual.siguienteAntesDeRecepcion();
+    }
+
+    public static CompraOrdenEstado estadoPendienteTrasAnularRecepcion(EntityManager em, Integer idOrden) {
+        boolean enviada = em.createQuery("SELECT a FROM Auditoria a WHERE a.entidad = :entidad "
+                + "AND a.entidadId = :id AND a.accion = :accion ORDER BY a.idAuditoria DESC", Auditoria.class)
+                .setParameter("entidad", "CompraOrden")
+                .setParameter("id", idOrden.longValue())
+                .setParameter("accion", "CAMBIAR_ESTADO")
+                .getResultList().stream().anyMatch(a -> CompraOrdenEstado.ENVIADA.name().equals(a.getDatosDespues()));
+        return enviada ? CompraOrdenEstado.ENVIADA : CompraOrdenEstado.CONFIRMADA;
     }
 
     public List<Auditoria> historial(Integer idOrden) {

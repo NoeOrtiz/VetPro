@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import veterinaria.entidad.CompraOrden;
+import veterinaria.entidad.CompraOrdenEstado;
 import veterinaria.persistencia.CompraOrdenDAO;
 
 public class CompraOrdenControlador {
@@ -43,6 +44,19 @@ public class CompraOrdenControlador {
 
     public List<veterinaria.entidad.Auditoria> historial(Integer id) {
         return dao.historial(id);
+    }
+
+    public List<CompraOrden> buscarRecepcionables(String texto) {
+        return dao.buscarRecepcionables(texto);
+    }
+
+    public boolean cambiarEstado(Integer id, CompraOrdenEstado destino, String detalle) {
+        try {
+            return dao.cambiarEstado(id, destino, detalle);
+        } catch (Exception ex) {
+            Logger.getLogger(CompraOrdenControlador.class.getName()).log(Level.SEVERE, null, ex);
+            return false;
+        }
     }
 
     public boolean anular(Integer id) {

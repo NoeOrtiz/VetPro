@@ -24,7 +24,6 @@ import javax.swing.table.TableColumn;
 import veterinaria.controlador.CompraOrdenControlador;
 import veterinaria.controlador.CompraRecepcionControlador;
 import veterinaria.entidad.CompraOrden;
-import veterinaria.entidad.CompraOrdenEstado;
 import veterinaria.entidad.CompraOrdenItem;
 import veterinaria.entidad.CompraRecepcion;
 import veterinaria.entidad.CompraRecepcionEstado;
@@ -61,7 +60,7 @@ public class FormRecibirPedido extends javax.swing.JPanel {
 
     public FormRecibirPedido() {
         initComponents();
-        jspOrdenesConfirmadas.setBorder(new TitledBorder("Órdenes confirmadas"));
+        jspOrdenesConfirmadas.setBorder(new TitledBorder("Órdenes para recepcionar"));
         jspPendientePorProducto.setBorder(new TitledBorder("Pendiente por producto"));
         jspHistorialDeRecepciones.setBorder(new TitledBorder("Historial de recepciones"));
         jspDetalleRecepcion.setBorder(new TitledBorder("Detalle de recepción"));
@@ -226,7 +225,7 @@ public class FormRecibirPedido extends javax.swing.JPanel {
 
         String filtro = (txtBusqueda == null) ? null : txtBusqueda.getText();
 
-        var ordenes = ordenCtrl.buscarTodos(filtro, CompraOrdenEstado.CONFIRMADA.name());
+        var ordenes = ordenCtrl.buscarRecepcionables(filtro);
         if (ordenes != null) {
             for (CompraOrden o : ordenes) {
                 modelOrdenes.addRow(new Object[]{
@@ -234,7 +233,7 @@ public class FormRecibirPedido extends javax.swing.JPanel {
                     o.getNumeroOrden(),
                     o.getFechaPedido(),
                     (o.getProveedor() != null ? o.getProveedor().getRazonSocial() : ""),
-                    (o.getEstado() != null ? o.getEstado().name() : "")
+                    (o.getEstado() != null ? o.getEstado().etiqueta() : "")
                 });
             }
         }
@@ -256,8 +255,8 @@ public class FormRecibirPedido extends javax.swing.JPanel {
             return;
         }
 
-        if (o.getEstado() != CompraOrdenEstado.CONFIRMADA) {
-            JOptionPane.showMessageDialog(this, "Solo se puede recepcionar una orden CONFIRMADA.", "Aviso", JOptionPane.WARNING_MESSAGE);
+        if (o.getEstado() == null || !o.getEstado().admiteRecepcion()) {
+            JOptionPane.showMessageDialog(this, "La orden debe estar disponible para recepción.", "Aviso", JOptionPane.WARNING_MESSAGE);
             return;
         }
 

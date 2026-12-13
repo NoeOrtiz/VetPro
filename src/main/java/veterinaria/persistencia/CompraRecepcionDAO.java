@@ -65,20 +65,14 @@ public class CompraRecepcionDAO {
         try {
             em.getTransaction().begin();
 
-            CompraRecepcion r = em.find(CompraRecepcion.class, idCompraRecepcion);
+            CompraRecepcion r = em.find(CompraRecepcion.class, idCompraRecepcion, LockModeType.PESSIMISTIC_WRITE);
             if (r == null) {
                 throw new IllegalStateException("Recepción no encontrada (id=" + idCompraRecepcion + ").");
             }
-            r = em.createQuery(
-                    "SELECT DISTINCT r FROM CompraRecepcion r "
-                    + "LEFT JOIN FETCH r.orden o "
-                    + "LEFT JOIN FETCH o.items oi "
-                    + "LEFT JOIN FETCH oi.producto op "
-                    + "LEFT JOIN FETCH r.items it "
-                    + "LEFT JOIN FETCH it.producto p "
-                    + "WHERE r.idCompraRecepcion = :id",
-                    CompraRecepcion.class
-            ).setParameter("id", idCompraRecepcion).getSingleResult();
+            CompraOrden o = r.getOrden();
+            if (o != null) {
+                o = em.find(CompraOrden.class, o.getIdCompraOrden(), LockModeType.PESSIMISTIC_WRITE);
+            }
 
             if (r.getEstado() == CompraRecepcionEstado.ANULADA) {
                 throw new IllegalStateException("La recepción ya se encuentra ANULADA.");
@@ -122,27 +116,25 @@ public class CompraRecepcionDAO {
             }
             em.merge(r);
 
-            CompraOrden o = r.getOrden();
-            if (o != null && o.getIdCompraOrden() != null) {
-                o = em.find(CompraOrden.class, o.getIdCompraOrden());
-                if (o != null) {
-                    Map<Integer, Integer> recibido = sumarRecibidoPorOrdenTx(em, o.getIdCompraOrden());
-                    boolean completa = true;
-                    for (var oi : o.getItems()) {
-                        Integer idProd = oi.getProducto().getIdProducto();
-                        int pedida = (oi.getCantidad() == null) ? 0 : oi.getCantidad();
-                        int rec = recibido.getOrDefault(idProd, 0);
-                        if (pedida - rec > 0) {
-                            completa = false;
-                            break;
-                        }
+            if (o != null) {
+                Map<Integer, Integer> recibido = sumarRecibidoPorOrdenTx(em, o.getIdCompraOrden());
+                boolean completa = true;
+                for (var oi : o.getItems()) {
+                    Integer idProd = oi.getProducto().getIdProducto();
+                    int pedida = (oi.getCantidad() == null) ? 0 : oi.getCantidad();
+                    int rec = recibido.getOrDefault(idProd, 0);
+                    if (pedida - rec > 0) {
+                        completa = false;
+                        break;
                     }
+                }
 
-                    if (!completa && o.getEstado() == CompraOrdenEstado.CERRADA) {
-                        CompraOrdenEstado anterior = o.getEstado();
-                        o.setEstado(CompraOrdenEstado.CONFIRMADA);
-                        CompraOrdenDAO.registrarCambioEstado(em, o, anterior, "Orden reabierta por anulación de recepción");
-                    }
+                CompraOrdenEstado anterior = o.getEstado();
+                if (!completa && (anterior == CompraOrdenEstado.CERRADA || anterior == CompraOrdenEstado.REC_PARCIAL)) {
+                    boolean recibioUnidades = recibido.values().stream().anyMatch(cantidad -> cantidad > 0);
+                    o.setEstado(recibioUnidades ? CompraOrdenEstado.REC_PARCIAL
+                            : CompraOrdenDAO.estadoPendienteTrasAnularRecepcion(em, o.getIdCompraOrden()));
+                    CompraOrdenDAO.registrarCambioEstado(em, o, anterior, "Recepción anulada: " + motivoLimpio);
                 }
             }
 
@@ -222,8 +214,8 @@ public class CompraRecepcionDAO {
             if (orden == null) {
                 throw new IllegalStateException("Orden no encontrada (id=" + recepcion.getOrden().getIdCompraOrden() + ").");
             }
-            if (orden.getEstado() != CompraOrdenEstado.CONFIRMADA) {
-                throw new IllegalStateException("Solo se puede recepcionar una Orden CONFIRMADA.");
+            if (orden.getEstado() == null || !orden.getEstado().admiteRecepcion()) {
+                throw new IllegalStateException("La orden debe estar enviada o con recepción parcial.");
             }
 
             validarRecepcionNoExcedaOrden(em, orden, recepcion);
@@ -265,9 +257,6 @@ public class CompraRecepcionDAO {
             Map<Integer, Integer> recibido = sumarRecibidoPorOrdenTx(em, orden.getIdCompraOrden());
 
             boolean completa = true;
-            orden = em.find(CompraOrden.class, orden.getIdCompraOrden()); // managed
-            orden.getItems().forEach(oi -> {
-            });
 
             for (var oi : orden.getItems()) {
                 Integer idProd = oi.getProducto().getIdProducto();
@@ -280,11 +269,10 @@ public class CompraRecepcionDAO {
                 }
             }
 
-            if (completa) {
-                CompraOrdenEstado anterior = orden.getEstado();
-                orden.setEstado(CompraOrdenEstado.CERRADA);
-                CompraOrdenDAO.registrarCambioEstado(em, orden, anterior, "Recepción completa");
-            }
+            CompraOrdenEstado anterior = orden.getEstado();
+            orden.setEstado(completa ? CompraOrdenEstado.CERRADA : CompraOrdenEstado.REC_PARCIAL);
+            CompraOrdenDAO.registrarCambioEstado(em, orden, anterior,
+                    completa ? "Recepción completa" : "Recepción parcial");
 
             em.getTransaction().commit();
             return true;
