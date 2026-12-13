@@ -93,11 +93,11 @@ public class FormStockProducto extends javax.swing.JPanel {
         jpHeader.setOpaque(false);
         jpHeader.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 6, hidemode 3", "[0:pref,grow,fill]"));
         jpHeader.add(lbInformeDeStockDePRoductos, "growx");
-        JPanel busqueda = new JPanel(new MigLayout("insets 0, fillx", "[][0:pref,grow,fill][]"));
+        JPanel busqueda = new JPanel(new MigLayout("insets 0 0 0 8, fillx", "[][0:pref,grow,fill][]"));
         busqueda.setOpaque(false);
         busqueda.add(lbBuscarText); busqueda.add(txtBuscar, "h 34!, growx, wmin 0"); busqueda.add(btnLimpiar);
         jpHeader.add(busqueda, "growx");
-        JPanel filtros = new JPanel(new MigLayout("insets 0, fillx, gapx 8", "[][0:pref,grow,fill]12[][0:pref,grow,fill]12[][0:pref,grow,fill]"));
+        JPanel filtros = new JPanel(new MigLayout("insets 0 0 0 8, fillx, gapx 8", "[][0:pref,grow,fill]12[][0:pref,grow,fill]12[][0:pref,grow,fill]"));
         filtros.setOpaque(false);
         filtros.add(lbCategoria); filtros.add(jcbCategoria, "h 34!, wmin 0");
         filtros.add(lbProveedor); filtros.add(jcbProveedor, "h 34!, wmin 0");

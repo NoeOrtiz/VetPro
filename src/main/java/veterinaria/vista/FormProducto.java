@@ -1155,7 +1155,7 @@ public class FormProducto extends javax.swing.JPanel {
         panelBotones.removeAll();
         panelBotones.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 8", "[grow,fill]"));
         panelBotones.setOpaque(false);
-        JPanel busqueda = new JPanel(new MigLayout("insets 0, fillx, gapx 8", "[][0:pref,grow,fill][][]"));
+        JPanel busqueda = new JPanel(new MigLayout("insets 0 0 0 8, fillx, gapx 8", "[][0:pref,grow,fill][][]"));
         busqueda.setOpaque(false);
         lbUsuarioBusqueda.setText("Buscar producto:");
         busqueda.add(lbUsuarioBusqueda);
