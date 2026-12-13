@@ -91,8 +91,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     private PaginacionTablas paginas;
     private final JButton ingresoUrgente=new JButton("Ingreso inmediato"), limpiarBusqueda=new JButton("Limpiar");
     private final JComboBox<String> modalidad=new JComboBox<>(new String[]{"Observación"});
-    private final JTextField clienteVisible=new JTextField();
-    private final JButton buscarCliente=new JButton("Buscar cliente"), quitarCliente=new JButton("Quitar selección");
+    private final JTextField clienteVisible=new JTextField(), pacienteVisible=new JTextField();
+    private final JButton buscarCliente=new JButton("Buscar mascota"), quitarCliente=new JButton("Quitar selección");
     private JPanel campoVet,campoFecha,campoTurno,datosUrgencia;
     private final JLabel resumenAlta=new JLabel(), resumenPaciente=new JLabel("Seleccioná un paciente");
     private final JLabel ayudaModalidad=new JLabel();
@@ -705,8 +705,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         jpAltaPaciente.setVisible(false);
 
         // Campos no editables en edición
-        jcbClienteDueño.setEnabled(!esEdicion);
-        jcbPaciente.setEnabled(!esEdicion && jcbClienteDueño.getSelectedIndex()>0);
+        jcbClienteDueño.setEnabled(false);
+        jcbPaciente.setEnabled(false);
 
         // Permitidos
         jcbMotivo.setEnabled(true);
@@ -1322,7 +1322,11 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     }
     private void actualizarResumenPaciente() {
         Mascota m=mascotaSeleccionada;
-        resumenPaciente.setText(m==null ? "Seleccioná un paciente" : "Especie: "+valorSeguro(m.getEspecie())+"   |   Raza: "+valorSeguro(m.getRaza())+"   |   Sexo: "+valorSeguro(m.getSexo())+"   |   Castrado/a: "+(m.getCastrado()==null||m.getCastrado().isBlank()?"Sin registrar":m.getCastrado()));
+        pacienteVisible.setText(m==null?"":valorSeguro(m.getNombre()));
+        clienteVisible.setText(m==null?"":nombreCliente(m.getCliente()));
+        resumenPaciente.setText(m==null ? "" : "Especie: "+valorSeguro(m.getEspecie())+"   |   Raza: "+valorSeguro(m.getRaza())+"   |   Sexo: "+valorSeguro(m.getSexo())+"   |   Castrado/a: "+(m.getCastrado()==null||m.getCastrado().isBlank()?"Sin registrar":m.getCastrado()));
+        resumenPaciente.setVisible(m!=null);
+        resumenPaciente.revalidate();
     }
     private void actualizarAyudaModalidad() {
         ayudaModalidad.setText("Internación".equals(modalidad.getSelectedItem())
@@ -1394,29 +1398,39 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         spTableHospitalizaciones.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);spTableHospitalizaciones.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);spTableHospitalizaciones.setWheelScrollingEnabled(false);
         jpListaHospitalizaciones.removeAll();jpListaHospitalizaciones.setLayout(new BorderLayout(0,6));jpListaHospitalizaciones.add(EstiloHibrido.tablaRedondeada(spTableHospitalizaciones),BorderLayout.CENTER);jpListaHospitalizaciones.add(paginas.getControles(),BorderLayout.SOUTH);
         var a=EstiloHibrido.envolverColumnaAjustada(tableHospitalizaciones,2,txtBusqueda);var b=EstiloHibrido.envolverColumnaAjustada(tableHospitalizaciones,3,txtBusqueda);var cc=EstiloHibrido.envolverColumnaAjustada(tableHospitalizaciones,5,txtBusqueda);var dd=EstiloHibrido.envolverColumna(tableHospitalizaciones,6);paginas.activarFilasMultilinea(f->Math.max(Math.max(a.applyAsInt(f),b.applyAsInt(f)),Math.max(cc.applyAsInt(f),dd.applyAsInt(f))));
-        clienteVisible.setEditable(false);clienteVisible.setFocusable(false);clienteVisible.putClientProperty("JTextField.placeholderText","Seleccionar cliente");
-        clienteVisible.putClientProperty("FlatLaf.style","background: $TextField.background");
+        for(JTextField f:new JTextField[]{clienteVisible,pacienteVisible,horarioVisible}){
+            f.setEditable(false);f.setFocusable(false);f.setColumns(24);f.putClientProperty("FlatLaf.style","background: $TextField.background");
+        }
+        clienteVisible.putClientProperty("JTextField.placeholderText","Cliente de la mascota");
+        pacienteVisible.putClientProperty("JTextField.placeholderText","Seleccionar mascota");
+        resumenPaciente.setVisible(false);
         EstiloHibrido.botonesPrimarios(buscarCliente);EstiloHibrido.iconosBoton("buscar_primario.svg",buscarCliente);EstiloHibrido.botonesSutiles(quitarCliente);EstiloHibrido.iconosBoton("limpiar_usuario.svg",quitarCliente);
-        buscarCliente.addActionListener(e->{var sel=veterinaria.vista.componentes.SelectorTitularInforme.clientesLaboratorio();sel.abrirDesde(this);if(sel.idSeleccionado()==null)return;clienteMascotaSelector.seleccionarPorIds(sel.idSeleccionado(),null);jcbPaciente.setEnabled(true);quitarCliente.setEnabled(true);jcbPaciente.requestFocusInWindow();});
+        buscarCliente.addActionListener(e->SelectorMascota.abrir(this,"",m->m!=null && m.isActivo() && m.getCliente()!=null && m.getCliente().isActivo(),m->{
+            clienteMascotaSelector.seleccionarPorIds(m.getCliente().getIdCliente(),m.getIdMascota());
+            mascotaSeleccionada=clienteMascotaSelector.getMascotaSeleccionada();
+            actualizarResumenPaciente();quitarCliente.setEnabled(mascotaSeleccionada!=null);jcbMotivo.requestFocusInWindow();
+        }));
         quitarCliente.addActionListener(e->{clienteMascotaSelector.reset();clienteVisible.setText("");jcbPaciente.setEnabled(false);quitarCliente.setEnabled(false);mascotaSeleccionada=null;actualizarResumenPaciente();});
-        jcbClienteDueño.addActionListener(e->{Cliente cli=getClienteSeleccionado();clienteVisible.setText(cli==null?"":nombreCliente(cli));});
+
         jpAgendarHospitalizacion.removeAll();jpAgendarHospitalizacion.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 10","[grow,fill]"));jpAgendarHospitalizacion.add(lbTituloAgendaHospitalizacion);
-        JPanel paciente=tarjeta("Paciente","[grow,fill][grow,fill]"),selector=new JPanel(new MigLayout("insets 0,fillx","[grow,fill][][]"));selector.setOpaque(false);
-        selector.add(clienteVisible,"h 34!");selector.add(buscarCliente,"h 34!");selector.add(quitarCliente,"h 34!");
-        paciente.add(campo("Cliente: *",selector),"span 2,wrap");paciente.add(campo("Paciente: *",jcbPaciente),"growx,wrap");
-        paciente.add(resumenPaciente,"span 2,growx,wrap");jpAgendarHospitalizacion.add(paciente);
-        JPanel motivo=tarjeta("Motivo y horario","[grow,fill][grow,fill]");
+        String columnas="[0:320:400,fill][0:320:400,fill][grow,fill]";
+        JPanel paciente=tarjeta("Paciente",columnas),selector=new JPanel(new MigLayout("insets 0,fillx","[][]"));selector.setOpaque(false);
+        selector.add(buscarCliente,"h 34!");selector.add(quitarCliente,"h 34!");
+        paciente.add(campo("Paciente: *",pacienteVisible));paciente.add(campo("Cliente: *",clienteVisible));paciente.add(selector,"aligny bottom,wrap");
+        paciente.add(resumenPaciente,"span 3,growx,wrap");jpAgendarHospitalizacion.add(paciente);
+        JPanel motivo=tarjeta("Motivo y horario",columnas);
         motivo.add(campo("Tipo de atención: *",modalidad));motivo.add(campo("Motivo: *",jcbMotivo),"wrap");
         modalidad.addActionListener(e->actualizarAyudaModalidad());actualizarAyudaModalidad();
-        motivo.add(ayudaModalidad,"span 2,wrap");
+        motivo.add(ayudaModalidad,"span 3,wrap");
         campoVet=campo("Veterinario previsto: *",jcbVeterinario);
         campoFecha=new JPanel();campoFecha.setVisible(false);
         horarioVisible.setEditable(false);horarioVisible.setFocusable(false);horarioVisible.putClientProperty("JTextField.placeholderText","Sin horario seleccionado");
         horarioVisible.putClientProperty("FlatLaf.style","background: $TextField.background");
         EstiloHibrido.botonesPrimarios(elegirHorario);EstiloHibrido.alturaAcciones(elegirHorario);
         elegirHorario.setEnabled(false);elegirHorario.addActionListener(e->abrirAgendaHospitalizacion());
-        JPanel turno=new JPanel(new MigLayout("insets 0,fillx","[grow,fill][]"));turno.setOpaque(false);turno.add(horarioVisible,"h 34!");turno.add(elegirHorario,"h 34!");
-        campoTurno=campo("Turno: *",turno);motivo.add(campoVet);motivo.add(campoTurno,"growx,wrap");jpAgendarHospitalizacion.add(motivo);
+        campoTurno=new JPanel(new MigLayout("insets 0,fillx","[0:320:400,fill][]"));campoTurno.setOpaque(false);
+        campoTurno.add(campo("Turno: *",horarioVisible),"growx");campoTurno.add(elegirHorario,"h 34!,aligny bottom");
+        motivo.add(campoVet);motivo.add(campoTurno,"span 2,growx,wrap");jpAgendarHospitalizacion.add(motivo);
         jcbVeterinario.addActionListener(e->{if(!actualizandoFormulario){limpiarTurnosComboHospitalizacion();elegirHorario.setEnabled(!modoUrgencia&&getVeterinarioSeleccionado()!=null);}});
         jcbTurnoExtracion.addActionListener(e->{if(!actualizandoFormulario)actualizarHorario();});
         jpRegistrarIngresos.removeAll();jpRegistrarIngresos.setLayout(new MigLayout("insets 0,fillx,wrap 1","[grow,fill]"));

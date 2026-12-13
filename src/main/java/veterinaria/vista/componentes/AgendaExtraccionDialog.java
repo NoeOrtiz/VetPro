@@ -91,7 +91,9 @@ public final class AgendaExtraccionDialog {
         scroll.setWheelScrollingEnabled(false);
         scroll.setMinimumSize(new Dimension(0, 0));
         scroll.setPreferredSize(new Dimension(730, 370));
-        cuerpo.add(EstiloHibrido.tablaRedondeada(scroll), "grow, minheight 0");
+        JComponent tablaContenedor = EstiloHibrido.tablaRedondeada(scroll);
+        tablaContenedor.setMinimumSize(new Dimension(0, 0));
+        cuerpo.add(tablaContenedor, "grow");
         paginas.activarTamanoAdaptable();
         cuerpo.add(paginas.getControles(), "align center");
         JLabel aviso = new JLabel("Seleccioná un horario disponible.");

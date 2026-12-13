@@ -29,6 +29,10 @@ final class SelectorMascota {
     }
 
     static void abrir(Component origen, String busqueda, Consumer<Mascota> alSeleccionar) {
+        abrir(origen, busqueda, m -> true, alSeleccionar);
+    }
+
+    static void abrir(Component origen, String busqueda, java.util.function.Predicate<Mascota> seleccionable, Consumer<Mascota> alSeleccionar) {
         JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(origen),
                 "Buscar mascota", Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
@@ -91,11 +95,15 @@ final class SelectorMascota {
             int fila = tabla.getSelectedRow();
             if (fila < 0) return;
             Mascota elegida = resultados.get(tabla.convertRowIndexToModel(fila));
+            if (!seleccionable.test(elegida)) return;
             dialogo.dispose();
             alSeleccionar.accept(elegida);
         });
-        tabla.getSelectionModel().addListSelectionListener(e ->
-                seleccionar.setEnabled(tabla.getSelectedRow() >= 0));
+        tabla.getSelectionModel().addListSelectionListener(e -> {
+            int fila = tabla.getSelectedRow();
+            int indice = fila < 0 ? -1 : tabla.convertRowIndexToModel(fila);
+            seleccionar.setEnabled(indice >= 0 && indice < resultados.size() && seleccionable.test(resultados.get(indice)));
+        });
         tabla.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
