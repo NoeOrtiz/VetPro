@@ -36,6 +36,7 @@ public class FormRecibirPedido extends JPanel {
     private final JButton recibir = new JButton("Recibir pedido");
     private final JButton historial = new JButton("Historial");
     private final JButton todo = new JButton("Cargar todo lo pendiente");
+    private final JButton cargarCantidad = new JButton("Cargar cantidad");
     private final JButton usarCosto = new JButton("Usar costo de la orden");
     private final JLabel resumen = new JLabel();
     private final JLabel datosOrden = new JLabel();
@@ -72,9 +73,7 @@ public class FormRecibirPedido extends JPanel {
             @Override public Class<?> getColumnClass(int c) { return c == 0 ? Boolean.class : c == 6 ? Integer.class : String.class; }
             @Override public boolean isCellEditable(int f, int c) { return c == 0; }
         };
-        modelPendientes = new DefaultTableModel(new String[]{"ID", "Código", "Producto", "Unidad", "Pedido", "Recibido", "Pendiente", "Recibir ahora", "Costo orden", "Costo entrega"}, 0) {
-            @Override public boolean isCellEditable(int f, int c) { return permisoGuardar && (c == 7 || c == 9); }
-        };
+        modelPendientes = lectura("ID", "Código", "Producto", "Unidad", "Pedido", "Recibido", "Pendiente", "A recibir", "Costo orden", "Costo entrega");
         modelRecepciones = lectura("ID", "Fecha", "Remito", "Factura", "Estado");
         tableOrdenesConfirmadas.setModel(modelOrdenes);
         tablePendientePorProducto.setModel(modelPendientes);
@@ -91,7 +90,15 @@ public class FormRecibirPedido extends JPanel {
         tableOrdenesConfirmadas.putClientProperty("vetpro.seleccion.rapida", Boolean.TRUE);
         if (tableOrdenesConfirmadas instanceof veterinaria.vista.table.AutoTable auto)
             auto.setIgnorarActualizacionesCheckbox(true);
-        prepararTabla(tablePendientePorProducto, new int[]{0, 65, 220, 78, 65, 70, 75, 100, 105, 110}, true);
+        prepararTabla(tablePendientePorProducto, new int[]{0, 72, 215, 95, 75, 82, 88, 100, 112, 120}, true);
+        for (int i = 0; i < tablePendientePorProducto.getColumnCount(); i++) {
+            var columna = tablePendientePorProducto.getColumnModel().getColumn(i);
+            var header = tablePendientePorProducto.getTableHeader();
+            int minimo = header.getFontMetrics(header.getFont().deriveFont(Font.BOLD))
+                    .stringWidth(String.valueOf(columna.getHeaderValue())) + 18;
+            columna.setMinWidth(minimo);
+            columna.setPreferredWidth(Math.max(columna.getPreferredWidth(), minimo));
+        }
         prepararTabla(tableHistorialDeRecepciones, new int[]{0, 180, 180, 180, 140}, true);
         tablePendientePorProducto.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
     }
@@ -146,7 +153,10 @@ public class FormRecibirPedido extends JPanel {
         removeAll();
         setLayout(new BorderLayout());
         setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
-        EstiloHibrido.botonesPrimarios(btnBuscar, recibir, btnRegistrarRecepcion);
+        EstiloHibrido.botonesPrimarios(btnBuscar, recibir, btnRegistrarRecepcion, cargarCantidad);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", cargarCantidad);
+        EstiloHibrido.alturaAcciones(cargarCantidad);
+        cargarCantidad.setEnabled(false);
         EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
         EstiloHibrido.iconosBoton("revisar_aprobacion.svg", btnRegistrarRecepcion);
         EstiloHibrido.estilizarAccionOperacion(historial, "movimientos_stock.svg");
@@ -214,7 +224,7 @@ public class FormRecibirPedido extends JPanel {
         cab.putClientProperty("FlatLaf.styleClass", "tarjeta");
         datosOrden.setFont(datosOrden.getFont().deriveFont(Font.BOLD));
         cab.add(datosOrden);
-        cab.add(new JLabel("Completá la cantidad recibida y, si corresponde, el costo real de la entrega."));
+        cab.add(new JLabel("Seleccioná un producto y presioná Cargar cantidad. Si llegó todo, usá Cargar todo lo pendiente."));
         ed.add(cab, BorderLayout.NORTH);
         paginasPendientes = new PaginacionTablas(tablePendientePorProducto, new JTextField(), 12, 1, 2);
         paginasPendientes.preservarRenderizadoresPersonalizados();
@@ -228,7 +238,7 @@ public class FormRecibirPedido extends JPanel {
             volverListado();
         });
         JPanel op = EstiloHibrido.filaAcciones();
-        op.add(todo); op.add(usarCosto); op.add(cancelar); op.add(btnRegistrarRecepcion);
+        op.add(cargarCantidad); op.add(todo); op.add(usarCosto); op.add(cancelar); op.add(btnRegistrarRecepcion);
         pie.add(op, BorderLayout.SOUTH);
         ed.add(pie, BorderLayout.SOUTH);
         editor.add(ed, BorderLayout.CENTER);
@@ -265,6 +275,15 @@ public class FormRecibirPedido extends JPanel {
             }
         });
         recibir.addActionListener(e -> abrirRecepcion());
+        cargarCantidad.addActionListener(e -> cargarCantidadProducto());
+        tablePendientePorProducto.getSelectionModel().addListSelectionListener(e -> actualizarAccionCantidad());
+        tablePendientePorProducto.getRowSorter().addRowSorterListener(e -> SwingUtilities.invokeLater(this::actualizarAccionCantidad));
+        tablePendientePorProducto.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)
+                        && tablePendientePorProducto.rowAtPoint(e.getPoint()) >= 0 && cargarCantidad.isEnabled()) cargarCantidad.doClick();
+            }
+        });
         historial.addActionListener(e -> abrirHistorial());
         todo.addActionListener(e -> {
             if (!terminarEdicion()) return;
@@ -343,6 +362,94 @@ public class FormRecibirPedido extends JPanel {
         tarjetas.show(vistas, "recibir");
     }
 
+    private int filaProductoElegido() {
+        int vista = tablePendientePorProducto.getSelectedRow();
+        return vista < 0 || vista >= tablePendientePorProducto.getRowCount() ? -1
+                : tablePendientePorProducto.convertRowIndexToModel(vista);
+    }
+
+    private void actualizarAccionCantidad() {
+        int fila = filaProductoElegido();
+        cargarCantidad.setEnabled(permisoGuardar && fila >= 0
+                && fila < modelPendientes.getRowCount() && entero(modelPendientes.getValueAt(fila, 6)) > 0);
+    }
+
+    private void cargarCantidadProducto() {
+        int fila = filaProductoElegido();
+        if (!permisoGuardar || fila < 0 || fila >= modelPendientes.getRowCount()) return;
+        int maximo = entero(modelPendientes.getValueAt(fila, 6));
+        if (maximo <= 0) return;
+        int actual = Math.max(0, Math.min(maximo, entero(modelPendientes.getValueAt(fila, 7))));
+        JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this), "Cargar cantidad recibida", Dialog.ModalityType.APPLICATION_MODAL);
+        JPanel panel = new JPanel(new MigLayout("insets 16, fillx, wrap 1, gapy 10", "[grow,fill]"));
+        JLabel producto = new JLabel(Objects.toString(modelPendientes.getValueAt(fila, 2), ""));
+        EstiloHibrido.tituloPrincipal(producto);
+        panel.add(producto);
+        panel.add(new JLabel("Pedido: " + modelPendientes.getValueAt(fila, 4)
+                + "  |  Recibido anteriormente: " + modelPendientes.getValueAt(fila, 5)));
+        JLabel pendiente = new JLabel("Pendiente de recibir: " + maximo + " " + Objects.toString(modelPendientes.getValueAt(fila, 3), ""));
+        pendiente.setFont(pendiente.getFont().deriveFont(Font.BOLD));
+        panel.add(pendiente);
+        panel.add(new JLabel("Cantidad recibida en esta entrega"));
+        JSpinner cantidad = new JSpinner(new SpinnerNumberModel(actual, 0, maximo, 1));
+        JSpinner.NumberEditor editor = new JSpinner.NumberEditor(cantidad, "0");
+        cantidad.setEditor(editor);
+        JButton menos = new JButton("−"), mas = new JButton("+"), completo = new JButton("Recibir todo");
+        EstiloHibrido.botonesSecundarios(menos, mas, completo);
+        menos.addActionListener(e -> { try { cantidad.commitEdit(); } catch (java.text.ParseException ex) { return; } cantidad.setValue(Math.max(0, (Integer) cantidad.getValue() - 1)); });
+        mas.addActionListener(e -> { try { cantidad.commitEdit(); } catch (java.text.ParseException ex) { return; } cantidad.setValue(Math.min(maximo, (Integer) cantidad.getValue() + 1)); });
+        completo.addActionListener(e -> cantidad.setValue(maximo));
+        JPanel control = new JPanel(new MigLayout("insets 0, fillx", "[42!][grow,fill][42!][]"));
+        control.add(menos, "h 34!"); control.add(cantidad, "h 34!"); control.add(mas, "h 34!"); control.add(completo, "h 34!");
+        panel.add(control);
+        BigDecimal costoOrden = costo(modelPendientes.getValueAt(fila, 8));
+        panel.add(new JLabel("Costo unitario de la orden: " + (costoOrden == null ? "No registrado" : moneda.format(costoOrden))));
+        panel.add(new JLabel("Costo unitario de esta entrega (opcional)"));
+        BigDecimal costoPrevio = costo(modelPendientes.getValueAt(fila, 9));
+        JTextField costoEntrega = new JTextField(costoPrevio == null ? "" : moneda.format(costoPrevio));
+        costoEntrega.putClientProperty("JTextField.placeholderText", "Sin informar");
+        JButton copiar = new JButton("Usar costo de la orden");
+        EstiloHibrido.botonesSecundarios(copiar);
+        copiar.setEnabled(costoOrden != null);
+        copiar.addActionListener(e -> costoEntrega.setText(moneda.format(costoOrden)));
+        JPanel costos = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][]"));
+        costos.add(costoEntrega, "h 34!"); costos.add(copiar, "h 34!");
+        panel.add(costos);
+        JLabel restante = new JLabel("Quedarán pendientes: " + (maximo - actual));
+        cantidad.addChangeListener(e -> restante.setText("Quedarán pendientes: " + (maximo - (Integer) cantidad.getValue())));
+        panel.add(restante);
+        JButton cancelar = new JButton("Cancelar"), aplicar = new JButton("Aplicar");
+        EstiloHibrido.estilizarAccionOperacion(cancelar, "cancelar_usuario.svg");
+        EstiloHibrido.botonesPrimarios(aplicar);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg", aplicar);
+        JPanel acciones = EstiloHibrido.filaAcciones(); acciones.add(cancelar); acciones.add(aplicar);
+        panel.add(acciones);
+        cancelar.addActionListener(e -> dialogo.dispose());
+        aplicar.addActionListener(e -> {
+            try {
+                cantidad.commitEdit();
+                int n = (Integer) cantidad.getValue();
+                BigDecimal importe = costo(costoEntrega.getText());
+                if (n < 0 || n > maximo || importe != null && (importe.signum() < 0 || importe.scale() > 2 || importe.precision() - importe.scale() > 10))
+                    throw new IllegalArgumentException();
+                modelPendientes.setValueAt(n, fila, 7);
+                modelPendientes.setValueAt(n == 0 ? null : importe, fila, 9);
+                dialogo.dispose();
+            } catch (java.text.ParseException | RuntimeException ex) {
+                JOptionPane.showMessageDialog(dialogo, "Ingresá una cantidad entre 0 y " + maximo + " y un costo válido.", "Validación", JOptionPane.WARNING_MESSAGE);
+            }
+        });
+        dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        dialogo.setContentPane(panel);
+        dialogo.getRootPane().setDefaultButton(aplicar);
+        dialogo.getRootPane().registerKeyboardAction(e -> dialogo.dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialogo.pack();
+        dialogo.setSize(Math.max(540, dialogo.getWidth()), dialogo.getHeight());
+        EstiloHibrido.centrarDialogo(dialogo);
+        SwingUtilities.invokeLater(() -> { editor.getTextField().requestFocusInWindow(); editor.getTextField().selectAll(); });
+        dialogo.setVisible(true);
+    }
+
     private boolean terminarEdicion() {
         return !tablePendientePorProducto.isEditing() || tablePendientePorProducto.getCellEditor().stopCellEditing();
     }
@@ -374,6 +481,7 @@ public class FormRecibirPedido extends JPanel {
         btnRegistrarRecepcion.setEnabled(permisoGuardar && valido && recibirAhora > 0);
         todo.setEnabled(permisoGuardar && modelPendientes.getRowCount() > 0);
         usarCosto.setEnabled(permisoGuardar && recibirAhora > 0);
+        actualizarAccionCantidad();
     }
 
     private void revisarRecepcion() {

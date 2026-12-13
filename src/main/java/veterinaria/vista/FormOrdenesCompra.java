@@ -1444,8 +1444,15 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         EstiloHibrido.tablaClientes(tableOrdenesDeCompras, -1);
         columnas.getColumn(0).setCellRenderer(new TableGradientCheckBoxRenderer());
         columnas.getColumn(0).setMinWidth(88);
-        int[] anchos = {88, 95, 275, 65, 64, 105, 104, 112, 110};
-        for (int i = 0; i < anchos.length; i++) columnas.getColumn(i).setPreferredWidth(anchos[i]);
+        int[] anchos = {88, 102, 220, 86, 82, 104, 165, 128, 110};
+        var cabecera = tableOrdenesDeCompras.getTableHeader();
+        var fuenteCabecera = cabecera.getFontMetrics(cabecera.getFont().deriveFont(java.awt.Font.BOLD));
+        for (int i = 0; i < anchos.length; i++) {
+            var col = columnas.getColumn(i);
+            int minimo = fuenteCabecera.stringWidth(String.valueOf(col.getHeaderValue())) + 22;
+            col.setMinWidth(Math.max(col.getMinWidth(), minimo));
+            col.setPreferredWidth(Math.max(anchos[i], minimo));
+        }
         var columnaEstado = columnas.getColumn(tableOrdenesDeCompras.convertColumnIndexToView(5));
         int anchoEstado = tableOrdenesDeCompras.getFontMetrics(tableOrdenesDeCompras.getFont())
                 .stringWidth(CompraOrdenEstado.PEND_APROBACION.etiqueta()) + 24;
