@@ -143,6 +143,15 @@ public class LaboratorioDAO {
         }
     }
 
+    public List<Laboratorio> obtenerVisibles(String nombre, Integer idUsuario) {
+        EntityManager em = getEntityManager();
+        try {
+            return em.createQuery("SELECT l FROM Laboratorio l LEFT JOIN l.veterinario v "
+                    + "WHERE LOWER(l.usuarioGestion) = LOWER(:nombre) OR v.idUsuario = :id ORDER BY l.idLaboratorio DESC", Laboratorio.class)
+                    .setParameter("nombre", nombre).setParameter("id", idUsuario).getResultList();
+        } finally { em.close(); }
+    }
+
     public long contarPorFechaExtraccion(LocalDate fecha) {
         EntityManager em = getEntityManager();
         try {

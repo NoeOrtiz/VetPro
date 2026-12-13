@@ -29,7 +29,7 @@ public class FormBienvenida extends JPanel {
     private final JLabel consultasHoy = new JLabel("—");
     private final JLabel enEspera = new JLabel("—");
     private final JLabel atendiendo = new JLabel("—");
-    private final JLabel finalizadasHoy = new JLabel("—");
+    private final JLabel extraccionesHoy = new JLabel("—");
     private final JLabel turnosHoy = new JLabel("—");
     private boolean cargandoIndicadores;
 
@@ -89,7 +89,25 @@ public class FormBienvenida extends JPanel {
         metricas.add(metrica("Consultas de hoy", consultasHoy, false));
         metricas.add(metrica("En espera", enEspera, true));
         metricas.add(metrica("Atendiendo", atendiendo, false));
-        metricas.add(metrica("Finalizadas hoy", finalizadasHoy, false));
+        JPanel extracciones = metrica("Extracciones de hoy", extraccionesHoy, true);
+        if (Application.getSesionUsuario() != null && Application.getSesionUsuario().puede("FormLaboratorio")) {
+            Runnable abrirLaboratorio = () -> {
+                FormLaboratorio form = new FormLaboratorio();
+                form.mostrarExtraccionesDeHoy();
+                Application.mostrarFormularioEnMenu(form, 8, 1);
+            };
+            extraccionesHoy.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            extraccionesHoy.setToolTipText("Ver extracciones pendientes de hoy");
+            extraccionesHoy.setFocusable(true);
+            extraccionesHoy.addMouseListener(new MouseAdapter() {
+                @Override public void mouseClicked(MouseEvent e) { if (SwingUtilities.isLeftMouseButton(e)) abrirLaboratorio.run(); }
+            });
+            extraccionesHoy.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "abrirLaboratorio");
+            extraccionesHoy.getActionMap().put("abrirLaboratorio", new AbstractAction() {
+                @Override public void actionPerformed(ActionEvent e) { abrirLaboratorio.run(); }
+            });
+        }
+        metricas.add(extracciones);
         metricas.add(metrica("Turnos de peluquería", turnosHoy, false));
         resumen.add(metricas, BorderLayout.CENTER);
         resumen.setMaximumSize(new Dimension(Integer.MAX_VALUE, 160));
@@ -141,7 +159,7 @@ public class FormBienvenida extends JPanel {
                     consultasHoy.setText(Long.toString(datos.consultasHoy));
                     enEspera.setText(Long.toString(datos.pacientesEnEspera));
                     atendiendo.setText(Long.toString(datos.pacientesAtendiendo));
-                    finalizadasHoy.setText(Long.toString(datos.atencionesFinalizadasHoy));
+                    extraccionesHoy.setText(datos.extraccionesHoy < 0 ? "—" : Long.toString(datos.extraccionesHoy));
                     turnosHoy.setText(Long.toString(datos.turnosPeluqueriaHoy));
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -305,7 +323,7 @@ public class FormBienvenida extends JPanel {
     }
 
     private void mostrarIndicadoresNoDisponibles(String motivo) {
-        for (JLabel valor : new JLabel[]{consultasHoy, enEspera, atendiendo, finalizadasHoy, turnosHoy}) {
+        for (JLabel valor : new JLabel[]{consultasHoy, enEspera, atendiendo, extraccionesHoy, turnosHoy}) {
             valor.setText("—");
             valor.setToolTipText(motivo);
         }

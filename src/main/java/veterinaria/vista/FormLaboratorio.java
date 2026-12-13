@@ -78,6 +78,8 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     private boolean cargandoListado;
     private final JButton limpiarBusqueda = new JButton("Limpiar");
     private final JTextField clienteVisible = new JTextField();
+    private final JTextField veterinarioVisible = new JTextField(), horarioVisible = new JTextField();
+    private final JButton elegirHorario = new JButton("Elegir horario");
     private final JButton buscarClienteLab = new JButton("Buscar cliente"), quitarClienteLab = new JButton("Quitar selección");
 
     private boolean requiereConfirmacionReservaTurno(Laboratorio lab) {
@@ -312,6 +314,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
 
         jcbFiltrarEstado.removeAllItems();
         jcbFiltrarEstado.addItem("Activos");
+        jcbFiltrarEstado.addItem("Extracciones de hoy");
         jcbFiltrarEstado.addItem("Todos");
         jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_PENDIENTE);
         jcbFiltrarEstado.addItem("Confirmado");
@@ -332,6 +335,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         lbRegistarExtracciones.setText(editandoPedido ? "Editar pedido de laboratorio" : "Nuevo pedido de laboratorio");
         buscarClienteLab.setEnabled(!editandoPedido);
         quitarClienteLab.setEnabled(!editandoPedido && jcbClienteDueño.getSelectedIndex() > 0);
+        actualizarHorarioVisible();
         if (!editandoPedido) SwingUtilities.invokeLater(buscarClienteLab::requestFocusInWindow);
     }
 
@@ -411,7 +415,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
             if (usuarioActual == null || usuarioActual.trim().isEmpty()) {
                 return new ArrayList<>();
             }
-            return laboratorioControlador.obtenerLaboratoriosPorUsuarioGestion(usuarioActual);
+            return laboratorioControlador.obtenerLaboratoriosVisibles(usuarioActual, Application.getSesionUsuario().getUsuario().getIdUsuario());
         } catch (Exception ex) {
             // Ante cualquier falla, devolvemos lista vacía para no romper la UI
             return new ArrayList<>();
@@ -464,6 +468,14 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         tablePedidosLaboratorio.repaint();
     }
 
+    public void mostrarExtraccionesDeHoy() {
+        mostrarSoloPedidosLaboratorio();
+        txtBusqueda.setText("");
+        filtroProfesional.setSelectedIndex(0);
+        jcbFiltrarEstado.setSelectedItem("Extracciones de hoy");
+        cargarLaboratorioEnTabla();
+    }
+
     private void cargarLaboratorioEnTabla() {
         cargandoListado = true;
         paginas.limpiarSeleccion();
@@ -477,7 +489,9 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         for (Laboratorio laboratorio : laboratorios) {
 
             String estadoActual = (laboratorio.getEstado() != null) ? laboratorio.getEstado() : "";
-            if ("Activos".equalsIgnoreCase(estadoFiltro)) {
+            if ("Extracciones de hoy".equalsIgnoreCase(estadoFiltro)) {
+                if (!LocalDate.now().equals(laboratorio.getFechaExtraccion()) || !(Constantes.ESTADO_LABORATORIO_PENDIENTE.equalsIgnoreCase(estadoActual) || "Confirmado".equalsIgnoreCase(estadoActual))) continue;
+            } else if ("Activos".equalsIgnoreCase(estadoFiltro)) {
                 if (Constantes.ESTADO_LABORATORIO_COMPLETADO.equalsIgnoreCase(estadoActual)
                         || Constantes.ESTADO_LABORATORIO_CANCELADO.equalsIgnoreCase(estadoActual)) continue;
             } else if (!"Todos".equalsIgnoreCase(estadoFiltro) && !estadoFiltro.equalsIgnoreCase(estadoVisible(estadoActual))) continue;
@@ -644,6 +658,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         actualizandoFormulario = true;
         jdcFechaDeExtraccion.setDate(null);
         actualizandoFormulario = false;
+        actualizarHorarioVisible();
 
      }
 
@@ -894,6 +909,44 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         configurarEditorHibrido();
     }
 
+    private void actualizarHorarioVisible() {
+        AgendaSlot slot = getSlotSeleccionadoCombo();
+        if (slot == null) {
+            veterinarioVisible.setText("");
+            horarioVisible.setText("");
+        } else {
+            veterinarioVisible.setText(nombreCompletoUsuario(slot.getVeterinario()));
+            horarioVisible.setText(slot.getFecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + "  |  " + slot.getHoraInicio().format(DateTimeFormatter.ofPattern("HH:mm"))
+                    + " - " + slot.getHoraFin().format(DateTimeFormatter.ofPattern("HH:mm")));
+        }
+    }
+
+    private void abrirAgendaLaboratorio() {
+        if (listaVeterinarios.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No hay veterinarios disponibles para programar extracciones."); return;
+        }
+        AgendaSlot actual = editandoPedido && laboratorio != null ? laboratorio.getSlot() : null;
+        AgendaSlot seleccionado = veterinaria.vista.componentes.AgendaExtraccionDialog.elegir(this,
+                listaVeterinarios, slotService, this::esDiaHabilitadoLaboratorio, actual, getSlotSeleccionadoCombo());
+        if (seleccionado == null) return;
+        actualizandoFormulario = true;
+        try {
+            for (int i = 0; i < listaVeterinarios.size(); i++) {
+                if (java.util.Objects.equals(listaVeterinarios.get(i).getIdUsuario(), seleccionado.getVeterinario().getIdUsuario())) {
+                    jcbVeterinario.setSelectedIndex(i + 1); break;
+                }
+            }
+            jdcFechaDeExtraccion.setDate(Date.from(seleccionado.getFecha().atStartOfDay(ZoneId.systemDefault()).toInstant()));
+            slotsComboExtraccion.clear();
+            slotsComboExtraccion.add(seleccionado);
+            jcbTurnoExtracion.setModel(new DefaultComboBoxModel<>(new String[]{"Seleccione un turno",
+                    seleccionado.getHoraInicio() + " - " + seleccionado.getHoraFin()}));
+            jcbTurnoExtracion.setSelectedIndex(1);
+        } finally { actualizandoFormulario = false; }
+        actualizarHorarioVisible();
+    }
+
     private JPanel tarjetaLaboratorio(String titulo, String columnas) {
         JPanel p = new JPanel(new MigLayout("insets 12, fillx, gapx 12, gapy 7", columnas));
         p.putClientProperty("FlatLaf.styleClass", "tarjeta");
@@ -956,9 +1009,21 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         estudio.add(campoLaboratorio("Tipo de análisis: *", txtTipoAnalisis), "wrap");
         jpRegistrarExtracciones.add(estudio);
         JPanel agenda = tarjetaLaboratorio("Agenda", "[grow,fill][grow,fill][grow,fill]");
-        agenda.add(campoLaboratorio("Veterinario: *", jcbVeterinario));
-        agenda.add(campoLaboratorio("Fecha de extracción: *", jdcFechaDeExtraccion));
-        agenda.add(campoLaboratorio("Turno: *", jcbTurnoExtracion), "wrap");
+        veterinarioVisible.setEditable(false);
+        veterinarioVisible.setFocusable(false);
+        horarioVisible.setEditable(false);
+        horarioVisible.setFocusable(false);
+        veterinarioVisible.putClientProperty("JTextField.placeholderText", "Asignación automática");
+        horarioVisible.putClientProperty("JTextField.placeholderText", "Sin turno seleccionado");
+        EstiloHibrido.botonesPrimarios(elegirHorario);
+        elegirHorario.addActionListener(e -> abrirAgendaLaboratorio());
+        JPanel seleccionHorario = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][]"));
+        seleccionHorario.setOpaque(false);
+        seleccionHorario.add(horarioVisible, "h 34!");
+        seleccionHorario.add(elegirHorario, "h 34!");
+        agenda.add(campoLaboratorio("Veterinario", veterinarioVisible));
+        agenda.add(campoLaboratorio("Turno: *", seleccionHorario), "span 2, growx, wrap");
+        actualizarHorarioVisible();
         jpRegistrarExtracciones.add(agenda);
         btnLimpiar.setText("Limpiar campos");
         EstiloHibrido.iconosBoton("guardar_disquete.svg", btnGuardarTurno);
@@ -1001,7 +1066,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         jpHeader.removeAll();
         jpHeader.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 8, hidemode 3", "[grow,fill]"));
         jpHeader.add(lbLaboratorio);
-        filtrosListado = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][pref!][130:150,fill][][175:200,fill][]"));
+        filtrosListado = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][pref!][165:175,fill][][150:185,fill][]"));
         filtrosListado.add(new JLabel("Buscar pedido:"));
         filtrosListado.add(txtBusqueda, "h 34!");
         filtrosListado.add(limpiarBusqueda, "h 34!");
@@ -1612,7 +1677,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         if (mascotaSeleccionada != null) {
             Usuario vet = getVeterinarioSeleccionado();
             if (vet == null) {
-                JOptionPane.showMessageDialog(this, "Seleccione un veterinario.", "Advertencia", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Elegí un horario para asignar automáticamente el veterinario.", "Advertencia", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             if (jdcFechaDeExtraccion.getDate() == null) {
@@ -1705,7 +1770,8 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
 
                 if (!ok) {
                     JOptionPane.showMessageDialog(this, "No se pudo reservar el horario seleccionado (puede haberse ocupado).\nActualizá la grilla y elegí otro.", "Horario sin disponibilidad", JOptionPane.WARNING_MESSAGE);
-                    cargarTurnosComboParaFechaLaboratorio(fechaExtraccion);
+                    limpiarTurnosComboLaboratorio();
+                    actualizarHorarioVisible();
                     return;
                 }
 
@@ -2064,6 +2130,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
                 return;
             }
             lbTurnoExtraccion.setText("Turno: *");
+            actualizarHorarioVisible();
         } catch (Exception ignore) {
         }
     }//GEN-LAST:event_jcbTurnoExtracionActionPerformed

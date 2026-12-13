@@ -68,6 +68,10 @@ public class LaboratorioControlador {
         return laboratorioDAO.obtenerTodos();
     }
 
+    public List<Laboratorio> obtenerLaboratoriosVisibles(String nombre, Integer idUsuario) {
+        return laboratorioDAO.obtenerVisibles(nombre, idUsuario);
+    }
+
     public List<Laboratorio> obtenerLaboratoriosPorUsuarioGestion(String usuarioGestion) {
         return laboratorioDAO.obtenerPorUsuarioGestion(usuarioGestion);
     }
