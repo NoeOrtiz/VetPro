@@ -8,11 +8,9 @@ import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.format.DateTimeFormatter;
 import java.awt.BorderLayout;
-import java.awt.Dialog;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import javax.swing.JButton;
-import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -20,12 +18,10 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.JOptionPane;
-import veterinaria.util.PaginacionTablas;
 import veterinaria.util.ui.EstiloHibrido;
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.controlador.HistoriaEventoControlador;
-import veterinaria.controlador.MascotaControlador;
 import veterinaria.entidad.Cliente;
 import veterinaria.entidad.HistoriaEvento;
 import veterinaria.entidad.Mascota;
@@ -47,7 +43,6 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
     private boolean marcandoFila;
     private javax.swing.JPanel resumenPaciente;
     private final HistoriaEventoControlador historiaEventoControlador = new HistoriaEventoControlador();
-    private final MascotaControlador mascotaControlador = new MascotaControlador();
     private final DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     public FormHistoriaClinica() {
@@ -420,72 +415,11 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
     }
 
     private void abrirSelectorPaciente() {
-        JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this),
-                "Buscar mascota", Dialog.ModalityType.APPLICATION_MODAL);
-        dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        JPanel contenido = new JPanel(new BorderLayout(0, 10));
-        contenido.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 12, 14));
-        dialogo.setContentPane(contenido);
-
-        JTextField filtro = new JTextField(buscarPaciente.getText());
-        if (mascotaSeleccionada != null && filtro.getText().equals(nombrePaciente(mascotaSeleccionada))) {
-            filtro.setText("");
+        String filtro = buscarPaciente.getText();
+        if (mascotaSeleccionada != null && filtro.equals(nombrePaciente(mascotaSeleccionada))) {
+            filtro = "";
         }
-        filtro.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
-                "Nombre de la mascota, dueño o DNI");
-        contenido.add(filtro, BorderLayout.NORTH);
-
-        DefaultTableModel modelo = new DefaultTableModel(
-                new String[]{"Mascota", "Especie", "Dueño", "DNI del dueño", "Estado"}, 0) {
-            @Override
-            public boolean isCellEditable(int fila, int columna) {
-                return false;
-            }
-        };
-        JTable tabla = new JTable(modelo);
-        tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        tabla.setRowHeight(32);
-        tabla.setFillsViewportHeight(true);
-        tabla.getTableHeader().setReorderingAllowed(false);
-        tabla.setDefaultRenderer(Object.class, new veterinaria.vista.table.TableGradientCell());
-        EstiloHibrido.tablaClientes(tabla, -1);
-        tabla.getColumnModel().getColumn(2).setPreferredWidth(180);
-        tabla.setPreferredScrollableViewportSize(new java.awt.Dimension(720, 330));
-        JScrollPane vistaResultados = new JScrollPane(tabla,
-                JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        vistaResultados.setWheelScrollingEnabled(false);
-        contenido.add(EstiloHibrido.tablaRedondeada(vistaResultados), BorderLayout.CENTER);
-        PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 10,
-                new int[]{0, 2, 3}, new int[]{0, 2, 3});
-        paginas.activarBusquedaPorPrefijo();
-        paginas.preservarRenderizadoresPersonalizados();
-        filtro.setLayout(new BorderLayout());
-        filtro.add(paginas.getBotonLimpiar(), BorderLayout.EAST);
-
-        JButton cancelar = new JButton("Cancelar");
-        JButton seleccionar = new JButton("Seleccionar");
-        EstiloHibrido.botonesSecundarios(cancelar);
-        EstiloHibrido.botonesPrimarios(seleccionar);
-        EstiloHibrido.iconosBoton("cancelar_usuario.svg", cancelar);
-        seleccionar.setEnabled(false);
-        JPanel botones = new JPanel(new net.miginfocom.swing.MigLayout("insets 0", "[]8[]", "[]"));
-        botones.setOpaque(false);
-        botones.add(cancelar, "h 34px!");
-        botones.add(seleccionar, "h 34px!");
-        JPanel pie = new JPanel(new BorderLayout(8, 0));
-        javax.swing.JLabel estado = new javax.swing.JLabel("Cargando mascotas…");
-        pie.add(estado, BorderLayout.WEST);
-        pie.add(paginas.getControles(), BorderLayout.CENTER);
-        pie.add(botones, BorderLayout.EAST);
-        contenido.add(pie, BorderLayout.SOUTH);
-
-        List<Mascota> resultados = new java.util.ArrayList<>();
-        cancelar.addActionListener(e -> dialogo.dispose());
-        seleccionar.addActionListener(e -> {
-            int fila = tabla.getSelectedRow();
-            if (fila < 0) return;
-            Mascota elegida = resultados.get(tabla.convertRowIndexToModel(fila));
-            dialogo.dispose();
+        SelectorMascota.abrir(this, filtro, elegida -> {
             paginacionHistoria.limpiarBusqueda();
             mascotaSeleccionada = elegida;
             buscarPaciente.setText(nombrePaciente(elegida));
@@ -493,56 +427,6 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
             mostrarHistorial(true);
             cargarHistoria();
         });
-        tabla.getSelectionModel().addListSelectionListener(e ->
-                seleccionar.setEnabled(tabla.getSelectedRow() >= 0));
-        tabla.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && tabla.rowAtPoint(e.getPoint()) >= 0) {
-                    seleccionar.doClick();
-                }
-            }
-        });
-        dialogo.getRootPane().setDefaultButton(seleccionar);
-        dialogo.getRootPane().registerKeyboardAction(e -> dialogo.dispose(),
-                javax.swing.KeyStroke.getKeyStroke("ESCAPE"), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
-
-        new SwingWorker<List<Mascota>, Void>() {
-            @Override
-            protected List<Mascota> doInBackground() {
-                return mascotaControlador.buscarTodasLasMascotas();
-            }
-
-            @Override
-            protected void done() {
-                if (!dialogo.isDisplayable()) return;
-                try {
-                    List<Mascota> mascotas = get();
-                    if (mascotas != null) resultados.addAll(mascotas);
-                    for (Mascota mascota : resultados) {
-                        Cliente cliente = mascota.getCliente();
-                        var persona = cliente == null ? null : cliente.getPersona();
-                        String duenio = persona == null ? "" :
-                                (nullToEmpty(persona.getNombre()) + " " + nullToEmpty(persona.getApellido())).trim();
-                        modelo.addRow(new Object[]{mascota.getNombre() + " (#" + mascota.getIdMascota() + ")",
-                            mascota.getEspecie(), duenio, persona == null ? "" : persona.getDni(),
-                            mascota.isActivo() ? "Activa" : "Inactiva"});
-                    }
-                    estado.setText(resultados.isEmpty() ? "No hay mascotas registradas." : "");
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    estado.setText("Se interrumpió la búsqueda.");
-                } catch (java.util.concurrent.ExecutionException ex) {
-                    veterinaria.util.AppLog.warn(FormHistoriaClinica.class, "No se pudieron cargar las mascotas", ex);
-                    estado.setText("No se pudieron cargar las mascotas.");
-                }
-            }
-        }.execute();
-        dialogo.pack();
-        paginas.activarTamanoAdaptable();
-        dialogo.setLocationRelativeTo(this);
-        SwingUtilities.invokeLater(filtro::requestFocusInWindow);
-        dialogo.setVisible(true);
     }
 
     private String nombrePaciente(Mascota mascota) {

@@ -4,7 +4,6 @@ import veterinaria.vista.application.form.FichaDialog;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -19,9 +18,7 @@ import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
-import veterinaria.controlador.MascotaControlador;
 import veterinaria.controlador.VisitaControlador;
-import veterinaria.entidad.Cliente;
 import veterinaria.entidad.Mascota;
 import veterinaria.entidad.Usuario;
 import veterinaria.entidad.Visita;
@@ -34,16 +31,14 @@ import veterinaria.util.Constantes;
 import veterinaria.util.ManejoTablas;
 import veterinaria.util.UtilidadesTabla;
 import veterinaria.util.PermisoUI;
-import veterinaria.util.ui.MascotaComboSupport;
 import veterinaria.util.ui.HistoriaEventoAbrible;
 import veterinaria.vista.application.Application;
 
 public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAbrible {
 
-    private List<Map.Entry<Integer, String>> listaVisitaMascota = new ArrayList<>();
-    private List<Map.Entry<Integer, Cliente>> listaClienteMascota = new ArrayList<>();
-    private final MascotaControlador mascotaControlador = new MascotaControlador();
     private Mascota mascotaSeleccionada;
+    private final javax.swing.JTextField txtPaciente = new javax.swing.JTextField();
+    private final javax.swing.JButton btnBuscarPaciente = new javax.swing.JButton("Buscar");
     private Visita visita = new Visita();
     private final VisitaControlador visitaControlador = new VisitaControlador();
     private List<Usuario> listaVeterinarios = new ArrayList<>();
@@ -117,7 +112,6 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         jdcFecha.setDate(null);
         llenarComboBoxPatologias();
         llenarComboBoxMotivos();
-        cargarCombosBoxs();
         cargarComboVeterinarios();
         cargarVisitasEnTabla();
         iniciarActualizacionCola();
@@ -241,7 +235,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
     private void bloquearFormularioLectura() {
         try {
-            jcbPaciente.setEnabled(false);
+            btnBuscarPaciente.setEnabled(false);
             jdcFecha.setEnabled(false);
             spinnerHora.setEnabled(false);
             jcbMotivo.setEnabled(false);
@@ -252,32 +246,6 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         } catch (Exception ex) {
             veterinaria.util.AppLog.warn(FormConsulta.class, "Excepción no fatal en UI", ex);
         }
-    }
-
-    private void cargarCombosBoxs() {
-        listaVisitaMascota.clear();
-        listaClienteMascota.clear();
-        List<Mascota> mascotas = mascotaControlador.buscarTodasLasMascotas();
-        jcbPaciente.removeAllItems();
-        jcbPaciente.addItem("Seleccionar Mascota");
-
-        for (Mascota mascota : mascotas) {
-            Integer idMascota = mascota.getIdMascota();
-            Cliente cargaCliente = mascota.getCliente();
-
-            String display = MascotaComboSupport.buildMascotaDisplay(mascota);
-            // Avisar antes del registro: un paciente inactivo requiere
-            // URGENCIA o EMERGENCIA. No se modifica su estado ni la búsqueda por ID.
-            if (!mascota.isActivo()) display += "  (Inactivo)";
-            listaVisitaMascota.add(new AbstractMap.SimpleEntry<>(idMascota, display));
-            listaClienteMascota.add(new AbstractMap.SimpleEntry<>(idMascota, cargaCliente));
-        }
-
-        for (Map.Entry<Integer, String> entry : listaVisitaMascota) {
-            jcbPaciente.addItem(entry.getValue());
-        }
-
-        jcbPaciente.addActionListener(e -> enPacienteSeleccionado());
     }
 
     private void cargarComboVeterinarios() {
@@ -342,69 +310,19 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         jcbVeterinario.setSelectedIndex(0);
     }
 
-    private void enPacienteSeleccionado() {
-        if (visita == null || visita.getIdVisita() == null)
+    private void seleccionarPaciente(Mascota mascota) {
+        if (visita == null || visita.getIdVisita() == null) {
             txtPesoConsulta.setText("");
-        String pacienteSelec = (String) jcbPaciente.getSelectedItem();
-
-        if (pacienteSelec == null || "Seleccionar Mascota".equals(pacienteSelec)) {
-            mascotaSeleccionada = null;
-            txtDueño.setText("");
-            txtEspecieConsulta.setText("");
-            txtRazaConsulta.setText("");
-            cargarConsultasDeSeguimiento();
-            return;
         }
-
-        for (Map.Entry<Integer, String> entry : listaVisitaMascota) {
-            if (entry != null && pacienteSelec.equals(entry.getValue())) {
-                mascotaSeleccionada = mascotaControlador.buscarMascotaPorId(entry.getKey());
-                if (mascotaSeleccionada != null
-                        && mascotaSeleccionada.getCliente() != null
-                        && mascotaSeleccionada.getCliente().getPersona() != null) {
-                    String cliente = (mascotaSeleccionada.getCliente().getPersona().getNombre() != null
-                            ? mascotaSeleccionada.getCliente().getPersona().getNombre()
-                            : "")
-                            + " "
-                            + (mascotaSeleccionada.getCliente().getPersona().getApellido() != null
-                            ? mascotaSeleccionada.getCliente().getPersona().getApellido()
-                            : "");
-                    txtDueño.setText(cliente.trim());
-                } else {
-                    txtDueño.setText("");
-                }
-                txtEspecieConsulta.setText(mascotaSeleccionada == null ? ""
-                        : textoSeguro(mascotaSeleccionada.getEspecie()));
-                txtRazaConsulta.setText(mascotaSeleccionada == null ? ""
-                        : textoSeguro(mascotaSeleccionada.getRaza()));
-                cargarConsultasDeSeguimiento();
-                return;
-            }
-        }
-
-        // Si no se encuentra, limpiar.
-        mascotaSeleccionada = null;
-        txtDueño.setText("");
-        txtEspecieConsulta.setText("");
-        txtRazaConsulta.setText("");
+        mascotaSeleccionada = mascota;
+        txtPaciente.setText(mascota == null ? "" : textoSeguro(mascota.getNombre()));
+        var cliente = mascota == null ? null : mascota.getCliente();
+        var persona = cliente == null ? null : cliente.getPersona();
+        txtDueño.setText(persona == null ? ""
+                : (textoSeguro(persona.getNombre()) + " " + textoSeguro(persona.getApellido())).trim());
+        txtEspecieConsulta.setText(mascota == null ? "" : textoSeguro(mascota.getEspecie()));
+        txtRazaConsulta.setText(mascota == null ? "" : textoSeguro(mascota.getRaza()));
         cargarConsultasDeSeguimiento();
-    }
-
-    private void seleccionarMascotaEnCombo(Integer idMascota) {
-        if (idMascota == null) {
-            jcbPaciente.setSelectedIndex(0);
-            return;
-        }
-        // index 0 = placeholder
-        for (int i = 0; i < listaVisitaMascota.size(); i++) {
-            Map.Entry<Integer, String> entry = listaVisitaMascota.get(i);
-            if (entry != null && idMascota.equals(entry.getKey())) {
-                jcbPaciente.setSelectedIndex(i + 1);
-                return;
-            }
-        }
-        // Si no se encuentra, dejar placeholder.
-        jcbPaciente.setSelectedIndex(0);
     }
 
     private void cargarConsultasDeSeguimiento() {
@@ -601,7 +519,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     }
 
     private void limpiarCamposFormulario() {
-        jcbPaciente.setSelectedIndex(0);
+        seleccionarPaciente(null);
         txtDueño.setText("");
         jcbPatologia.setSelectedIndex(0);
         jcbMotivo.setSelectedIndex(0);
@@ -932,7 +850,19 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         javax.swing.JPanel paciente = tarjetaConsulta("Paciente");
         javax.swing.JPanel filaUno = new javax.swing.JPanel(new java.awt.GridLayout(1, 2, 14, 0));
         filaUno.setOpaque(false);
-        filaUno.add(campoConsultaAlineado(lbPaciente, jcbPaciente));
+        txtPaciente.setEditable(false);
+        txtPaciente.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
+                "Seleccionar mascota");
+        veterinaria.util.ui.EstiloHibrido.botonesPrimarios(btnBuscarPaciente);
+        veterinaria.util.ui.EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscarPaciente);
+        btnBuscarPaciente.addActionListener(e -> SelectorMascota.abrir(this, "", this::seleccionarPaciente));
+        javax.swing.JPanel selectorPaciente = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, fillx", "[grow,fill]8[]", "[]"));
+        selectorPaciente.setOpaque(false);
+        selectorPaciente.add(txtPaciente, "h 34px!");
+        selectorPaciente.add(btnBuscarPaciente, "h 34px!");
+        lbPaciente.setLabelFor(btnBuscarPaciente);
+        filaUno.add(campoConsultaAlineado(lbPaciente, selectorPaciente));
         filaUno.add(campoConsultaAlineado(lbDueño, txtDueño));
         paciente.add(filaUno);
         txtOtroMotivo.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT,
@@ -1718,7 +1648,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     private void configurarModoNuevo() {
         try {
             // Se permite cargar todos los campos
-            jcbPaciente.setEnabled(true);
+            btnBuscarPaciente.setEnabled(true);
             jdcFecha.setEnabled(true);
             spinnerHora.setEnabled(true);
             jcbMotivo.setEnabled(true);
@@ -1749,7 +1679,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     private void configurarModoEdicionRestringida() {
         try {
             // En edición solo se permite actualizar el tratamiento.
-            jcbPaciente.setEnabled(false);
+            btnBuscarPaciente.setEnabled(false);
             jdcFecha.setEnabled(false);
             spinnerHora.setEnabled(false);
             jcbMotivo.setEnabled(false);
@@ -1782,14 +1712,8 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         String titulo = esNueva ? "Confirmar nueva visita" : "Confirmar edición de visita";
         String accion = esNueva ? "crear" : "editar";
 
-        String mascotaTxt = "";
+        String mascotaTxt = txtPaciente.getText();
         String clienteTxt = "";
-        try {
-            Object selMascota = jcbPaciente.getSelectedItem();
-            mascotaTxt = selMascota != null ? selMascota.toString() : "";
-        } catch (Exception ex) {
-            veterinaria.util.AppLog.warn(FormConsulta.class, "Excepción no fatal en UI", ex);
-        }
         try {
             clienteTxt = txtDueño.getText() != null ? txtDueño.getText() : "";
         } catch (Exception ex) {
@@ -2021,10 +1945,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         }
 
         this.visita = visitaCargar;
-        mascotaSeleccionada = visita.getMascota();
-
-        seleccionarMascotaEnCombo(
-                mascotaSeleccionada != null ? mascotaSeleccionada.getIdMascota() : null);
+        seleccionarPaciente(visita.getMascota());
 
         String nombreApellido = "";
 
@@ -2112,7 +2033,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     }
 
     private boolean validarFormulario() {
-        if (mascotaSeleccionada == null || jcbPaciente.getSelectedIndex() <= 0) {
+        if (mascotaSeleccionada == null || mascotaSeleccionada.getIdMascota() == null) {
             JOptionPane.showMessageDialog(this, "Debe seleccionar una mascota.");
             return false;
         }
