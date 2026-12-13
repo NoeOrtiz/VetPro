@@ -129,13 +129,17 @@ public final class SelectorTitularInforme extends JPanel {
     }
 
     private void abrir() {
+        abrirDesde(this);
+    }
+
+    public void abrirDesde(Component invocador) {
         List<Opcion> opciones;
         try { opciones = consultar.get(); }
         catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, "No se pudo cargar el listado: " + ex.getMessage(), titulo, JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(invocador, "No se pudo cargar el listado: " + ex.getMessage(), titulo, JOptionPane.ERROR_MESSAGE);
             return;
         }
-        JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this), titulo, Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(invocador), titulo, Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         JPanel cuerpo = new JPanel(new MigLayout("insets 16, fill, wrap 1, gapy 10", "[grow,fill]", "[][grow,fill][]"));
         JTextField filtro = new JTextField();

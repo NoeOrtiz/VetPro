@@ -67,7 +67,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private final JButton historialListado = new JButton("Historial");
     private final List<JComponent> controlesEdicionLinea = new ArrayList<>();
     private javax.swing.table.TableColumn columnaSeleccionLinea;
-    private final JButton guardarYConfirmar = new JButton("Guardar y presentar");
+    private final JButton guardarYConfirmar = new JButton("Guardar y enviar a aprobación");
     private final JButton cerrarParcial = new JButton("Cerrar parcial");
     private final JTextField observaciones = new JTextField();
     private final JTextField costoUnitario = new JTextField();
@@ -174,7 +174,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         verOrden.addActionListener(e -> abrirOrden(getIdOrdenSeleccionadaEnLista()));
         imprimirListado.addActionListener(e -> imprimirOrdenes());
         editarLinea.addActionListener(e -> editarLineaSeleccionada());
-        buscarProveedorOrden.addActionListener(e -> buscarEnCombo(jcbProveedor, "Buscar proveedor"));
+        buscarProveedorOrden.addActionListener(e -> abrirSelectorProveedor());
         buscarProductoOrden.addActionListener(e -> buscarEnCombo(jcbProductoProducto, "Buscar producto del rubro"));
         imprimirOrden.addActionListener(e -> imprimirDetalleOrden());
         btnHistorial.addActionListener(e -> abrirHistorial(ordenEnEdicion));
@@ -244,7 +244,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         historialListado.setEnabled(seleccionado);
         btnEditarOrdenPedido.setEnabled(estado == CompraOrdenEstado.BORRADOR && permisoEditar);
         btnEliminarOrdenPedido.setEnabled(estado != null && estado.admiteAnulacion() && permisoAnular);
-        btnConfirmarOrden.setText(siguiente == null ? "Presentar" : accionEstado(siguiente));
+        btnConfirmarOrden.setText(siguiente == null ? "Enviar a aprobación" : accionEstado(siguiente));
         btnConfirmarOrden.setEnabled(siguiente != null && permisoConfirmar);
         cerrarParcial.setVisible(estado == CompraOrdenEstado.REC_PARCIAL);
         cerrarParcial.setEnabled(permisoConfirmar);
@@ -477,7 +477,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
     private String accionEstado(CompraOrdenEstado destino) {
         return switch (destino) {
-            case PEND_APROBACION -> "Presentar";
+            case PEND_APROBACION -> "Enviar a aprobación";
             case APROBADA -> "Aprobar";
             case ENVIADA -> "Marcar como enviada";
             default -> destino.etiqueta();
@@ -586,8 +586,8 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         }
 
         if (confirmar && JOptionPane.showConfirmDialog(this,
-                "¿Guardar y presentar la orden para aprobación? Una vez presentada no podrás editarla.",
-                "Presentar orden", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                "¿Guardar y enviar la orden a aprobación? Después del envío a aprobación no podrás editarla.",
+                "Enviar a aprobación", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
 
         ordenEnEdicion.setNumeroOrden(numero);
         ordenEnEdicion.setFechaPedido(fecha);
@@ -615,7 +615,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
             return;
         }
 
-        JOptionPane.showMessageDialog(this, confirmar ? "Orden presentada. Queda pendiente de aprobación." : "Orden guardada como borrador.");
+        JOptionPane.showMessageDialog(this, confirmar ? "Orden guardada y pendiente de aprobación." : "Orden guardada como borrador.");
         cargarListaOrdenes();
         setModoEdicion(false);
         ordenEnEdicion = null;
@@ -877,6 +877,21 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         } catch (java.awt.print.PrinterException ex) {
             JOptionPane.showMessageDialog(this, "No se pudo imprimir la orden o el listado.");
         }
+    }
+
+    private void abrirSelectorProveedor() {
+        var selector = veterinaria.vista.componentes.SelectorTitularInforme.proveedores();
+        selector.addPropertyChangeListener("titular", evento -> {
+            if (evento.getNewValue() instanceof Integer id) {
+                seleccionarProveedorEnCombo(id);
+                if (jcbProveedor.getSelectedIndex() == 0) {
+                    ProveedorItem nuevo = new ProveedorItem(id, selector.nombreSeleccionado());
+                    jcbProveedor.addItem(nuevo);
+                    jcbProveedor.setSelectedItem(nuevo);
+                }
+            }
+        });
+        selector.abrirDesde(this);
     }
 
     private <T> void buscarEnCombo(JComboBox<T> combo, String titulo) {
@@ -1258,7 +1273,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         lbInternaciones.setText("Gestión de órdenes de compra");
         EstiloHibrido.tituloPrincipal(lbInternaciones);
         txtBusquedaOrdenCompra.putClientProperty("JTextField.placeholderText", "Número de orden, proveedor o CUIT");
-        btnNuevaOrdenCompra.setText("Nueva orden de compra");
+        btnNuevaOrdenCompra.setText("Nueva OC");
         btnEliminarOrdenPedido.setText("Anular");
         btnGuardarOrden.setText("Guardar");
         btnLimpiarOrden.setText("Limpiar campos");
@@ -1312,10 +1327,10 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         jpHeader.add(filaBusqueda);
 
         filaAcciones = new JPanel(new BorderLayout(6, 0));
-        JPanel filtros = new JPanel(new MigLayout("insets 0", "[][120:155:180,fill][]"));
+        JPanel filtros = new JPanel(new MigLayout("insets 0, gapx 0, novisualpadding", "[]8[140:175:190,fill]16[pref!]"));
         filtros.add(lbFiltarEstadoOrden);
         filtros.add(jcbFiltarEstadoOrden, "h 34!");
-        filtros.add(limpiarBusqueda);
+        filtros.add(limpiarBusqueda, "h 34!");
         filaAcciones.add(filtros, BorderLayout.WEST);
         JPanel acciones = EstiloHibrido.filaAcciones();
         for (JButton boton : new JButton[]{verOrden, historialListado, btnEditarOrdenPedido, btnEliminarOrdenPedido,
