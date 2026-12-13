@@ -38,8 +38,16 @@ public class FormStockProducto extends javax.swing.JPanel {
             java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("es-AR")));
     private PaginacionTablas paginas;
     private boolean restableciendo;
-    private boolean permisoFicha, permisoListado;
+    private boolean permisoFicha, permisoListado, permisoActualizar;
     private boolean pendienteConsulta;
+    private boolean cargandoFiltros = true;
+    private boolean actualizandoFilas;
+    private SwingWorker<CargaStock, Void> consultaStock;
+
+    private record FiltrosStock(DefaultComboBoxModel<String> rubros,
+            DefaultComboBoxModel<ProveedorItem> proveedores, String advertencias) { }
+
+    private record CargaStock(FiltrosStock filtros, List<StockProductoInfo> productos, Exception error) { }
     private final JButton btnMovimientos = new JButton("Movimientos");
     private final JButton btnActualizarStock = new JButton("Actualizar");
     private final JLabel estadoConsulta = new JLabel(" ");
@@ -52,10 +60,13 @@ public class FormStockProducto extends javax.swing.JPanel {
         PermisoUI.aplicar(this);
         permisoFicha = btnImprimir.isEnabled();
         permisoListado = btnImprimirLista.isEnabled();
+        permisoActualizar = btnActualizarStock.isEnabled();
         inicializarTabla();
         configurarCamposSoloLectura();
-        cargarCombos();
+        jcbCategoria.setModel(new DefaultComboBoxModel<>(new String[]{"Todos"}));
+        jcbProveedor.setModel(new DefaultComboBoxModel<>(new ProveedorItem[]{new ProveedorItem(null, "Todos")}));
         initListeners();
+        habilitarFiltros(false);
         cargarTabla();
         SwingUtilities.invokeLater(txtBuscar::requestFocusInWindow);
     }
@@ -173,6 +184,9 @@ public class FormStockProducto extends javax.swing.JPanel {
         DefaultTableModel model = new DefaultTableModel(new Object[][]{},
                 new String[]{"ID", "Código", "Producto", "Rubro", "Proveedor", "Precio de costo", "Precio de venta",
                     "Stock actual", "Stock mínimo", "Estado", "Valor en stock", "Seleccionar", "Unidad", "Estado comercial", "Origen del mínimo"}) {
+            @Override public void fireTableChanged(javax.swing.event.TableModelEvent evento) {
+                if (!actualizandoFilas) super.fireTableChanged(evento);
+            }
             @Override public Class<?> getColumnClass(int col) {
                 return col == 11 ? Boolean.class : (col == 7 || col == 8 ? Integer.class : Object.class);
             }
@@ -388,6 +402,11 @@ public class FormStockProducto extends javax.swing.JPanel {
         txtBuscar.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             private void cambio() {
                 if (restableciendo) return;
+                if (consultaStock != null) {
+                    var anterior = consultaStock;
+                    consultaStock = null;
+                    anterior.cancel(true);
+                }
                 pendienteConsulta = true; actualizarAcciones(); demoraBusqueda.restart();
             }
             public void insertUpdate(javax.swing.event.DocumentEvent e) { cambio(); }
@@ -491,7 +510,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         return filas;
     }
 
-    private void cargarCombos() {
+    private FiltrosStock consultarFiltros() {
         StringBuilder advertencias = new StringBuilder();
 
         // Categorías (Rubros)
@@ -510,7 +529,6 @@ public class FormStockProducto extends javax.swing.JPanel {
             System.err.println("Error cargando rubros en FormStockProducto: " + ex.getMessage());
             advertencias.append("- No se pudieron cargar las categorías.\n");
         }
-        jcbCategoria.setModel(catModel);
 
         // Proveedores
         DefaultComboBoxModel<ProveedorItem> provModel = new DefaultComboBoxModel<>();
@@ -531,14 +549,17 @@ public class FormStockProducto extends javax.swing.JPanel {
             System.err.println("Error cargando proveedores en FormStockProducto: " + ex.getMessage());
             advertencias.append("- No se pudieron cargar los proveedores.\n");
         }
-        jcbProveedor.setModel(provModel);
 
-        if (advertencias.length() > 0) {
-            JOptionPane.showMessageDialog(this,
-                    "El formulario se abrió con filtros parciales.\n\n" + advertencias.toString(),
-                    "Advertencia de carga",
-                    JOptionPane.WARNING_MESSAGE);
-        }
+        return new FiltrosStock(catModel, provModel, advertencias.toString());
+    }
+
+    private void habilitarFiltros(boolean habilitado) {
+        txtBuscar.setEnabled(habilitado);
+        jcbCategoria.setEnabled(habilitado);
+        jcbProveedor.setEnabled(habilitado);
+        jcbEstadoStock.setEnabled(habilitado);
+        btnActualizarStock.setEnabled(habilitado && permisoActualizar);
+        btnLimpiar.setEnabled(habilitado);
     }
 
     private void cargarTabla() {
@@ -547,7 +568,9 @@ public class FormStockProducto extends javax.swing.JPanel {
         pendienteConsulta = true;
         paginas.limpiarSeleccion();
         actualizarAcciones();
-        limpiarTabla();
+        estadoConsulta.setText("Cargando inventario…");
+        estadoConsulta.setVisible(true);
+        if (consultaStock != null) consultaStock.cancel(true);
 
         String q = txtBuscar.getText();
         String rubro = (String) jcbCategoria.getSelectedItem();
@@ -574,27 +597,90 @@ public class FormStockProducto extends javax.swing.JPanel {
             idProveedor = null;
         }
 
-        List<StockProductoInfo> lista;
-        try {
-            // El buscador de productos usa el mismo criterio literal por prefijo
-            // que Gestión de productos. Rubro y proveedor tienen filtros propios.
-            lista = stockService.buscar(null, rubro, idProveedor, estado);
-            if (lista != null && q != null && !q.isBlank()) {
-                lista = lista.stream().filter(s ->
-                        veterinaria.util.ManejoTablas.coincideBusqueda(s.getCodigo(), q, true)
-                        || veterinaria.util.ManejoTablas.coincideBusqueda(s.getProducto(), q, true))
-                        .toList();
+        String rubroConsulta = rubro;
+        Integer proveedorConsulta = idProveedor;
+        StockProductoInfo.EstadoStock estadoFiltro = estado;
+        boolean incluirFiltros = cargandoFiltros;
+        consultaStock = new SwingWorker<>() {
+            @Override
+            protected CargaStock doInBackground() {
+                FiltrosStock filtros = incluirFiltros ? consultarFiltros() : null;
+                try {
+                    List<StockProductoInfo> productos = stockService.buscar(null, rubroConsulta,
+                            proveedorConsulta, estadoFiltro);
+                    if (productos != null && q != null && !q.isBlank()) {
+                        productos = productos.stream().filter(s ->
+                                veterinaria.util.ManejoTablas.coincideBusqueda(s.getCodigo(), q, true)
+                                || veterinaria.util.ManejoTablas.coincideBusqueda(s.getProducto(), q, true)).toList();
+                    }
+                    return new CargaStock(filtros, productos, null);
+                } catch (Exception ex) {
+                    return new CargaStock(filtros, null, ex);
+                }
             }
-        } catch (Exception ex) {
-            estadoConsulta.setText("No se pudo actualizar el inventario.");
-            estadoConsulta.setVisible(true);
-            txtTotalProductosListado.setText("—"); txtTotalUnidadesEnStock.setText("");
-            txtValorTotalInventario.setText("—"); txtCantidadProductosStockMinimo.setText("—"); txtCantidadProductosSinStock.setText("—");
-            JOptionPane.showMessageDialog(this, "Error al cargar stock: " + ex.getMessage(), "Stock", JOptionPane.ERROR_MESSAGE);
-            paginas.actualizar();
-            return;
-        }
 
+            @Override
+            protected void done() {
+                if (this != consultaStock || isCancelled()) return;
+                consultaStock = null;
+                try {
+                    aplicarCarga(get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    informarErrorCarga(ex);
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    informarErrorCarga(ex);
+                }
+            }
+        };
+        consultaStock.execute();
+    }
+
+    private void aplicarCarga(CargaStock carga) {
+        if (carga.filtros() != null) {
+            restableciendo = true;
+            try {
+                jcbCategoria.setModel(carga.filtros().rubros());
+                jcbProveedor.setModel(carga.filtros().proveedores());
+            } finally {
+                restableciendo = false;
+            }
+            cargandoFiltros = false;
+            habilitarFiltros(true);
+            if (isShowing()) txtBuscar.requestFocusInWindow();
+        }
+        if (carga.error() != null) {
+            informarErrorCarga(carga.error());
+        } else {
+            mostrarProductos(carga.productos());
+        }
+        if (isShowing() && carga.filtros() != null && !carga.filtros().advertencias().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "El formulario se abrió con filtros parciales.\n\n"
+                    + carga.filtros().advertencias(), "Advertencia de carga", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void informarErrorCarga(Exception ex) {
+        cargandoFiltros = false;
+        pendienteConsulta = false;
+        habilitarFiltros(true);
+        limpiarTabla();
+        estadoConsulta.setText("No se pudo actualizar el inventario.");
+        estadoConsulta.setVisible(true);
+        txtTotalProductosListado.setText("—");
+        txtTotalUnidadesEnStock.setText("");
+        txtValorTotalInventario.setText("—");
+        txtCantidadProductosStockMinimo.setText("—");
+        txtCantidadProductosSinStock.setText("—");
+        paginas.actualizar();
+        actualizarAcciones();
+        if (isShowing()) {
+            JOptionPane.showMessageDialog(this, "Error al cargar stock: " + ex.getMessage(),
+                    "Stock", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void mostrarProductos(List<StockProductoInfo> lista) {
         if (lista == null) {
             lista = java.util.Collections.emptyList();
         }
@@ -606,35 +692,42 @@ public class FormStockProducto extends javax.swing.JPanel {
         BigDecimal valorInventario = BigDecimal.ZERO;
 
         DefaultTableModel m = (DefaultTableModel) tableStockProducto.getModel();
-        for (StockProductoInfo s : lista) {
-            totalProductos++;
-            int stockActual = (s.getStockActual() == null) ? 0 : s.getStockActual();
-            int stockMinimo = (s.getStockMinimo() == null) ? 0 : s.getStockMinimo();
-            String unidad = nvl(s.getUnidad()).strip();
-            if (unidad.isEmpty() || "Seleccionar".equalsIgnoreCase(unidad)) unidad = "Sin unidad definida";
-            if ("Unidad".equalsIgnoreCase(unidad)) unidad = "Unidades";
-            unidades.merge(unidad, (long)stockActual, Long::sum);
-            StockProductoInfo.EstadoStock estCalc = s.getEstado();
-            if (estCalc == StockProductoInfo.EstadoStock.SIN_STOCK) {
-                sinStock++;
-            } else if (estCalc == StockProductoInfo.EstadoStock.BAJO) {
-                bajoMinimo++;
-            }
-            valorInventario = valorInventario.add(s.getValorEnStock());
+        actualizandoFilas = true;
+        try {
+            m.setRowCount(0);
+            for (StockProductoInfo s : lista) {
+                totalProductos++;
+                int stockActual = (s.getStockActual() == null) ? 0 : s.getStockActual();
+                int stockMinimo = (s.getStockMinimo() == null) ? 0 : s.getStockMinimo();
+                String unidad = nvl(s.getUnidad()).strip();
+                if (unidad.isEmpty() || "Seleccionar".equalsIgnoreCase(unidad)) unidad = "Sin unidad definida";
+                if ("Unidad".equalsIgnoreCase(unidad)) unidad = "Unidades";
+                unidades.merge(unidad, (long)stockActual, Long::sum);
+                StockProductoInfo.EstadoStock estCalc = s.getEstado();
+                if (estCalc == StockProductoInfo.EstadoStock.SIN_STOCK) {
+                    sinStock++;
+                } else if (estCalc == StockProductoInfo.EstadoStock.BAJO) {
+                    bajoMinimo++;
+                }
+                valorInventario = valorInventario.add(s.getValorEnStock());
 
-            m.addRow(new Object[]{
-                s.getIdProducto(),
-                nvl(s.getCodigo()),
-                nvl(s.getProducto()),
-                nvl(s.getRubro()),
-                nvl(s.getProveedor()),
-                money(s.getPrecioCompra()),
-                money(s.getPrecioVenta()),
-                stockActual,
-                stockMinimo,
-                estadoAmigable(estCalc),
-                money(s.getValorEnStock()), false, unidad, s.getEstadoComercial(), s.getOrigenMinimo()
-            });
+                m.addRow(new Object[]{
+                    s.getIdProducto(),
+                    nvl(s.getCodigo()),
+                    nvl(s.getProducto()),
+                    nvl(s.getRubro()),
+                    nvl(s.getProveedor()),
+                    money(s.getPrecioCompra()),
+                    money(s.getPrecioVenta()),
+                    stockActual,
+                    stockMinimo,
+                    estadoAmigable(estCalc),
+                    money(s.getValorEnStock()), false, unidad, s.getEstadoComercial(), s.getOrigenMinimo()
+                });
+            }
+        } finally {
+            actualizandoFilas = false;
+            m.fireTableDataChanged();
         }
 
         txtTotalProductosListado.setText(String.valueOf(totalProductos));
