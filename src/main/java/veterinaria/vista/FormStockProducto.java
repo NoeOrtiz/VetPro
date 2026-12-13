@@ -236,12 +236,6 @@ public class FormStockProducto extends javax.swing.JPanel {
         actualizarAcciones();
     }
 
-    public void ajustarPaginaAlAbrir() {
-        if (scroll1.getViewport().getHeight() > 0 && tableStockProducto.getWidth() > 0) {
-            paginas.actualizar();
-        }
-    }
-
     private int filaSeleccionada() {
         var m = tableStockProducto.getModel();
         for (int i=0; i<m.getRowCount(); i++)

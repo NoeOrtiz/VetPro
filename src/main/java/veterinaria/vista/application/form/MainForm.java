@@ -431,11 +431,6 @@ public class MainForm extends JLayeredPane {
                 || component instanceof FormCajaRegistradora
                 || component instanceof FormStockProducto) {
             panelBody.add(component, BorderLayout.CENTER);
-            if (component instanceof FormStockProducto stock) {
-                // Resolver la geometría antes de solicitar el primer repintado.
-                panelBody.validate();
-                stock.ajustarPaginaAlAbrir();
-            }
             panelBody.revalidate();
             panelBody.repaint();
             return;
