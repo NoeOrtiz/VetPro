@@ -19,9 +19,9 @@ import veterinaria.reportes.pdf.PdfStyle;
 /** Pruebas de impresión PDF sin acceso a MySQL ni datos de usuarios reales. */
 class EsteticaPdfSobriaTest {
     @Test
-    void paletaSinNaranja() {
-        assertEquals(new Color(0x17, 0x76, 0x82), PdfStyle.ACCENT);
-        assertEquals(new Color(0x0E, 0x4D, 0x5B), PdfStyle.ACCENT_DARK);
+    void paletaVerdeSinNaranja() {
+        assertEquals(new Color(0x42, 0x7D, 0x4B), PdfStyle.ACCENT);
+        assertEquals(new Color(0x24, 0x57, 0x34), PdfStyle.ACCENT_DARK);
         assertNotEquals(new Color(0xE8, 0x89, 0x0C), PdfStyle.ACCENT);
     }
 
