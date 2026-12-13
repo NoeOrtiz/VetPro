@@ -16,12 +16,15 @@ import veterinaria.util.ui.EstiloHibrido;
 
 /** Selector reutilizable de titulares para informes; conserva el identificador exacto. */
 public final class SelectorTitularInforme extends JPanel {
-    private record Opcion(Integer id, String nombre, String documento, String estado) {}
+    private record Opcion(Integer id, String nombre, String documento, String estado, String rubro) {
+        Opcion(Integer id, String nombre, String documento, String estado) { this(id, nombre, documento, estado, ""); }
+    }
     private final JTextField campo = new JTextField();
     private final JButton limpiar = new JButton("Limpiar");
     private final String titulo;
     private final Supplier<List<Opcion>> consultar;
     private Opcion seleccion;
+    private boolean compra;
 
     private SelectorTitularInforme(String titulo, Supplier<List<Opcion>> consultar) {
         super(new MigLayout("insets 0, fillx, gapx 6", "[0:pref,grow,fill][]"));
@@ -69,6 +72,12 @@ public final class SelectorTitularInforme extends JPanel {
         return proveedores(false);
     }
 
+    public static SelectorTitularInforme proveedoresParaCompra() {
+        SelectorTitularInforme selector = proveedores(true);
+        selector.compra = true;
+        return selector;
+    }
+
     private static SelectorTitularInforme proveedores(boolean soloActivos) {
         return new SelectorTitularInforme("Seleccionar proveedor", () -> {
             List<Opcion> lista = new ArrayList<>();
@@ -80,7 +89,7 @@ public final class SelectorTitularInforme extends JPanel {
                 if (nombre.isEmpty()) nombre = "Proveedor " + p.getIdProveedor();
                 String documento = Objects.toString(p.getCuit(), "").strip();
                 if (documento.isEmpty() && p.getPersona() != null) documento = Objects.toString(p.getPersona().getDni(), "");
-                lista.add(new Opcion(p.getIdProveedor(), nombre, documento, Objects.toString(p.getEstado(), "")));
+                lista.add(new Opcion(p.getIdProveedor(), nombre, documento, Objects.toString(p.getEstado(), ""), Objects.toString(p.getRubro(), "")));
             }
             return lista;
         });
@@ -143,20 +152,20 @@ public final class SelectorTitularInforme extends JPanel {
         dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         JPanel cuerpo = new JPanel(new MigLayout("insets 16, fill, wrap 1, gapy 10", "[grow,fill]", "[][grow,fill][]"));
         JTextField filtro = new JTextField();
-        filtro.putClientProperty("JTextField.placeholderText", "Nombre, apellido, DNI o CUIT");
-        DefaultTableModel modelo = new DefaultTableModel(new String[]{"Código", "Nombre / razón social", "DNI / CUIT", "Estado"}, 0) {
+        filtro.putClientProperty("JTextField.placeholderText", compra ? "Razón social, CUIT o rubro" : "Nombre, apellido, DNI o CUIT");
+        DefaultTableModel modelo = new DefaultTableModel(compra ? new String[]{"Código", "Razón social", "CUIT", "Rubro", "Estado"} : new String[]{"Código", "Nombre / razón social", "DNI / CUIT", "Estado"}, 0) {
             @Override public boolean isCellEditable(int fila, int columna) { return false; }
         };
-        for (Opcion o : opciones) modelo.addRow(new Object[]{o.id() == 0 ? "—" : o.id(), o.nombre(), o.documento(), o.estado()});
+        for (Opcion o : opciones) modelo.addRow(compra ? new Object[]{o.id(), o.nombre(), o.documento(), o.rubro(), o.estado()} : new Object[]{o.id() == 0 ? "—" : o.id(), o.nombre(), o.documento(), o.estado()});
         JTable tabla = new JTable(modelo);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.setFillsViewportHeight(true);
         EstiloHibrido.tablaClientes(tabla, -1);
         tabla.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         // Reservar espacio para el nombre, no repartir el ancho en cuatro partes iguales.
-        int[] preferidos = {75, 445, 155, 95};
-        int[] minimos = {65, 200, 115, 80};
-        int[] maximos = {95, Integer.MAX_VALUE, 190, 115};
+        int[] preferidos = compra ? new int[]{75, 320, 135, 200, 95} : new int[]{75, 445, 155, 95};
+        int[] minimos = compra ? new int[]{65, 160, 115, 100, 80} : new int[]{65, 200, 115, 80};
+        int[] maximos = compra ? new int[]{95, Integer.MAX_VALUE, 190, Integer.MAX_VALUE, 115} : new int[]{95, Integer.MAX_VALUE, 190, 115};
         for (int i = 0; i < tabla.getColumnCount(); i++) {
             var columna = tabla.getColumnModel().getColumn(i);
             columna.setMinWidth(minimos[i]);
@@ -170,7 +179,8 @@ public final class SelectorTitularInforme extends JPanel {
         var alturaNombre = EstiloHibrido.envolverColumna(tabla, 1, filtro);
         var alturaDocumento = EstiloHibrido.envolverColumna(tabla, 2, filtro);
         // Hasta 15 registros, ajustados al espacio real y a las filas multilínea.
-        PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 15, 0, 1, 2);
+        var alturaRubro = compra ? EstiloHibrido.envolverColumna(tabla, 3, filtro) : (java.util.function.IntUnaryOperator) fila -> 0;
+        PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 15, compra ? new int[]{0, 1, 2, 3} : new int[]{0, 1, 2});
         paginas.preservarRenderizadoresPersonalizados();
         filtro.setLayout(new BorderLayout());
         filtro.add(paginas.getBotonLimpiar(), BorderLayout.EAST);
@@ -182,10 +192,10 @@ public final class SelectorTitularInforme extends JPanel {
         int altoPreferido = filasIniciales * tabla.getRowHeight() + tabla.getTableHeader().getPreferredSize().height + 8;
         Rectangle pantalla = EstiloHibrido.areaUtilDialogo(dialogo);
         altoPreferido = Math.min(altoPreferido, Math.max(120, pantalla.height - 260));
-        scroll.setPreferredSize(new Dimension(770, altoPreferido));
+        scroll.setPreferredSize(new Dimension(compra ? 900 : 770, altoPreferido));
         cuerpo.add(scroll, "grow, w 460:pref, h 100:pref");
         paginas.activarFilasMultilinea(fila -> Math.max(alturaNombre.applyAsInt(fila),
-                Math.max(alturaCodigo.applyAsInt(fila), alturaDocumento.applyAsInt(fila))));
+                Math.max(alturaCodigo.applyAsInt(fila), Math.max(alturaDocumento.applyAsInt(fila), alturaRubro.applyAsInt(fila)))));
         JButton cancelar = new JButton("Cancelar");
         JButton aceptar = new JButton("Seleccionar");
         EstiloHibrido.botonesSecundarios(cancelar);

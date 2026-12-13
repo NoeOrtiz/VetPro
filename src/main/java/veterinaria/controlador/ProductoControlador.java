@@ -174,6 +174,10 @@ public class ProductoControlador {
         return productoDAO.buscarPorEstado(estadoFiltro);
     }
 
+    public List<Producto> buscarActivosPorProveedor(Integer idProveedor) {
+        return productoDAO.buscarActivosPorProveedor(idProveedor);
+    }
+
     public Producto buscarProductoPorId(Integer idProducto) {
         return productoDAO.buscarPorId(idProducto);
     }

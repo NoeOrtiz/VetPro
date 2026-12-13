@@ -24,7 +24,7 @@ import veterinaria.vista.table.TableGradientCell;
 public final class SelectorProductoCompra {
     private SelectorProductoCompra() {}
 
-    public static void abrir(Component padre, List<Producto> productos, Consumer<Producto> aceptar) {
+    public static void abrir(Component padre, List<Producto> productos, String proveedorElegido, Consumer<Producto> aceptar) {
         JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(padre),
                 "Buscar producto para compra", Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
@@ -34,11 +34,11 @@ public final class SelectorProductoCompra {
         busqueda.putClientProperty("JTextField.placeholderText", "Código o nombre");
         NumberFormat moneda = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-AR"));
         DefaultTableModel modelo = new DefaultTableModel(
-                new String[]{"Código", "Producto", "Rubro", "Stock", "Costo de referencia"}, 0) {
+                new String[]{"Código", "Producto", "Unidad de medida", "Stock", "Costo de referencia"}, 0) {
             @Override public boolean isCellEditable(int fila, int columna) { return false; }
         };
         for (Producto p : productos) {
-            modelo.addRow(new Object[]{p.getCodigo(), p.getNombre(), p.getRubro(),
+            modelo.addRow(new Object[]{p.getCodigo(), p.getNombre(), p.getUmedida(),
                 Objects.requireNonNullElse(p.getStock(), 0),
                 p.getPrecioCosto() == null ? "—" : moneda.format(p.getPrecioCosto())});
         }
@@ -58,9 +58,10 @@ public final class SelectorProductoCompra {
         }
         var alturaCodigo = EstiloHibrido.envolverColumna(tabla, 0, busqueda);
         var alturaProducto = EstiloHibrido.envolverColumna(tabla, 1, busqueda);
-        var alturaRubro = EstiloHibrido.envolverColumna(tabla, 2, busqueda);
+        var alturaUnidad = EstiloHibrido.envolverColumna(tabla, 2);
         PaginacionTablas paginas = new PaginacionTablas(tabla, busqueda, 8, 0, 1);
         paginas.preservarRenderizadoresPersonalizados();
+        paginas.activarBusquedaPorPrefijo();
         busqueda.setLayout(new BorderLayout());
         busqueda.add(paginas.getBotonLimpiar(), BorderLayout.EAST);
         JButton buscar = new JButton("Buscar");
@@ -74,31 +75,8 @@ public final class SelectorProductoCompra {
         filaBusqueda.add(buscar, "h 34!");
         cuerpo.add(filaBusqueda, "growx");
 
-        JComboBox<String> rubro = new JComboBox<>();
-        JComboBox<String> proveedor = new JComboBox<>();
-        rubro.addItem("Todos");
-        proveedor.addItem("Todos");
-        productos.stream().map(p -> limpio(p.getRubro())).filter(s -> !s.isBlank())
-                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).forEach(rubro::addItem);
-        productos.stream().map(SelectorProductoCompra::nombreProveedor).filter(s -> !s.isBlank())
-                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).forEach(proveedor::addItem);
-        Runnable filtrar = () -> {
-            tabla.clearSelection();
-            paginas.establecerFiltroAdicional(fila -> {
-                Producto p = productos.get(fila);
-                return (rubro.getSelectedIndex() == 0 || Objects.equals(rubro.getSelectedItem(), limpio(p.getRubro())))
-                    && (proveedor.getSelectedIndex() == 0 || Objects.equals(proveedor.getSelectedItem(), nombreProveedor(p)));
-            });
-        };
-        rubro.addActionListener(e -> filtrar.run());
-        proveedor.addActionListener(e -> filtrar.run());
-        JPanel filtros = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][grow,fill]"));
-        filtros.add(new JLabel("Rubro:"));
-        filtros.add(rubro, "h 34!");
-        filtros.add(new JLabel("Proveedor:"));
-        filtros.add(proveedor, "h 34!");
-        cuerpo.add(filtros, "growx");
-        cuerpo.add(new JLabel("Productos activos, incluyendo stock cero. El costo puede modificarse en la orden."));
+        cuerpo.add(new JLabel("Proveedor: " + proveedorElegido));
+        cuerpo.add(new JLabel("Productos activos del proveedor, incluyendo stock cero. El costo puede modificarse."));
         JScrollPane scroll = new JScrollPane(tabla);
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -108,7 +86,7 @@ public final class SelectorProductoCompra {
         scroll.setPreferredSize(new Dimension(900, alto));
         cuerpo.add(EstiloHibrido.tablaRedondeada(scroll), "grow, wmin 500, hmin 100");
         paginas.activarFilasMultilinea(fila -> Math.max(alturaCodigo.applyAsInt(fila),
-                Math.max(alturaProducto.applyAsInt(fila), alturaRubro.applyAsInt(fila))));
+                Math.max(alturaProducto.applyAsInt(fila), alturaUnidad.applyAsInt(fila))));
 
         JButton cancelar = new JButton("Cancelar");
         JButton seleccionar = new JButton("Seleccionar");
