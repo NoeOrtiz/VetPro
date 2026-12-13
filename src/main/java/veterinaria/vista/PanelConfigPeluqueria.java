@@ -94,6 +94,8 @@ public class PanelConfigPeluqueria extends JPanel {
 
     // ---------------- Hospitalización ----------------
     private final JLabel lbHospDias = new JLabel("Días habilitados:");
+    private final JCheckBox permitirInternacion = new JCheckBox("Permitir internación prolongada");
+    private final JSpinner capacidadObservacion = new JSpinner(new SpinnerNumberModel(1, 1, 50, 1));
     private final JCheckBox hosLun = new JCheckBox("Lun");
     private final JCheckBox hosMar = new JCheckBox("Mar");
     private final JCheckBox hosMie = new JCheckBox("Mié");
@@ -240,6 +242,8 @@ public class PanelConfigPeluqueria extends JPanel {
 
         addRow(panel, c, row++, lbHospDias, buildDiasPanel(hosLun, hosMar, hosMie, hosJue, hosVie, hosSab, hosDom));
         addRow(panel, c, row++, lbDuracionHosp, spDuracionHosp);
+        addRow(panel, c, row++, new JLabel("Modalidades:"), permitirInternacion);
+        addRow(panel, c, row++, new JLabel("Capacidad de observación:"), capacidadObservacion);
         addHelpRow(panel, c, row++, helpHosp);
 
         return panel;
@@ -324,6 +328,7 @@ public class PanelConfigPeluqueria extends JPanel {
                     ConfiguracionService.DEFAULT_DIAS_HABILITADOS_LABORATORIO);
 
             // Hospitalización
+            permitirInternacion.setSelected(false);capacidadObservacion.setValue(1);
             spDuracionHosp.setValue(ConfiguracionService.DEFAULT_DURACION_TURNO_HOSPITALIZACION_MIN);
             setDiasFromConfig(hosLun, hosMar, hosMie, hosJue, hosVie, hosSab, hosDom,
                     ConfiguracionService.DEFAULT_DIAS_HABILITADOS_HOSPITALIZACION);
@@ -384,6 +389,8 @@ public class PanelConfigPeluqueria extends JPanel {
                         ConfiguracionService.DEFAULT_DIAS_HABILITADOS_LABORATORIO));
 
         // Hospitalización
+        permitirInternacion.setSelected(configService.getBoolean("HOSPITALIZACION_PERMITIR_INTERNACION",false));
+        capacidadObservacion.setValue(Math.max(1,Math.min(50,configService.getInt("HOSPITALIZACION_CAPACIDAD_OBSERVACION",1))));
         spDuracionHosp.setValue(configService.getInt(
                 ConfiguracionService.KEY_DURACION_TURNO_HOSPITALIZACION_MIN,
                 ConfiguracionService.DEFAULT_DURACION_TURNO_HOSPITALIZACION_MIN));
@@ -527,6 +534,8 @@ public class PanelConfigPeluqueria extends JPanel {
                 "Días habilitados para Hospitalización (1=Lun ... 7=Dom)");
         ok &= configService.setInt(ConfiguracionService.KEY_DURACION_TURNO_HOSPITALIZACION_MIN, durHosp,
                 "Duración estándar del turno de Hospitalización (minutos)");
+        ok &= configService.setBoolean("HOSPITALIZACION_PERMITIR_INTERNACION",permitirInternacion.isSelected(),"Permite internación prolongada");
+        ok &= configService.setInt("HOSPITALIZACION_CAPACIDAD_OBSERVACION",(Integer)capacidadObservacion.getValue(),"Capacidad simultánea de observación");
 
         if (ok) {
             int borrados = 0;

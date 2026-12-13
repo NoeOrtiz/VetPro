@@ -316,7 +316,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
                 lbUsuarioAtiende.setText(LABEL_CIRUJANO);
                 model.addElement(ITEM_SELECCIONAR_CIRUJANO);
                 model.addElement(ITEM_CIRUJANA_FIJA);
-            } else if (PROCEDIMIENTO_VACUNACION.equalsIgnoreCase(procedimientoNormalizado)) {
+            } else if (PROCEDIMIENTO_VACUNACION.equalsIgnoreCase(procedimientoNormalizado) || "Fluidoterapia".equalsIgnoreCase(procedimientoNormalizado)) {
                 lbUsuarioAtiende.setText(LABEL_VETERINARIO);
                 model.addElement(ITEM_SELECCIONAR_VETERINARIO);
 
@@ -1035,7 +1035,7 @@ private void syncObservacionesPorEstado() {
 
         jcbUsuarioAtiende.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Seleccionar Cirujano", "Dra. Carolina Boede" }));
 
-        jcbProcedimiento.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Seleccionar Procedimiento", "Castración", "Vacunación" }));
+        jcbProcedimiento.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Seleccionar Procedimiento", "Castración", "Vacunación", "Fluidoterapia" }));
 
         javax.swing.GroupLayout jpRegistrarProcedimientosLayout = new javax.swing.GroupLayout(jpRegistrarProcedimientos);
         jpRegistrarProcedimientos.setLayout(jpRegistrarProcedimientosLayout);

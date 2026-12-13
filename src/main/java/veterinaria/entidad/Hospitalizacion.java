@@ -55,6 +55,16 @@ public class Hospitalizacion implements Serializable {
     
     @Column (name ="estado")
     private String estado;
+    @Column(name="modalidad", length=32)
+    private String modalidad;
+    public String getModalidad() { return modalidad == null || modalidad.isBlank() ? "Internación" : modalidad; }
+    public void setModalidad(String valor) { modalidad = valor; }
+    public boolean esObservacion() { return "Observación".equals(getModalidad()); }
+    public String estadoVisible() {
+        if ("Internado".equalsIgnoreCase(estado) && esObservacion()) return "En observación";
+        if ("Alta medica".equalsIgnoreCase(estado)) return "Alta médica";
+        return estado;
+    }
 
     public Hospitalizacion() {
     }

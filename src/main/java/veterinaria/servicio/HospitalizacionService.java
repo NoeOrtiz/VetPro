@@ -4,6 +4,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
+import veterinaria.entidad.Mascota;
+import veterinaria.util.SesionUsuario;
 import veterinaria.entidad.AgendaSlot;
 import veterinaria.entidad.HistoriaEvento;
 import veterinaria.entidad.Hospitalizacion;
@@ -21,6 +24,33 @@ public class HospitalizacionService {
     private final AgendaSlotDAO slotDAO = new AgendaSlotDAO();
     private final HospitalizacionDAO hospitalizacionDAO = new HospitalizacionDAO();
 
+    private boolean permiso(String accion) {
+        var s=SesionUsuario.getInstancia();
+        return s!=null && s.getUsuario()!=null && s.puede("FormHospitalizaciones") && s.puede("FormHospitalizaciones."+accion);
+    }
+    public boolean esVeterinario() {
+        var s=SesionUsuario.getInstancia();
+        return s!=null && s.getUsuario()!=null && s.getRol()!=null && "Veterinario".equalsIgnoreCase(s.getRol().getNombreRol());
+    }
+    private void bloquear(EntityManager em) {
+        em.createNativeQuery("INSERT INTO configuracion (clave,valor,descripcion) VALUES ('HOSPITALIZACION_MUTEX','1','Control transaccional de ingresos') ON DUPLICATE KEY UPDATE valor=valor").executeUpdate();
+    }
+    private String config(EntityManager em,String clave,String defecto) {
+        var l=em.createQuery("SELECT c.valor FROM Configuracion c WHERE c.clave=:clave",String.class).setParameter("clave",clave).getResultList();
+        return l.isEmpty()?defecto:l.get(0);
+    }
+    private boolean modalidadPermitida(EntityManager em,Hospitalizacion h) {
+        return h.esObservacion() || ("Internación".equals(h.getModalidad()) && "1".equals(config(em,"HOSPITALIZACION_PERMITIR_INTERNACION","0")));
+    }
+    private boolean capacidadDisponible(EntityManager em,Hospitalizacion h) {
+        if(!h.esObservacion()) return true;
+        int cap=Math.max(1,Math.min(50,Integer.parseInt(config(em,"HOSPITALIZACION_CAPACIDAD_OBSERVACION","1"))));
+        return em.createQuery("SELECT COUNT(h) FROM Hospitalizacion h WHERE LOWER(h.estado)='internado' AND h.modalidad='Observación'",Long.class).getSingleResult()<cap;
+    }
+    private boolean pacienteValido(Hospitalizacion h) {
+        return h!=null && h.getMascota()!=null && h.getCliente()!=null && h.getMascota().getIdMascota()!=null
+            && h.getMotivo()!=null && !h.getMotivo().isBlank() && !h.getMotivo().toLowerCase().startsWith("seleccion");
+    }
     private boolean existeOtroInternado(EntityManager em, Integer idMascota, Integer idExcluir) {
         if (em == null || idMascota == null) return false;
         Long c = em.createQuery(
@@ -39,68 +69,22 @@ public class HospitalizacionService {
     }
 
     public boolean registrarIngresoUrgencia(Hospitalizacion h) {
-        if (h == null) return false;
-
-        EntityManager em = JPAUtil.getEntityManager();
+        if(!permiso("GUARDAR") || !esVeterinario() || !pacienteValido(h) || h.getDiagnostico()==null || h.getDiagnostico().isBlank()) return false;
+        EntityManager em=JPAUtil.getEntityManager();
         try {
-            em.getTransaction().begin();
-
-            if (h.getMascota() != null
-                    && EstadoHospitalizacion.INTERNADO == EstadoHospitalizacion.fromEtiqueta(h.getEstado())
-                    && existeOtroInternado(em, h.getMascota().getIdMascota(), null)) {
-                em.getTransaction().rollback();
-                return false;
-            }
-
-            h.setSlot(null);
-
-            AgendaSlot slot = null;
-            try {
-                slot = slotDAO.findSlotQueContieneHoraForUpdate(em, h.getFechaIngreso(), h.getVeterinario(), h.getHora());
-            } catch (Exception ignore) {
-            }
-
-            if (slot != null) {
-                if (slot.getEstadoSlot() != AgendaSlot.EstadoSlot.LIBRE) {
-                    em.getTransaction().rollback();
-                    return false;
-                }
-                Hospitalizacion existente = hospitalizacionDAO.buscarPorSlotId(em, slot.getIdSlot());
-                if (existente != null) {
-                    em.getTransaction().rollback();
-                    return false;
-                }
-                slot.setEstadoSlot(AgendaSlot.EstadoSlot.RESERVADO);
-                em.merge(slot);
-
-                h.setSlot(slot);
-                h.setFechaIngreso(slot.getFecha());
-                h.setHora(slot.getHoraInicio());
-                h.setVeterinario(slot.getVeterinario());
-            } else {
-                java.time.LocalTime desde = h.getHora();
-                java.time.LocalTime hasta = (desde != null) ? desde.plusMinutes(30) : null;
-                if (desde != null && hasta != null && hasta.isAfter(desde)) {
-                    AgendaSlot adhoc = new AgendaSlot(h.getFechaIngreso(), desde, hasta, h.getVeterinario(), AgendaSlot.EstadoSlot.RESERVADO);
-                    em.persist(adhoc);
-                    h.setSlot(adhoc);
-                }
-            }
-
-            em.persist(h);
-
-            em.getTransaction().commit();
-            return true;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) em.getTransaction().rollback();
-            throw e;
-        } finally {
-            em.close();
-        }
+            em.getTransaction().begin(); bloquear(em);
+            Mascota m=em.find(Mascota.class,h.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE);
+            if(m==null || m.getCliente()==null || !java.util.Objects.equals(m.getCliente().getIdCliente(),h.getCliente().getIdCliente()) || !modalidadPermitida(em,h) || !capacidadDisponible(em,h) || existeOtroInternado(em,m.getIdMascota(),null)) return false;
+            var actor=em.getReference(Usuario.class,SesionUsuario.getInstancia().getUsuario().getIdUsuario());
+            h.setMascota(m);h.setCliente(m.getCliente());h.setUsuarioGestion(actor);h.setVeterinario(actor);
+            h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
+            h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());h.setSlot(null);
+            em.persist(h);em.getTransaction().commit();return true;
+        } finally {if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
 
     public boolean reservarIngreso(Hospitalizacion h, Long idSlot) {
-        if (h == null || idSlot == null) return false;
+        if (!permiso("GUARDAR") || !pacienteValido(h) || idSlot == null) return false;
 
         EntityManager em = JPAUtil.getEntityManager();
         try {
@@ -113,8 +97,10 @@ public class HospitalizacionService {
                 return false;
             }
 
+            bloquear(em);
+            if (!modalidadPermitida(em,h)) { em.getTransaction().rollback(); return false; }
             AgendaSlot slot = slotDAO.findByIdForUpdate(em, idSlot);
-            if (slot == null || slot.getEstadoSlot() != AgendaSlot.EstadoSlot.LIBRE) {
+            if (slot == null || slot.getEstadoSlot() != AgendaSlot.EstadoSlot.LIBRE || slot.getFecha().atTime(slot.getHoraInicio()).isBefore(LocalDateTime.now())) {
                 em.getTransaction().rollback();
                 return false;
             }
@@ -131,6 +117,7 @@ public class HospitalizacionService {
             h.setFechaIngreso(slot.getFecha());
             h.setHora(slot.getHoraInicio());
             h.setVeterinario(slot.getVeterinario());
+            h.setEstado(EstadoHospitalizacion.PENDIENTE.getEtiqueta());
 
             em.persist(h);
             em.getTransaction().commit();
@@ -144,19 +131,21 @@ public class HospitalizacionService {
     }
 
     public boolean actualizarIngresoReasignandoSlot(Hospitalizacion h, Long idNuevoSlot) {
-        if (h == null || h.getIdHospitalizacion() == null || idNuevoSlot == null) return false;
+        if (!permiso("EDITAR") || !pacienteValido(h) || h.getIdHospitalizacion() == null || idNuevoSlot == null) return false;
 
         EntityManager em = JPAUtil.getEntityManager();
         try {
             em.getTransaction().begin();
 
-            Hospitalizacion managed = em.find(Hospitalizacion.class, h.getIdHospitalizacion());
-            if (managed == null) {
+            bloquear(em);
+            Hospitalizacion managed = em.find(Hospitalizacion.class, h.getIdHospitalizacion(), LockModeType.PESSIMISTIC_WRITE);
+            if (managed == null || EstadoHospitalizacion.fromEtiqueta(managed.getEstado()) != EstadoHospitalizacion.PENDIENTE || (!managed.getModalidad().equals(h.getModalidad()) && !modalidadPermitida(em,h))) {
                 em.getTransaction().rollback();
                 return false;
             }
 
-            if (managed.getSlot() != null) {
+            boolean cambio = managed.getSlot() == null || !idNuevoSlot.equals(managed.getSlot().getIdSlot());
+            if (cambio && managed.getSlot() != null) {
                 AgendaSlot old = slotDAO.findByIdForUpdate(em, managed.getSlot().getIdSlot());
                 if (old != null) {
                     old.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);
@@ -166,7 +155,7 @@ public class HospitalizacionService {
             }
 
             AgendaSlot nuevo = slotDAO.findByIdForUpdate(em, idNuevoSlot);
-            if (nuevo == null || nuevo.getEstadoSlot() != AgendaSlot.EstadoSlot.LIBRE) {
+            if (nuevo == null || (cambio && (nuevo.getEstadoSlot()!=AgendaSlot.EstadoSlot.LIBRE || nuevo.getFecha().atTime(nuevo.getHoraInicio()).isBefore(LocalDateTime.now()))) || (!cambio && nuevo.getEstadoSlot()!=AgendaSlot.EstadoSlot.RESERVADO)) {
                 em.getTransaction().rollback();
                 return false;
             }
@@ -189,7 +178,7 @@ public class HospitalizacionService {
             if (h.getMotivo() != null) managed.setMotivo(h.getMotivo());
             if (h.getDiagnostico() != null) managed.setDiagnostico(h.getDiagnostico());
             if (h.getTratamiento() != null) managed.setTratamiento(h.getTratamiento());
-            if (h.getEstado() != null) managed.setEstado(h.getEstado());
+            managed.setModalidad(h.getModalidad());
             if (h.getUsuarioGestion() != null) managed.setUsuarioGestion(h.getUsuarioGestion());
 
             em.merge(managed);
@@ -210,92 +199,55 @@ public class HospitalizacionService {
     }
 
     public boolean cancelarIngreso(Integer idHospitalizacion) {
-        if (idHospitalizacion == null) return false;
-        EntityManager em = JPAUtil.getEntityManager();
+        if(idHospitalizacion==null || !permiso("ELIMINAR")) return false;
+        EntityManager em=JPAUtil.getEntityManager();
         try {
-            em.getTransaction().begin();
-
-            Hospitalizacion managed = em.find(Hospitalizacion.class, idHospitalizacion);
-            if (managed == null) {
-                em.getTransaction().rollback();
-                return false;
+            em.getTransaction().begin();bloquear(em);
+            Hospitalizacion h=em.find(Hospitalizacion.class,idHospitalizacion,LockModeType.PESSIMISTIC_WRITE);
+            if(h==null || EstadoHospitalizacion.fromEtiqueta(h.getEstado())!=EstadoHospitalizacion.PENDIENTE)return false;
+            if(h.getSlot()!=null){
+                AgendaSlot s=slotDAO.findByIdForUpdate(em,h.getSlot().getIdSlot());
+                if(s==null || s.getEstadoSlot()!=AgendaSlot.EstadoSlot.RESERVADO)return false;
+                s.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);h.setSlot(null);
             }
-
-            if (managed.getSlot() != null) {
-                AgendaSlot slot = slotDAO.findByIdForUpdate(em, managed.getSlot().getIdSlot());
-                if (slot != null) {
-                    slot.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);
-                    em.merge(slot);
-                }
-                managed.setSlot(null);
-            }
-
-            managed.setEstado(EstadoHospitalizacion.CANCELADO.getEtiqueta());
-            em.merge(managed);
-            em.getTransaction().commit();
-            return true;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) em.getTransaction().rollback();
-            throw e;
-        } finally {
-            em.close();
-        }
+            h.setEstado(EstadoHospitalizacion.CANCELADO.getEtiqueta());em.getTransaction().commit();return true;
+        }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
 
-    public boolean registrarIngresoPendiente(Integer idHospitalizacion, String diagnostico, Integer idUsuarioGestion) {
-        if (idHospitalizacion == null) return false;
-        EntityManager em = JPAUtil.getEntityManager();
-        try {
-            em.getTransaction().begin();
-
-            Hospitalizacion managed = em.find(Hospitalizacion.class, idHospitalizacion);
-            if (managed == null) {
-                em.getTransaction().rollback();
-                return false;
+    public boolean registrarIngresoPendiente(Integer idHospitalizacion,String diagnostico,Integer idUsuarioGestion) {
+        if(idHospitalizacion==null || !permiso("GUARDAR") || !esVeterinario() || diagnostico==null || diagnostico.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario()))return false;
+        EntityManager em=JPAUtil.getEntityManager();
+        try{
+            em.getTransaction().begin();bloquear(em);
+            Hospitalizacion h=em.find(Hospitalizacion.class,idHospitalizacion,LockModeType.PESSIMISTIC_WRITE);
+            if(h==null || EstadoHospitalizacion.fromEtiqueta(h.getEstado())!=EstadoHospitalizacion.PENDIENTE || h.getFechaIngreso()==null || h.getFechaIngreso().isAfter(java.time.LocalDate.now()) || h.getMascota()==null || !capacidadDisponible(em,h))return false;
+            em.find(Mascota.class,h.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE);
+            if(existeOtroInternado(em,h.getMascota().getIdMascota(),h.getIdHospitalizacion()))return false;
+            if(h.getSlot()!=null){
+                AgendaSlot s=slotDAO.findByIdForUpdate(em,h.getSlot().getIdSlot());
+                if(s==null || s.getEstadoSlot()!=AgendaSlot.EstadoSlot.RESERVADO)return false;
+                s.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);h.setSlot(null);
             }
-
-            if (managed.getEstado() != null && EstadoHospitalizacion.PENDIENTE
-                    != EstadoHospitalizacion.fromEtiqueta(managed.getEstado())) {
-                em.getTransaction().rollback();
-                return false;
-            }
-
-            if (managed.getMascota() != null
-                    && existeOtroInternado(em, managed.getMascota().getIdMascota(), managed.getIdHospitalizacion())) {
-                em.getTransaction().rollback();
-                return false;
-            }
-
-            managed.setDiagnostico(diagnostico);
-            managed.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());
-            if (idUsuarioGestion != null) {
-                managed.setUsuarioGestion(em.getReference(veterinaria.entidad.Usuario.class, idUsuarioGestion));
-            }
-
-            em.merge(managed);
-            em.getTransaction().commit();
-            return true;
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) em.getTransaction().rollback();
-            throw e;
-        } finally {
-            em.close();
-        }
+            var actor=em.getReference(Usuario.class,idUsuarioGestion);
+            h.setVeterinario(actor);h.setUsuarioGestion(actor);h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
+            h.setDiagnostico(diagnostico);h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());em.getTransaction().commit();return true;
+        }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
 public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fechaHoraAlta, String tratamiento, Integer idUsuarioGestion) {
-    if (idHospitalizacion == null) return false;
+    if (idHospitalizacion == null || !permiso("GUARDAR") || !esVeterinario() || fechaHoraAlta == null || fechaHoraAlta.isAfter(LocalDateTime.now()) || tratamiento == null || tratamiento.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario())) return false;
 
     EntityManager em = JPAUtil.getEntityManager();
     try {
         em.getTransaction().begin();
 
-        Hospitalizacion managed = em.find(Hospitalizacion.class, idHospitalizacion);
-        if (managed == null) {
+        bloquear(em);
+        Hospitalizacion managed = em.find(Hospitalizacion.class, idHospitalizacion, LockModeType.PESSIMISTIC_WRITE);
+        if (managed == null || (managed.getFechaIngreso()!=null && managed.getHora()!=null && fechaHoraAlta.isBefore(managed.getFechaIngreso().atTime(managed.getHora())))) {
             em.getTransaction().rollback();
             return false;
         }
 
-        if (managed.getEstado() != null && EstadoHospitalizacion.INTERNADO
+        if (EstadoHospitalizacion.INTERNADO
                 != EstadoHospitalizacion.fromEtiqueta(managed.getEstado())) {
             em.getTransaction().rollback();
             return false;

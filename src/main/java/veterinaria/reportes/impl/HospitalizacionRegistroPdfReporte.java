@@ -89,7 +89,7 @@ public class HospitalizacionRegistroPdfReporte extends AbstractPdfReporte {
         pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Alta: " + safe(alta));
         pdf.down(14f);
 
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Estado: " + safe(h.getEstado()));
+        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Estado: " + safe(h.estadoVisible()) + " | Modalidad: " + safe(h.getModalidad()));
         pdf.down(14f);
 
         pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Motivo: " + safe(h.getMotivo()));
