@@ -68,6 +68,21 @@ public final class SelectorTitularInforme extends JPanel {
         });
     }
 
+    public static SelectorTitularInforme clientesLaboratorio() {
+        return new SelectorTitularInforme("Seleccionar cliente", () -> {
+            List<Opcion> lista = new ArrayList<>();
+            for (var c : new ClienteControlador().buscarTodosLosClientes()) {
+                var p = c.getPersona();
+                if (c.getIdCliente() == null || !c.isActivo()) continue;
+                String nom = p == null ? "" : nombre(p.getNombre(), p.getApellido());
+                if (nom.isBlank()) nom = Objects.toString(c.getRazonSocial(), "").strip();
+                if (nom.isBlank()) nom = "Cliente " + c.getIdCliente();
+                lista.add(new Opcion(c.getIdCliente(), nom, p == null ? "" : Objects.toString(p.getDni(), ""), "Activo"));
+            }
+            return lista;
+        });
+    }
+
     public static SelectorTitularInforme proveedores() {
         return proveedores(false);
     }

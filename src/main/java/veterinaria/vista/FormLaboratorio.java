@@ -77,6 +77,8 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     private final java.util.Map<JButton, Boolean> permisosAccion = new java.util.HashMap<>();
     private boolean cargandoListado;
     private final JButton limpiarBusqueda = new JButton("Limpiar");
+    private final JTextField clienteVisible = new JTextField();
+    private final JButton buscarClienteLab = new JButton("Buscar cliente"), quitarClienteLab = new JButton("Quitar selección");
 
     private boolean requiereConfirmacionReservaTurno(Laboratorio lab) {
         if (lab == null) {
@@ -187,9 +189,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
                 try {
                     if (jdcFechaDeExtraccion.getDate() != null) {
                         LocalDate f = jdcFechaDeExtraccion.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-                        if (!editandoPedido) {
-                            cargarTurnosComboParaFechaLaboratorio(f);
-                        }
+                        recargarTurnosEditor(f);
                     } else {
                         limpiarTurnosComboLaboratorio();
                     }
@@ -330,6 +330,9 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         filtrosListado.setVisible(false);
         accionesListado.setVisible(false);
         lbRegistarExtracciones.setText(editandoPedido ? "Editar pedido de laboratorio" : "Nuevo pedido de laboratorio");
+        buscarClienteLab.setEnabled(!editandoPedido);
+        quitarClienteLab.setEnabled(!editandoPedido && jcbClienteDueño.getSelectedIndex() > 0);
+        if (!editandoPedido) SwingUtilities.invokeLater(buscarClienteLab::requestFocusInWindow);
     }
 
     private void mostrarSoloPedidosLaboratorio() {
@@ -625,6 +628,12 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
             jcbPaciente.setSelectedIndex(0);
         }
         mascotaSeleccionada = null;
+        clienteVisible.setText("");
+        quitarClienteLab.setEnabled(false);
+        jcbPaciente.setEnabled(false);
+        actualizandoFormulario = true;
+        jcbVeterinario.setSelectedIndex(0);
+        actualizandoFormulario = false;
         jcbMotivo.setSelectedIndex(0);
         taDiagnostico.setText("");
         txtTipoAnalisis.setText("");
@@ -677,7 +686,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
                 }
 
                 // Cargar slots libres (si hay veterinario seleccionado)
-                cargarTurnosComboParaFechaLaboratorio(fecha);
+                recargarTurnosEditor(fecha);
             });
 
             // Si ya hay una fecha cargada al abrir el formulario, precargar combo.
@@ -709,6 +718,15 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
      * fecha/veterinario. Laboratorio usa la misma lógica de turnos por duración
      * que el resto de servicios.
      */
+    private void recargarTurnosEditor(LocalDate fecha) {
+        AgendaSlot actual = editandoPedido && laboratorio != null ? laboratorio.getSlot() : null;
+        Usuario vet = getVeterinarioSeleccionado();
+        if (actual != null && vet != null && fecha.equals(actual.getFecha()) && actual.getVeterinario() != null
+                && java.util.Objects.equals(vet.getIdUsuario(), actual.getVeterinario().getIdUsuario())) {
+            cargarTurnosComboParaEdicionLaboratorio(fecha, vet, actual.getIdSlot());
+        } else cargarTurnosComboParaFechaLaboratorio(fecha);
+    }
+
     private void cargarTurnosComboParaFechaLaboratorio(LocalDate fecha) {
         limpiarTurnosComboLaboratorio();
         if (fecha == null) {
@@ -873,6 +891,87 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         EstiloHibrido.alturaAcciones(btnLimpiar);
         tablePedidosLaboratorio.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
         configurarListadoHibrido();
+        configurarEditorHibrido();
+    }
+
+    private JPanel tarjetaLaboratorio(String titulo, String columnas) {
+        JPanel p = new JPanel(new MigLayout("insets 12, fillx, gapx 12, gapy 7", columnas));
+        p.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel l = new JLabel(titulo);
+        l.setFont(l.getFont().deriveFont(java.awt.Font.BOLD));
+        p.add(l, "span, wrap");
+        return p;
+    }
+
+    private JPanel campoLaboratorio(String etiqueta, JComponent campo) {
+        JPanel p = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 4", "[grow,fill]"));
+        p.setOpaque(false);
+        p.add(new JLabel(etiqueta));
+        p.add(campo, "h 34!");
+        return p;
+    }
+
+    private void configurarEditorHibrido() {
+        clienteVisible.setEditable(false);
+        clienteVisible.setFocusable(false);
+        clienteVisible.putClientProperty("JTextField.placeholderText", "Seleccionar cliente");
+        EstiloHibrido.botonesPrimarios(buscarClienteLab);
+        EstiloHibrido.iconosBoton("buscar_primario.svg", buscarClienteLab);
+        EstiloHibrido.botonesSutiles(quitarClienteLab);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", quitarClienteLab);
+        buscarClienteLab.addActionListener(e -> {
+            var selector = veterinaria.vista.componentes.SelectorTitularInforme.clientesLaboratorio();
+            selector.abrirDesde(this);
+            if (selector.idSeleccionado() == null || clienteMascotaSelector == null) return;
+            clienteMascotaSelector.seleccionarPorIds(selector.idSeleccionado(), null);
+            clienteVisible.setText(resumenClienteSeleccionado());
+            jcbPaciente.setEnabled(jcbClienteDueño.getSelectedIndex() > 0);
+            quitarClienteLab.setEnabled(jcbPaciente.isEnabled());
+            jcbPaciente.requestFocusInWindow();
+        });
+        quitarClienteLab.addActionListener(e -> {
+            if (clienteMascotaSelector != null) clienteMascotaSelector.reset();
+            mascotaSeleccionada = null;
+            clienteVisible.setText("");
+            quitarClienteLab.setEnabled(false);
+            jcbPaciente.setEnabled(false);
+        });
+        jcbClienteDueño.addActionListener(e -> {
+            clienteVisible.setText(jcbClienteDueño.getSelectedIndex() > 0 ? resumenClienteSeleccionado() : "");
+        });
+        jpRegistrarExtracciones.removeAll();
+        jpRegistrarExtracciones.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 10", "[grow,fill]"));
+        jpRegistrarExtracciones.add(lbRegistarExtracciones);
+        JPanel paciente = tarjetaLaboratorio("Paciente", "[grow,fill][grow,fill]");
+        JPanel seleccion = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][][]"));
+        seleccion.setOpaque(false);
+        seleccion.add(clienteVisible, "h 34!");
+        seleccion.add(buscarClienteLab, "h 34!");
+        seleccion.add(quitarClienteLab, "h 34!");
+        paciente.add(campoLaboratorio("Cliente: *", seleccion), "span 2, growx, wrap");
+        paciente.add(campoLaboratorio("Paciente: *", jcbPaciente), "growx, wrap");
+        jpRegistrarExtracciones.add(paciente);
+        JPanel estudio = tarjetaLaboratorio("Estudio", "[grow,fill][grow,fill]");
+        estudio.add(campoLaboratorio("Motivo de la extracción: *", jcbMotivo));
+        estudio.add(campoLaboratorio("Tipo de análisis: *", txtTipoAnalisis), "wrap");
+        jpRegistrarExtracciones.add(estudio);
+        JPanel agenda = tarjetaLaboratorio("Agenda", "[grow,fill][grow,fill][grow,fill]");
+        agenda.add(campoLaboratorio("Veterinario: *", jcbVeterinario));
+        agenda.add(campoLaboratorio("Fecha de extracción: *", jdcFechaDeExtraccion));
+        agenda.add(campoLaboratorio("Turno: *", jcbTurnoExtracion), "wrap");
+        jpRegistrarExtracciones.add(agenda);
+        btnLimpiar.setText("Limpiar campos");
+        EstiloHibrido.iconosBoton("guardar_disquete.svg", btnGuardarTurno);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelar);
+        JPanel pie = EstiloHibrido.filaAcciones();
+        pie.add(btnLimpiar); pie.add(btnCancelar); pie.add(btnGuardarTurno);
+        jpRegistrarExtracciones.add(pie);
+        removeAll();
+        setLayout(new MigLayout("insets 10 14, fill, wrap 1, hidemode 3, gapy 10", "[grow,fill]", "[][grow,fill]"));
+        add(jpHeader, "growx");
+        add(jpPedidosLaboratorio, "cell 0 1,grow");
+        add(jpRegistrarExtracciones, "cell 0 1,growx, aligny top");
+        add(jpaRecibirMuestra, "cell 0 1,growx, aligny top");
     }
 
     private void configurarListadoHibrido() {
@@ -1946,6 +2045,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
             // En modo edición, ocultamos la botonera para evitar acciones cruzadas.
             btnAgendarExtraccion.setVisible(false);
             ocultarBotonesHeaderPorDefecto();
+            clienteVisible.setText(resumenClienteSeleccionado());
             jcbClienteDueño.setEnabled(false);
             jcbPaciente.setEnabled(false);
         }
@@ -1955,15 +2055,15 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         try {
             int idx = jcbTurnoExtracion.getSelectedIndex();
             if (idx <= 0) {
-                lbTurnoExtraccion.setText("Laboratorio: *");
+                lbTurnoExtraccion.setText("Turno: *");
                 return;
             }
             String label = (String) jcbTurnoExtracion.getSelectedItem();
             if (label == null || label.isBlank()) {
-                lbTurnoExtraccion.setText("Laboratorio: *");
+                lbTurnoExtraccion.setText("Turno: *");
                 return;
             }
-            lbTurnoExtraccion.setText("Laboratorio: *  " + label);
+            lbTurnoExtraccion.setText("Turno: *");
         } catch (Exception ignore) {
         }
     }//GEN-LAST:event_jcbTurnoExtracionActionPerformed
