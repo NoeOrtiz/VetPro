@@ -94,7 +94,10 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     private final JTextField clienteVisible=new JTextField();
     private final JButton buscarCliente=new JButton("Buscar cliente"), quitarCliente=new JButton("Quitar selección");
     private JPanel campoVet,campoFecha,campoTurno,datosUrgencia;
-    private final JLabel resumenAlta=new JLabel();
+    private final JLabel resumenAlta=new JLabel(), resumenPaciente=new JLabel("Seleccioná un paciente");
+    private final JLabel ayudaModalidad=new JLabel();
+    private final JTextField horarioVisible=new JTextField();
+    private final JButton elegirHorario=new JButton("Elegir horario");
 
     public FormHospitalizaciones() {
         initComponents();
@@ -263,7 +266,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                     jcbPaciente,
                     clienteControlador,
                     mascotaControlador,
-                    (m) -> mascotaSeleccionada = m
+                    (m) -> { mascotaSeleccionada = m; actualizarResumenPaciente(); }
             );
             clienteMascotaSelector.init();
         } else {
@@ -582,6 +585,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         model.addElement("Seleccione horario");
         jcbTurnoExtracion.setModel(model);
         lbTurnoExtraccion.setText("Turno: *");
+        actualizarHorario();
     }
 
     private void cargarTurnosComboParaFechaHospitalizacion(LocalDate fecha) {
@@ -618,6 +622,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
 
         jcbTurnoExtracion.setModel(model);
         jcbTurnoExtracion.setSelectedIndex(selectIndex);
+        actualizarHorario();
     }
 
     private AgendaSlot getSlotSeleccionadoCombo() {
@@ -647,6 +652,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         jcbClienteDueño.setSelectedIndex(0);clienteVisible.setText("");quitarCliente.setEnabled(false);jcbPaciente.setEnabled(false);
         limpiarComboMascotas();
         mascotaSeleccionada = null;
+        actualizarResumenPaciente();
         jcbMotivo.setSelectedIndex(0);
         configurarSpinnerHora(null);
         jdcFechaDeIngreso.setDate(null);
@@ -708,6 +714,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         jdcFechaTurnoHospitalizacion.setEnabled(true);
         jdcFechaDeIngreso.setEnabled(true);
         jcbTurnoExtracion.setEnabled(true);
+        elegirHorario.setEnabled(getVeterinarioSeleccionado()!=null);
+        actualizarHorario(); actualizarResumenPaciente();
 
         // No se usan en este flujo
         taDiagnosticoHospitalizacion.setEnabled(false);
@@ -1107,7 +1115,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
      */
     private void aplicarModoUrgenciaUI(boolean urgencia) {
         try {
-            jcbTurnoExtracion.setEnabled(!urgencia);campoVet.setVisible(!urgencia);campoFecha.setVisible(!urgencia);campoTurno.setVisible(!urgencia);datosUrgencia.setVisible(urgencia);
+            jcbTurnoExtracion.setEnabled(!urgencia);campoVet.setVisible(!urgencia);campoFecha.setVisible(false);campoTurno.setVisible(!urgencia);datosUrgencia.setVisible(urgencia);
+            elegirHorario.setEnabled(!urgencia && getVeterinarioSeleccionado()!=null);
             // En urgencia, mantenemos visible la fecha pero el turno deja de ser obligatorio.
             lbTurnoExtraccion.setText(urgencia ? "Turno:" : "Turno: *");
 
@@ -1309,7 +1318,43 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     private void prepararModalidades(String elegida){
         modalidad.removeAllItems();modalidad.addItem("Observación");
         if(configService.getBoolean("HOSPITALIZACION_PERMITIR_INTERNACION",false)||"Internación".equals(elegida))modalidad.addItem("Internación");
-        modalidad.setSelectedItem(elegida);modalidad.setEnabled(modalidad.getItemCount()>1);
+        modalidad.setSelectedItem(elegida);modalidad.setEnabled(modalidad.getItemCount()>1);actualizarAyudaModalidad();
+    }
+    private void actualizarResumenPaciente() {
+        Mascota m=mascotaSeleccionada;
+        resumenPaciente.setText(m==null ? "Seleccioná un paciente" : "Especie: "+valorSeguro(m.getEspecie())+"   |   Raza: "+valorSeguro(m.getRaza())+"   |   Sexo: "+valorSeguro(m.getSexo())+"   |   Castrado/a: "+(m.getCastrado()==null||m.getCastrado().isBlank()?"Sin registrar":m.getCastrado()));
+    }
+    private void actualizarAyudaModalidad() {
+        ayudaModalidad.setText("Internación".equals(modalidad.getSelectedItem())
+                ? "Permanencia prolongada bajo atención veterinaria."
+                : "Permanencia temporal en la clínica: suero, recuperación o control, sin internación prolongada.");
+    }
+    private void actualizarHorario() {
+        AgendaSlot s=getSlotSeleccionadoCombo();
+        horarioVisible.setText(s==null?"":s.getFecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))+"  |  "+s.getHoraInicio().format(DateTimeFormatter.ofPattern("HH:mm"))+" - "+s.getHoraFin().format(DateTimeFormatter.ofPattern("HH:mm")));
+    }
+    private void abrirAgendaHospitalizacion() {
+        Usuario vet=getVeterinarioSeleccionado();
+        if(vet==null){JOptionPane.showMessageDialog(this,"Seleccioná un veterinario previsto.");return;}
+        AgendaSlot previo=getSlotSeleccionadoCombo();
+        Long idActual=modoEdicion && hospitalizacion!=null && hospitalizacion.getSlot()!=null ? hospitalizacion.getSlot().getIdSlot():null;
+        AgendaSlot elegido=veterinaria.vista.componentes.AgendaExtraccionDialog.elegirServicio(this,
+                "Elegir horario de ingreso","Agenda de hospitalización",nombreCompletoUsuario(vet),
+                this::esDiaHabilitadoHospitalizacion,
+                dia -> agendaSlotService.listarParaEdicion(dia,vet,idActual).stream()
+                    .filter(s->java.util.Objects.equals(idActual,s.getIdSlot()) || !s.getFecha().atTime(s.getHoraInicio()).isBefore(LocalDateTime.now())).toList(),
+                s->idActual!=null&&idActual.equals(s.getIdSlot()),previo);
+        if(elegido==null)return;
+        actualizandoFormulario=true;
+        try {
+            Date d=dateDesdeLocalDate(elegido.getFecha());
+            jdcFechaTurnoHospitalizacion.setDate(d);jdcFechaDeIngreso.setDate(d);
+            DefaultComboBoxModel<Object> modelo=new DefaultComboBoxModel<>();
+            modelo.addElement("Seleccione horario");modelo.addElement(elegido);
+            jcbTurnoExtracion.setModel(modelo);jcbTurnoExtracion.setSelectedIndex(1);
+            configurarSpinnerHora(elegido.getHoraInicio());
+        } finally {actualizandoFormulario=false;}
+        actualizarHorario();
     }
     private void configurarDisenoSamuel(){
         lbInternaciones.setText("Gestión de hospitalizaciones");btnAgendarHospitalizacion.setText("Agendar ingreso");btnVerRegistro.setText("Ver ficha");
@@ -1345,22 +1390,35 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                 g.setFont(getFont());var fm=g.getFontMetrics();int w=fm.stringWidth(estado)+16,h=fm.getHeight()+6,x=(getWidth()-w)/2,y=(getHeight()-h)/2;g.setColor(bg);g.fillRoundRect(x,y,w,h,h,h);g.setColor(fg);g.drawString(estado,x+8,y+3+fm.getAscent());
             }finally{g.dispose();}}
         });
-        paginas=new PaginacionTablas(tableHospitalizaciones,txtBusqueda,30,1,2,3,4,5,8,11,12);paginas.preservarRenderizadoresPersonalizados();
+        paginas=new PaginacionTablas(tableHospitalizaciones,txtBusqueda,30,1,2,3,4,5,8,11,12);paginas.preservarRenderizadoresPersonalizados();paginas.activarBusquedaPorPrefijo();
         spTableHospitalizaciones.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);spTableHospitalizaciones.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);spTableHospitalizaciones.setWheelScrollingEnabled(false);
         jpListaHospitalizaciones.removeAll();jpListaHospitalizaciones.setLayout(new BorderLayout(0,6));jpListaHospitalizaciones.add(EstiloHibrido.tablaRedondeada(spTableHospitalizaciones),BorderLayout.CENTER);jpListaHospitalizaciones.add(paginas.getControles(),BorderLayout.SOUTH);
         var a=EstiloHibrido.envolverColumnaAjustada(tableHospitalizaciones,2,txtBusqueda);var b=EstiloHibrido.envolverColumnaAjustada(tableHospitalizaciones,3,txtBusqueda);var cc=EstiloHibrido.envolverColumnaAjustada(tableHospitalizaciones,5,txtBusqueda);var dd=EstiloHibrido.envolverColumna(tableHospitalizaciones,6);paginas.activarFilasMultilinea(f->Math.max(Math.max(a.applyAsInt(f),b.applyAsInt(f)),Math.max(cc.applyAsInt(f),dd.applyAsInt(f))));
         clienteVisible.setEditable(false);clienteVisible.setFocusable(false);clienteVisible.putClientProperty("JTextField.placeholderText","Seleccionar cliente");
-        EstiloHibrido.botonesPrimarios(buscarCliente);EstiloHibrido.iconosBoton("buscar_primario.svg",buscarCliente);EstiloHibrido.botonesSutiles(quitarCliente);
+        clienteVisible.putClientProperty("FlatLaf.style","background: $TextField.background");
+        EstiloHibrido.botonesPrimarios(buscarCliente);EstiloHibrido.iconosBoton("buscar_primario.svg",buscarCliente);EstiloHibrido.botonesSutiles(quitarCliente);EstiloHibrido.iconosBoton("limpiar_usuario.svg",quitarCliente);
         buscarCliente.addActionListener(e->{var sel=veterinaria.vista.componentes.SelectorTitularInforme.clientesLaboratorio();sel.abrirDesde(this);if(sel.idSeleccionado()==null)return;clienteMascotaSelector.seleccionarPorIds(sel.idSeleccionado(),null);jcbPaciente.setEnabled(true);quitarCliente.setEnabled(true);jcbPaciente.requestFocusInWindow();});
-        quitarCliente.addActionListener(e->{clienteMascotaSelector.reset();clienteVisible.setText("");jcbPaciente.setEnabled(false);quitarCliente.setEnabled(false);});
+        quitarCliente.addActionListener(e->{clienteMascotaSelector.reset();clienteVisible.setText("");jcbPaciente.setEnabled(false);quitarCliente.setEnabled(false);mascotaSeleccionada=null;actualizarResumenPaciente();});
         jcbClienteDueño.addActionListener(e->{Cliente cli=getClienteSeleccionado();clienteVisible.setText(cli==null?"":nombreCliente(cli));});
         jpAgendarHospitalizacion.removeAll();jpAgendarHospitalizacion.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 10","[grow,fill]"));jpAgendarHospitalizacion.add(lbTituloAgendaHospitalizacion);
         JPanel paciente=tarjeta("Paciente","[grow,fill][grow,fill]"),selector=new JPanel(new MigLayout("insets 0,fillx","[grow,fill][][]"));selector.setOpaque(false);
         selector.add(clienteVisible,"h 34!");selector.add(buscarCliente,"h 34!");selector.add(quitarCliente,"h 34!");
-        paciente.add(campo("Cliente: *",selector),"span 2,wrap");paciente.add(campo("Paciente: *",jcbPaciente),"growx,wrap");jpAgendarHospitalizacion.add(paciente);
-        JPanel motivo=tarjeta("Motivo y horario","[grow,fill][grow,fill]");motivo.add(campo("Modalidad: *",modalidad));motivo.add(campo("Motivo: *",jcbMotivo),"wrap");
-        campoVet=campo("Veterinario previsto: *",jcbVeterinario);campoFecha=campo("Fecha: *",jdcFechaTurnoHospitalizacion);campoTurno=campo("Turno: *",jcbTurnoExtracion);
-        motivo.add(campoVet);motivo.add(campoFecha,"wrap");motivo.add(campoTurno,"growx,wrap");jpAgendarHospitalizacion.add(motivo);
+        paciente.add(campo("Cliente: *",selector),"span 2,wrap");paciente.add(campo("Paciente: *",jcbPaciente),"growx,wrap");
+        paciente.add(resumenPaciente,"span 2,growx,wrap");jpAgendarHospitalizacion.add(paciente);
+        JPanel motivo=tarjeta("Motivo y horario","[grow,fill][grow,fill]");
+        motivo.add(campo("Tipo de atención: *",modalidad));motivo.add(campo("Motivo: *",jcbMotivo),"wrap");
+        modalidad.addActionListener(e->actualizarAyudaModalidad());actualizarAyudaModalidad();
+        motivo.add(ayudaModalidad,"span 2,wrap");
+        campoVet=campo("Veterinario previsto: *",jcbVeterinario);
+        campoFecha=new JPanel();campoFecha.setVisible(false);
+        horarioVisible.setEditable(false);horarioVisible.setFocusable(false);horarioVisible.putClientProperty("JTextField.placeholderText","Sin horario seleccionado");
+        horarioVisible.putClientProperty("FlatLaf.style","background: $TextField.background");
+        EstiloHibrido.botonesPrimarios(elegirHorario);EstiloHibrido.alturaAcciones(elegirHorario);
+        elegirHorario.setEnabled(false);elegirHorario.addActionListener(e->abrirAgendaHospitalizacion());
+        JPanel turno=new JPanel(new MigLayout("insets 0,fillx","[grow,fill][]"));turno.setOpaque(false);turno.add(horarioVisible,"h 34!");turno.add(elegirHorario,"h 34!");
+        campoTurno=campo("Turno: *",turno);motivo.add(campoVet);motivo.add(campoTurno,"growx,wrap");jpAgendarHospitalizacion.add(motivo);
+        jcbVeterinario.addActionListener(e->{if(!actualizandoFormulario){limpiarTurnosComboHospitalizacion();elegirHorario.setEnabled(!modoUrgencia&&getVeterinarioSeleccionado()!=null);}});
+        jcbTurnoExtracion.addActionListener(e->{if(!actualizandoFormulario)actualizarHorario();});
         jpRegistrarIngresos.removeAll();jpRegistrarIngresos.setLayout(new MigLayout("insets 0,fillx,wrap 1","[grow,fill]"));
         JPanel clinica=tarjeta("Ingreso y diagnóstico","[grow,fill][grow,fill]");datosUrgencia=new JPanel(new MigLayout("insets 0,fillx","[grow,fill][grow,fill]"));datosUrgencia.setOpaque(false);datosUrgencia.add(campo("Fecha de ingreso",jdcFechaDeIngreso));datosUrgencia.add(campo("Hora",spHoraHospitalizacion));
         clinica.add(datosUrgencia,"span 2,growx,wrap");clinica.add(new JLabel("Diagnóstico: *"),"span 2,wrap");clinica.add(jScrollPane2,"span 2,growx,h 90!,wrap");jpRegistrarIngresos.add(clinica);
@@ -2353,7 +2411,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                 jdcFechaTurnoHospitalizacion.setEnabled(false);
                 jdcFechaDeIngreso.setEnabled(false);
                 jcbTurnoExtracion.setEnabled(false);
-                lbTituloAgendaHospitalizacion.setText("Datos del paciente");prepararModalidades(hospitalizacion.getModalidad());modalidad.setEnabled(false);buscarCliente.setEnabled(false);quitarCliente.setEnabled(false);campoVet.setVisible(false);campoFecha.setVisible(true);campoTurno.setVisible(true);datosUrgencia.setVisible(false);btnLimpiar.setVisible(false);btnGuardar.setText("Registrar ingreso");btnGuardar.setEnabled(permiso("GUARDAR"));
+                lbTituloAgendaHospitalizacion.setText("Datos del paciente");prepararModalidades(hospitalizacion.getModalidad());modalidad.setEnabled(false);buscarCliente.setEnabled(false);quitarCliente.setEnabled(false);campoVet.setVisible(false);campoFecha.setVisible(false);campoTurno.setVisible(true);elegirHorario.setEnabled(false);actualizarHorario();actualizarResumenPaciente();datosUrgencia.setVisible(false);btnLimpiar.setVisible(false);btnGuardar.setText("Registrar ingreso");btnGuardar.setEnabled(permiso("GUARDAR"));
             } catch (Exception ignore) {
             }
 

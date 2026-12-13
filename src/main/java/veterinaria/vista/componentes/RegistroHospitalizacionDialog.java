@@ -27,6 +27,7 @@ public class RegistroHospitalizacionDialog extends JDialog {
         paciente.add(campo("Cliente",c==null||c.getPersona()==null?"":c.getPersona().getNombre()+" "+c.getPersona().getApellido()));
         paciente.add(campo("Profesional",nombre(h.getVeterinario())),"wrap");
         paciente.add(campo("Especie",m==null?"":m.getEspecie()));paciente.add(campo("Raza",m==null?"":m.getRaza()),"wrap");
+        paciente.add(campo("Sexo",m==null?"":m.getSexo()));paciente.add(campo("Castrado/a",m==null?"Sin registrar":Objects.toString(m.getCastrado(),"Sin registrar")),"wrap");
         paciente.add(campo("Ingreso",ingreso(h)));paciente.add(campo("Alta",h.getFechaAlta()==null?"—":h.getFechaAlta().format(FECHA)),"wrap");
         datos.add(paciente);
         JPanel motivo=tarjeta("Motivo","[grow,fill]");motivo.add(campo("Motivo de ingreso",h.getMotivo()));datos.add(motivo);
