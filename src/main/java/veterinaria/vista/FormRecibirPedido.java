@@ -58,6 +58,7 @@ public class FormRecibirPedido extends JPanel {
         permisoImprimir = sesion == null || sesion.getUsuario() == null || sesion.puede("FormRecibirPedido.IMPRIMIR");
         initListeners();
         cargarOrdenes();
+        SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
     }
 
     private static DefaultTableModel lectura(String... columnas) {
@@ -163,6 +164,29 @@ public class FormRecibirPedido extends JPanel {
         EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 0, txtBusqueda);
         EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 3, txtBusqueda);
         paginasOrdenes.activarFilasMultilinea(altoProv);
+        tableOrdenesConfirmadas.getColumnModel().getColumn(4).setCellRenderer(new TableGradientCell(-1) {
+            private String estado;
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int col) {
+                super.getTableCellRendererComponent(t, "", s, f, r, col);
+                estado = Objects.toString(v, ""); return this;
+            }
+            @Override protected void paintComponent(Graphics g0) {
+                super.paintComponent(g0);
+                if (estado == null || estado.isBlank()) return;
+                Graphics2D g = (Graphics2D) g0.create();
+                try {
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    String tipo = switch (estado) { case "Aprobada", "Cerrada", "Cerrada — parcial" -> "ok"; case "Recepción parcial" -> "warning"; case "Anulada" -> "danger"; default -> "info"; };
+                    Color fondo = UIManager.getColor("App.status." + tipo + ".background");
+                    Color texto = UIManager.getColor("App.status." + tipo + ".foreground");
+                    if (fondo == null) fondo = new Color(40, 77, 105);
+                    if (texto == null) texto = Color.WHITE;
+                    g.setFont(getFont()); FontMetrics fm = g.getFontMetrics(); int w = fm.stringWidth(estado) + 16, h = fm.getHeight() + 6;
+                    int x = (getWidth() - w)/2, y = (getHeight() - h)/2;
+                    g.setColor(fondo); g.fillRoundRect(x,y,w,h,h,h); g.setColor(texto); g.drawString(estado,x+8,y+3+fm.getAscent());
+                } finally { g.dispose(); }
+            }
+        });
         contenido.add(tablaConPaginas(jspOrdenesConfirmadas, paginasOrdenes), BorderLayout.CENTER);
         JPanel acciones = EstiloHibrido.filaAcciones();
         acciones.add(historial); acciones.add(recibir);
@@ -476,7 +500,7 @@ public class FormRecibirPedido extends JPanel {
         PaginacionTablas pags = new PaginacionTablas(t, new JTextField(), 10, 0, 1); pags.preservarRenderizadoresPersonalizados();
         p.add(tablaConPaginas(sc, pags), BorderLayout.CENTER);
         JButton pdf = new JButton("Imprimir comprobante"), cerrar = new JButton("Cerrar");
-        EstiloHibrido.botonesPrimarios(pdf); EstiloHibrido.iconosBoton("imprimir_usuario.svg", pdf);
+        EstiloHibrido.botonesPrimarios(pdf); EstiloHibrido.iconosBoton("imprimir_recibo.svg", pdf);
         EstiloHibrido.estilizarAccionOperacion(cerrar, "cancelar_usuario.svg");
         pdf.setEnabled(permisoImprimir);
         pdf.addActionListener(e -> ReporteEjecutor.ejecutarConAviso(d, ReporteTipo.COMPRA_RECEPCION,
