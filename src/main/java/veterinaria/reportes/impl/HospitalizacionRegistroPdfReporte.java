@@ -2,13 +2,9 @@ package veterinaria.reportes.impl;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-
-import veterinaria.entidad.Cliente;
-import veterinaria.entidad.Hospitalizacion;
-import veterinaria.entidad.Mascota;
-import veterinaria.entidad.Usuario;
+import java.util.List;
+import java.util.ArrayList;
+import veterinaria.entidad.*;
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.pdf.AbstractPdfReporte;
@@ -16,148 +12,76 @@ import veterinaria.reportes.pdf.PdfDocument;
 import veterinaria.reportes.pdf.PdfStyle;
 
 public class HospitalizacionRegistroPdfReporte extends AbstractPdfReporte {
-
-    private static final DateTimeFormatter DF = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DateTimeFormatter DTF_ALTA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private static final DateTimeFormatter DTF_EMISION = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-
-    @Override
-    public ReporteTipo tipo() {
-        return ReporteTipo.HOSPITALIZACION_REGISTRO;
+    private static final DateTimeFormatter FECHA=DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    @Override public ReporteTipo tipo(){return ReporteTipo.HOSPITALIZACION_REGISTRO;}
+    @Override protected String titulo(){return "REGISTRO DE HOSPITALIZACIÓN";}
+    @Override protected void validar(ReporteRequest r)throws Exception{
+        if(r.get("hospitalizacion",Hospitalizacion.class)==null)throw new Exception("Hospitalización no proporcionada.");
     }
-
-    @Override
-    protected String titulo() {
-        return "REGISTRO DE HOSPITALIZACIÓN";
+    @Override protected void renderBody(PdfDocument pdf,ReporteRequest r)throws Exception{
+        Hospitalizacion h=r.get("hospitalizacion",Hospitalizacion.class); Mascota m=h.getMascota(); Cliente c=h.getCliente();
+        String ingreso=h.getFechaIngreso()==null?"-":h.getFechaIngreso().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))+" "+(h.getHora()==null?"":h.getHora().format(DateTimeFormatter.ofPattern("HH:mm")));
+        String emisor=r.get("usuario",String.class);
+        pdf.ensureSpace(36);
+        float x=pdf.getMargin(), y=pdf.getY(), w=pdf.getUsableWidth();
+        pdf.roundRect(x,y-18,w,23,5,PdfStyle.ACCENT_SOFT,null,0);
+        pdf.text(PdfStyle.TXT_BOLD_FONT,11,x+9,y-10,"Hospitalización N.º "+h.getIdHospitalizacion()+"   |   "+dato(h.estadoVisible()),PdfStyle.ACCENT_DARK);
+        pdf.down(33);
+        seccion(pdf,"PACIENTE Y RESPONSABLES");
+        fila(pdf,"Paciente",m==null?null:m.getNombre(),"Cliente",c==null?null:c.getPersona()==null?c.getRazonSocial():c.getPersona().getNombre()+" "+c.getPersona().getApellido());
+        fila(pdf,"Especie",m==null?null:m.getEspecie(),"Raza",m==null?null:m.getRaza());
+        fila(pdf,"Sexo",m==null?null:m.getSexo(),"Castrado/a",m==null||m.getCastrado()==null||m.getCastrado().isBlank()?"Sin registrar":m.getCastrado());
+        fila(pdf,"Pendiente".equalsIgnoreCase(h.getEstado())?"Veterinario previsto":"Veterinario",nombre(h.getVeterinario()),"Usuario gestión",nombre(h.getUsuarioGestion()));
+        pdf.down(6);
+        seccion(pdf,"DATOS DE ATENCIÓN");
+        fila(pdf,"Tipo de atención",h.getModalidad(),"Estado",h.estadoVisible());
+        fila(pdf,"Pendiente".equalsIgnoreCase(h.getEstado())?"Ingreso previsto":"Ingreso",ingreso,"Alta",h.getFechaAlta()==null?null:h.getFechaAlta().format(FECHA));
+        bloque(pdf,"Motivo",h.getMotivo());
+        seccion(pdf,"DIAGNÓSTICO");bloque(pdf,null,h.getDiagnostico());
+        seccion(pdf,"TRATAMIENTO E INDICACIONES");bloque(pdf,null,h.getTratamiento());
+        seccion(pdf,"PROCEDIMIENTOS ASOCIADOS");
+        var procedimientos=new veterinaria.persistencia.ProcedimientoDAO().obtenerPorHospitalizacion(h.getIdHospitalizacion());
+        if(procedimientos==null||procedimientos.isEmpty())bloque(pdf,null,"No se registran procedimientos asociados.");
+        else for(var p:procedimientos){
+            fila(pdf,"Procedimiento",p.getProcedimiento(),"Estado",p.getEstado());
+            fila(pdf,"Fecha",p.getFechaIngreso()==null?null:p.getFechaIngreso().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))+" "+dato(p.getHora()),"Motivo",p.getMotivo());
+        }
+        pdf.ensureSpace(24);pdf.down(5);
+        pdf.text(PdfStyle.TXT_FONT,9,x,pdf.getY(),"Emitido por: "+dato(emisor)+"   |   "+LocalDateTime.now().format(FECHA),PdfStyle.MUTED);pdf.down(14);
     }
-
-    @Override
-    protected void validar(ReporteRequest request) throws Exception {
-        Hospitalizacion h = request.get("hospitalizacion", Hospitalizacion.class);
-        if (h == null) {
-            throw new Exception("Hospitalización no proporcionada.");
-        }
+    private static String dato(Object o){return o==null||o.toString().isBlank()?"-":o.toString();}
+    private static String nombre(Usuario u){return u==null?"-":u.getPersona()==null?dato(u.getNombreUsuario()):dato(u.getPersona().getNombre())+" "+dato(u.getPersona().getApellido());}
+    private static void seccion(PdfDocument pdf,String titulo)throws Exception{
+        pdf.ensureSpace(62); float x=pdf.getMargin(),y=pdf.getY();
+        pdf.fillRect(x,y-3,3,12,PdfStyle.ACCENT);
+        pdf.text(PdfStyle.H2_FONT,11,x+9,y,titulo,PdfStyle.ACCENT_DARK);
+        pdf.hline(x+9+pdf.textWidth(PdfStyle.H2_FONT,11,titulo)+9,x+pdf.getUsableWidth(),y+3,PdfStyle.HAIR,0.6f);
+        pdf.down(16);
     }
-
-    @Override
-    protected void renderBody(PdfDocument pdf, ReporteRequest request) throws Exception {
-        Hospitalizacion h = request.get("hospitalizacion", Hospitalizacion.class);
-        String usuario = request.get("usuario", String.class);
-
-        float x = pdf.getMargin();
-
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, x, pdf.getY(), "Nº Hospitalización: " + safe(h.getIdHospitalizacion()));
-        pdf.down(16f);
-
-        Mascota m = h.getMascota();
-        Cliente c = h.getCliente();
-        Usuario v = h.getVeterinario();
-
-        if (m != null) {
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Paciente: " + safe(m.getNombre()));
-            pdf.down(14f);
-        }
-        if (c != null && c.getPersona() != null) {
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(),
-                    "Cliente: " + safe(c.getPersona().getNombre()) + " " + safe(c.getPersona().getApellido()));
-            pdf.down(14f);
-        }
-
-        String vetTxt = "";
-        if (v != null) {
-            try {
-                if (v.getPersona() != null) {
-                    vetTxt = (safe(v.getPersona().getNombre()) + " " + safe(v.getPersona().getApellido())).trim();
-                }
-            } catch (Exception ignore) {
-            }
-        }
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Veterinario: " + safe(vetTxt));
-        pdf.down(14f);
-
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Usuario gestión: " + safe(nombreVisibleUsuarioGestion(h.getUsuarioGestion())));
-        pdf.down(14f);
-
-        String ingreso = (h.getFechaIngreso() != null) ? h.getFechaIngreso().format(DF) : "";
-        if (h.getHora() != null) {
-            ingreso = ingreso + " " + h.getHora().toString();
-        }
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Ingreso: " + safe(ingreso).trim());
-        pdf.down(14f);
-
-        String alta = (h.getFechaAlta() != null) ? h.getFechaAlta().format(DTF_ALTA) : "";
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Alta: " + safe(alta));
-        pdf.down(14f);
-
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Estado: " + safe(h.estadoVisible()) + " | Modalidad: " + safe(h.getModalidad()));
-        pdf.down(14f);
-
-        pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), "Motivo: " + safe(h.getMotivo()));
-        pdf.down(14f);
-
-        pdf.line();
-
-        if (usuario != null && !usuario.isBlank()) {
-            pdf.text(PdfStyle.TXT_FONT, 9, x, pdf.getY(), "Emitido por: " + usuario);
-            pdf.down(12f);
-            pdf.text(PdfStyle.TXT_FONT, 9, x, pdf.getY(), "Fecha y hora: " + LocalDateTime.now().format(DTF_EMISION));
-            pdf.down(14f);
-        }
-
-        pdf.line();
-
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, x, pdf.getY(), "Diagnóstico");
-        pdf.down(16f);
-        for (String linea : wrap(safe(h.getDiagnostico()), 95)) {
-            pdf.ensureSpace(18f);
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), linea);
-            pdf.down(14f);
-        }
-
-        pdf.line();
-        pdf.text(PDType1Font.HELVETICA_BOLD, 11, x, pdf.getY(), "Tratamiento");
-        pdf.down(16f);
-        for (String linea : wrap(safe(h.getTratamiento()), 95)) {
-            pdf.ensureSpace(18f);
-            pdf.text(PdfStyle.TXT_FONT, 10, x, pdf.getY(), linea);
-            pdf.down(14f);
+    private static void fila(PdfDocument pdf,String a,Object av,String b,Object bv)throws Exception{
+        float x=pdf.getMargin(),w=pdf.getUsableWidth(),cw=w/2;
+        List<String> iz=pdf.wrapText(PdfStyle.TXT_FONT,10,dato(av),cw-24);
+        List<String> de=pdf.wrapText(PdfStyle.TXT_FONT,10,dato(bv),cw-24);
+        int n=Math.max(1,Math.max(iz.size(),de.size()));
+        for(int desde=0;desde<n;desde+=24){
+            int hasta=Math.min(n,desde+24);float alto=20+12*(hasta-desde);pdf.ensureSpace(alto+3);float y=pdf.getY();
+            pdf.fillRect(x,y-alto,w,alto,PdfStyle.PANEL);pdf.fillRect(x,y-alto,3,alto,PdfStyle.ACCENT);
+            pdf.text(PdfStyle.TXT_BOLD_FONT,8,x+10,y-10,a,PdfStyle.MUTED);
+            pdf.text(PdfStyle.TXT_BOLD_FONT,8,x+cw+10,y-10,b,PdfStyle.MUTED);
+            for(int i=desde;i<hasta;i++){if(i<iz.size())pdf.text(PdfStyle.TXT_FONT,10,x+10,y-22-12*(i-desde),iz.get(i),PdfStyle.INK);if(i<de.size())pdf.text(PdfStyle.TXT_FONT,10,x+cw+10,y-22-12*(i-desde),de.get(i),PdfStyle.INK);}
+            pdf.down(alto+3);
         }
     }
-
-    private String safe(Object o) {
-        return (o == null) ? "" : String.valueOf(o);
-    }
-
-    private String nombreVisibleUsuarioGestion(veterinaria.entidad.Usuario u) {
-        if (u == null) return "";
-        try {
-            if (u.getPersona() != null) {
-                String ap = (u.getPersona().getApellido() != null) ? u.getPersona().getApellido().trim() : "";
-                String no = (u.getPersona().getNombre() != null) ? u.getPersona().getNombre().trim() : "";
-                String full = (ap + " " + no).trim();
-                if (!full.isBlank()) return full;
-            }
-            if (u.getNombreUsuario() != null && !u.getNombreUsuario().isBlank()) return u.getNombreUsuario();
-        } catch (Exception ignore) {
+    private static void bloque(PdfDocument pdf,String titulo,Object valor)throws Exception{
+        float x=pdf.getMargin(),w=pdf.getUsableWidth(); List<String> lineas=new ArrayList<>();
+        for(String s:dato(valor).split("\\R",-1)){if(s.isBlank())lineas.add(" ");else lineas.addAll(pdf.wrapText(PdfStyle.TXT_FONT,10,s,w-24));}
+        if(lineas.isEmpty())lineas.add("-");
+        for(int desde=0;desde<lineas.size();desde+=26){
+            int hasta=Math.min(lineas.size(),desde+26);float alto=12+12*(hasta-desde)+(titulo==null?0:12);pdf.ensureSpace(alto+6);float y=pdf.getY();
+            pdf.fillRect(x,y-alto,w,alto,PdfStyle.PANEL);pdf.fillRect(x,y-alto,3,alto,PdfStyle.ACCENT);
+            float base=y-13;if(titulo!=null){pdf.text(PdfStyle.TXT_BOLD_FONT,8,x+10,base,titulo,PdfStyle.MUTED);base-=12;}
+            for(int i=desde;i<hasta;i++)pdf.text(PdfStyle.TXT_FONT,10,x+10,base-12*(i-desde),lineas.get(i),PdfStyle.INK);
+            pdf.down(alto+8);
         }
-        return "";
-    }
-
-    private java.util.List<String> wrap(String s, int max) {
-        java.util.List<String> out = new java.util.ArrayList<>();
-        if (s == null) return out;
-        String txt = s.replace("\r", "");
-        for (String rawLine : txt.split("\n")) {
-            String line = rawLine;
-            while (line.length() > max) {
-                int cut = line.lastIndexOf(' ', max);
-                if (cut <= 0) cut = max;
-                out.add(line.substring(0, cut).trim());
-                line = line.substring(cut).trim();
-            }
-            if (!line.isBlank()) out.add(line);
-            if (rawLine.isBlank()) out.add("");
-        }
-        return out;
     }
 }
