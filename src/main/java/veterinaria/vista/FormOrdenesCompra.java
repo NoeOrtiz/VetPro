@@ -56,7 +56,8 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private final SimpleDateFormat fmtFecha = new SimpleDateFormat("dd/MM/yyyy", new Locale("es", "AR"));
     private final NumberFormat moneda = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-AR"));
     private final JButton limpiarBusqueda = new JButton("Limpiar");
-    private final JButton verOrden = new JButton("Ver orden");
+    private static final String ESTADO_PENDIENTE = "Pendiente de confirmar";
+    private final JButton verOrden = new JButton("Ver OC");
     private final JButton imprimirListado = new JButton("Imprimir listado");
     private final JButton editarLinea = new JButton("Editar línea");
     private final JButton buscarProveedorOrden = new JButton("Buscar proveedor");
@@ -65,7 +66,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private final JButton guardarYConfirmar = new JButton("Guardar y confirmar");
     private final JTextField observaciones = new JTextField();
     private final JTextField costoUnitario = new JTextField();
-    private final JLabel estadoEditor = new JLabel("Borrador");
+    private final JLabel estadoEditor = new JLabel(ESTADO_PENDIENTE);
     private final JLabel totalEditor = new JLabel();
     private final JLabel resumenEditor = new JLabel();
     private JPanel filaBusqueda;
@@ -117,7 +118,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         // Filtro estados
         DefaultComboBoxModel<String> mFiltro = new DefaultComboBoxModel<>();
         mFiltro.addElement("Todos");
-        mFiltro.addElement("BORRADOR");
+        mFiltro.addElement(ESTADO_PENDIENTE);
         mFiltro.addElement("CONFIRMADA");
         mFiltro.addElement("CERRADA");
         mFiltro.addElement("ANULADA");
@@ -153,10 +154,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
             cargarListaOrdenes();
             txtBusquedaOrdenCompra.requestFocusInWindow();
         });
-        verOrden.addActionListener(e -> {
-            Integer id = getIdOrdenSeleccionadaEnLista();
-            if (id != null) mostrarPreview(ordenCtrl.buscarPorId(id));
-        });
+        verOrden.addActionListener(e -> abrirOrden(getIdOrdenSeleccionadaEnLista()));
         imprimirListado.addActionListener(e -> imprimirOrdenes());
         editarLinea.addActionListener(e -> editarLineaSeleccionada());
         buscarProveedorOrden.addActionListener(e -> buscarEnCombo(jcbProveedor, "Buscar proveedor"));
@@ -175,6 +173,18 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
     private void initTableSelectionBehaviors() {
         veterinaria.util.GestorTablas.instalarSeleccion(tableOrdenesDeCompras, this::onOrdenListaSeleccionada);
+        tableOrdenesDeCompras.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent evento) {
+                if (evento.getClickCount() != 2 || !SwingUtilities.isLeftMouseButton(evento)) return;
+                int filaVista = tableOrdenesDeCompras.rowAtPoint(evento.getPoint());
+                int columnaVista = tableOrdenesDeCompras.columnAtPoint(evento.getPoint());
+                if (filaVista < 0 || columnaVista < 0
+                        || tableOrdenesDeCompras.convertColumnIndexToModel(columnaVista) == 0) return;
+                int filaModelo = tableOrdenesDeCompras.convertRowIndexToModel(filaVista);
+                abrirOrden((Integer) tableOrdenesDeCompras.getModel().getValueAt(filaModelo, 1));
+            }
+        });
 
         // 2) Tabla de items (productos) de la orden: al clickear, seleccionar fila y rellenar combos + cantidad
         tableOrdenPedido.setRowSelectionAllowed(true);
@@ -202,12 +212,12 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private void onOrdenListaSeleccionada() {
         int vista = new veterinaria.util.ManejoTablas().comprobarElementoSeleccionado(tableOrdenesDeCompras);
         boolean seleccionado = vista >= 0;
-        boolean borrador = seleccionado && "Borrador".equals(tableOrdenesDeCompras.getValueAt(vista,
+        boolean pendiente = seleccionado && ESTADO_PENDIENTE.equals(tableOrdenesDeCompras.getValueAt(vista,
                 tableOrdenesDeCompras.convertColumnIndexToView(5)));
         verOrden.setEnabled(seleccionado);
-        btnEditarOrdenPedido.setEnabled(borrador && permisoEditar);
-        btnEliminarOrdenPedido.setEnabled(borrador && permisoAnular);
-        btnConfirmarOrden.setEnabled(borrador && permisoConfirmar);
+        btnEditarOrdenPedido.setEnabled(pendiente && permisoEditar);
+        btnEliminarOrdenPedido.setEnabled(pendiente && permisoAnular);
+        btnConfirmarOrden.setEnabled(pendiente && permisoConfirmar);
         imprimirListado.setEnabled(tableOrdenesDeCompras.getRowCount() > 0);
     }
 
@@ -216,6 +226,16 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
      * para visualizar detalles sin entrar en edición. Si la orden es BORRADOR,
      * se habilitan los botones Editar/Confirmar (según reglas); si no, quedan deshabilitados.
      */
+    private void abrirOrden(Integer id) {
+        if (id == null) return;
+        CompraOrden orden = ordenCtrl.buscarPorId(id);
+        if (orden == null) {
+            JOptionPane.showMessageDialog(this, "No se encontró la orden seleccionada.");
+            return;
+        }
+        mostrarPreview(orden);
+    }
+
     private void mostrarPreview(CompraOrden o) {
         if (o == null) return;
 
@@ -389,7 +409,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
         // Regla: solo se puede editar una orden en BORRADOR
         if (o.getEstado() != null && o.getEstado() != CompraOrdenEstado.BORRADOR) {
-            JOptionPane.showMessageDialog(this, "Solo se puede editar una orden en estado BORRADOR.");
+            JOptionPane.showMessageDialog(this, "Solo se puede editar una orden pendiente de confirmar.");
             return;
         }
 
@@ -454,7 +474,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         }
 
         if (o.getEstado() != null && o.getEstado() != CompraOrdenEstado.BORRADOR) {
-            JOptionPane.showMessageDialog(this, "Solo se puede confirmar una orden en estado BORRADOR.");
+            JOptionPane.showMessageDialog(this, "Solo se puede confirmar una orden pendiente de confirmar.");
             return;
         }
 
@@ -568,7 +588,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
             return;
         }
 
-        JOptionPane.showMessageDialog(this, confirmar ? "Orden guardada y confirmada." : "Orden guardada como borrador.");
+        JOptionPane.showMessageDialog(this, confirmar ? "Orden guardada y confirmada." : "Orden guardada. Queda pendiente de confirmar.");
         cargarListaOrdenes();
         setModoEdicion(false);
         ordenEnEdicion = null;
@@ -675,7 +695,8 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
     private void cargarListaOrdenes() {
         String estado = (String) jcbFiltarEstadoOrden.getSelectedItem();
-        List<CompraOrden> ordenes = ordenCtrl.listarOrdenes(estado);
+        List<CompraOrden> ordenes = ordenCtrl.listarOrdenes(ESTADO_PENDIENTE.equals(estado)
+                ? CompraOrdenEstado.BORRADOR.name() : estado);
         paginas.limpiarSeleccion();
         DefaultTableModel model = (DefaultTableModel) tableOrdenesDeCompras.getModel();
         model.setRowCount(0);
@@ -706,6 +727,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
     private String textoEstado(CompraOrdenEstado estado) {
         if (estado == null) return "—";
+        if (estado == CompraOrdenEstado.BORRADOR) return ESTADO_PENDIENTE;
         String texto = estado.name().toLowerCase(Locale.ROOT);
         return Character.toUpperCase(texto.charAt(0)) + texto.substring(1);
     }
@@ -836,7 +858,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         txtNumeroOrden.setText(ordenGuardada ? ordenEnEdicion.getNumeroOrden() : "");
         observaciones.setText("");
         costoUnitario.setText("");
-        actualizarEstadoEditor("Borrador");
+        actualizarEstadoEditor(ESTADO_PENDIENTE);
         txtNumeroOrden.setEditable(ordenEnEdicion == null || ordenEnEdicion.getIdCompraOrden() == null);
         jdcFechaPedido.setDate(new Date());
         jcbProveedor.setSelectedIndex(0);
@@ -1130,7 +1152,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         txtBusquedaOrdenCompra.putClientProperty("JTextField.placeholderText", "Número de orden, proveedor o CUIT");
         btnNuevaOrdenCompra.setText("Nueva orden de compra");
         btnEliminarOrdenPedido.setText("Anular");
-        btnGuardarOrden.setText("Guardar borrador");
+        btnGuardarOrden.setText("Guardar pendiente");
         btnLimpiarOrden.setText("Limpiar campos");
         btnAgregarProducto.setText("Agregar");
         btnQuitarProducto.setText("Quitar");
@@ -1214,7 +1236,12 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         columnas.getColumn(0).setMinWidth(88);
         int[] anchos = {90, 105, 225, 78, 80, 110, 104, 105, 112};
         for (int i = 0; i < anchos.length; i++) columnas.getColumn(i).setPreferredWidth(anchos[i]);
-        columnas.getColumn(tableOrdenesDeCompras.convertColumnIndexToView(5)).setCellRenderer(new TableGradientCell(0) {
+        var columnaEstado = columnas.getColumn(tableOrdenesDeCompras.convertColumnIndexToView(5));
+        int anchoEstado = tableOrdenesDeCompras.getFontMetrics(tableOrdenesDeCompras.getFont())
+                .stringWidth(ESTADO_PENDIENTE) + 24;
+        columnaEstado.setMinWidth(anchoEstado);
+        columnaEstado.setPreferredWidth(Math.max(columnaEstado.getPreferredWidth(), anchoEstado));
+        columnaEstado.setCellRenderer(new TableGradientCell(0) {
             private String estado;
 
             @Override public java.awt.Component getTableCellRendererComponent(JTable tabla, Object valor,
@@ -1276,7 +1303,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         jdcFechaPedido.setDateFormatString("dd/MM/yyyy");
         datos.add(campoOrden("Fecha del pedido: *", jdcFechaPedido), "growx");
         estadoEditor.setOpaque(true);
-        actualizarEstadoEditor("Borrador");
+        actualizarEstadoEditor(ESTADO_PENDIENTE);
         estadoEditor.setFont(estadoEditor.getFont().deriveFont(java.awt.Font.BOLD));
         estadoEditor.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         datos.add(estadoEditor, "growx");
@@ -1349,7 +1376,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private static java.awt.Color colorEstado(String estado, boolean fondo) {
         String tipo = switch (estado) {
             case "Anulada" -> "error";
-            case "Borrador" -> "warning";
+            case ESTADO_PENDIENTE -> "warning";
             case "Cerrada" -> "ok";
             default -> "info";
         };
