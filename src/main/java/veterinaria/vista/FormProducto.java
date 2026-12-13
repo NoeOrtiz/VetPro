@@ -46,6 +46,15 @@ public class FormProducto extends javax.swing.JPanel {
     private final JButton btnVerFicha = new JButton("Ver ficha");
     private final JButton btnPromocionar = new JButton("Promocionar");
     private boolean restableciendoFiltros;
+    private boolean cargandoProductos;
+    private boolean catalogosPendientes = true;
+    private boolean permisoImprimirListado;
+    private SwingWorker<CargaProductos, Void> consultaProductos;
+    private final java.awt.CardLayout tarjetasPaginacion = new java.awt.CardLayout();
+    private final JLabel mensajeCarga = new JLabel("Cargando productos…", SwingConstants.CENTER);
+
+    private record CatalogosProducto(List<String> rubros, List<Proveedor> proveedores) { }
+    private record CargaProductos(CatalogosProducto catalogos, List<Producto> productos) { }
     private final veterinaria.vista.componentes.SelectorTitularInforme selectorProveedorEditor =
             veterinaria.vista.componentes.SelectorTitularInforme.proveedorProducto();
     private JScrollPane scrollEditorProducto;
@@ -105,9 +114,8 @@ public class FormProducto extends javax.swing.JPanel {
                 super.layoutContainer(viewport);
             }
         });
-        cargarCombosBoxs();
         cargarComboEstadoProducto();
-        cargarFiltrosListado();
+        cargarFiltrosListado(new CatalogosProducto(List.of(), List.of()));
         // En cualquier otro formulario (ej. FormProducto, FormMascota, etc.)
         operarTablas.ocultarColumnaId(tableProductos, 1);
 
@@ -132,7 +140,7 @@ public class FormProducto extends javax.swing.JPanel {
         });
 
         jpDatosProducto.setVisible(false);
-        cargarProductosEnTabla();
+        inicializarModeloProductos();
         configurarRenderizadoresListado();
         paginacionProductos = veterinaria.util.GestorTablas.paginar(
                 tableProductos, txtBusqueda,
@@ -140,7 +148,9 @@ public class FormProducto extends javax.swing.JPanel {
                         new int[]{2, 3}, new int[]{2, 3}, 15));
         paginacionProductos.preservarRenderizadoresPersonalizados();
         paginacionProductos.activarBusquedaPorPrefijo();
-        panelPaginacionProductos.add(paginacionProductos.getControles(), BorderLayout.CENTER);
+        panelPaginacionProductos.setLayout(tarjetasPaginacion);
+        panelPaginacionProductos.add(paginacionProductos.getControles(), "paginas");
+        panelPaginacionProductos.add(mensajeCarga, "estado");
         var alturas = new java.util.ArrayList<java.util.function.IntUnaryOperator>();
         for (int col : new int[]{2, 3, 4, 7, 8, 9, 11}) {
             int vista = tableProductos.convertColumnIndexToView(col);
@@ -162,8 +172,9 @@ public class FormProducto extends javax.swing.JPanel {
 
         // PDF
         btnImprimir.setEnabled(false);
+        permisoImprimirListado = btnImprimirLista.isEnabled();
         btnImprimirLista.addActionListener(evt -> btnImprimirListaActionPerformed(evt));
-        actualizarAccionesListado();
+        cargarProductosEnTabla();
     }
 
     /**
@@ -1055,24 +1066,30 @@ public class FormProducto extends javax.swing.JPanel {
         return "Inactivos".equals(estado) ? "Eliminados" : estado;
     }
 
+    private CatalogosProducto consultarCatalogosProducto() {
+        List<String> rubros = List.of();
+        try {
+            rubros = java.util.Objects.requireNonNullElse(rubroService.listarNombresActivos(), List.of());
+        } catch (RuntimeException ex) {
+            veterinaria.util.AppLog.error(FormProducto.class, "Error al cargar rubros", ex);
+        }
+        return new CatalogosProducto(rubros, java.util.Objects.requireNonNullElse(
+                operandoProveedor.buscarTodosLosProveedores(), List.of()));
+    }
+
     private void cargarCombosBoxs() {
+        cargarCombosBoxs(consultarCatalogosProducto());
+    }
+
+    private void cargarCombosBoxs(CatalogosProducto catalogos) {
         txtStockInicial.setText("0");
         txtStockMinimo.setText("0");
         txtDescuento.setText("");
 
         jcbRubro.removeAllItems();
         jcbRubro.addItem("Seleccionar Rubro");
-        try {
-            List<String> rubrosDb = rubroService.listarNombresActivos();
-            if (rubrosDb != null && !rubrosDb.isEmpty()) {
-                for (String r : rubrosDb) {
-                    if (r != null && !r.trim().isEmpty()) {
-                        jcbRubro.addItem(r.trim());
-                    }
-                }
-            }
-        } catch (Exception ex) {
-            System.err.println("Error al cargar rubros: " + ex.getMessage());
+        for (String rubro : catalogos.rubros()) {
+            if (rubro != null && !rubro.isBlank()) jcbRubro.addItem(rubro.trim());
         }
 
         jcbEstado.removeAllItems();
@@ -1102,7 +1119,7 @@ public class FormProducto extends javax.swing.JPanel {
 
         jcbProveedor.removeActionListener(proveedorComboActionListener);
         jcbProveedor.removeAllItems();
-        List<Proveedor> listaProveedores = operandoProveedor.buscarTodosLosProveedores();
+        List<Proveedor> listaProveedores = catalogos.proveedores();
         ProveedorItem proveedorItem = new ProveedorItem(0, "Seleccionar Proveedor");
         jcbProveedor.addItem(proveedorItem);
 
@@ -1379,15 +1396,17 @@ public class FormProducto extends javax.swing.JPanel {
         boton.setMinimumSize(medida);
     }
 
-    private void cargarFiltrosListado() {
+    private void cargarFiltrosListado(CatalogosProducto catalogos) {
+        filtroRubro.removeAllItems();
+        filtroProveedor.removeAllItems();
         filtroRubro.addItem("Todos los rubros");
-        List<String> rubros = rubroService.listarNombresActivos();
+        List<String> rubros = catalogos.rubros();
         if (rubros != null) rubros.stream().filter(java.util.Objects::nonNull)
                 .map(String::trim).filter(v -> !v.isEmpty()).distinct()
                 .sorted(String.CASE_INSENSITIVE_ORDER).forEach(filtroRubro::addItem);
         filtroProveedor.addItem(new ProveedorItem(null, "Todos los proveedores"));
         filtroProveedor.addItem(new ProveedorItem(0, "Sin proveedor"));
-        for (Proveedor p : operandoProveedor.buscarTodosLosProveedores()) {
+        for (Proveedor p : catalogos.proveedores()) {
             if (p.getIdProveedor() == null) continue;
             String nombre = java.util.Objects.toString(p.getRazonSocial(), "").trim();
             if (nombre.isEmpty()) nombre = "Proveedor " + p.getIdProveedor();
@@ -1616,24 +1635,87 @@ public class FormProducto extends javax.swing.JPanel {
     private void cargarProductosEnTabla() {
         if (restableciendoFiltros) return;
         String filtroEstado = obtenerFiltroEstadoProductoSeleccionado();
-        List<Producto> productos;
-
-        if ("Todos".equalsIgnoreCase(filtroEstado)) {
-            productos = operandoProducto.buscarTodosLosProductos();
-        } else {
-            productos = operandoProducto.buscarProductosPorEstado(filtroEstado);
-        }
-
-        if (filtroRubro.getSelectedIndex() > 0) {
-            String rubro = (String) filtroRubro.getSelectedItem();
-            productos = productos.stream().filter(p -> p.getRubro() != null && p.getRubro().trim().equalsIgnoreCase(rubro)).toList();
-        }
+        String rubro = filtroRubro.getSelectedIndex() > 0 ? (String) filtroRubro.getSelectedItem() : null;
         ProveedorItem filtro = (ProveedorItem) filtroProveedor.getSelectedItem();
-        if (filtro != null && filtro.getIdProveedor() != null) {
-            Integer id = filtro.getIdProveedor();
-            productos = productos.stream().filter(p -> id == 0 ? p.getProveedor() == null
-                    : p.getProveedor() != null && id.equals(p.getProveedor().getIdProveedor())).toList();
-        }
+        Integer idProveedor = filtro == null ? null : filtro.getIdProveedor();
+        boolean incluirCatalogos = catalogosPendientes;
+
+        var anterior = consultaProductos;
+        consultaProductos = null;
+        if (anterior != null) anterior.cancel(true);
+        cargandoProductos = true;
+        paginacionProductos.limpiarSeleccion();
+        actualizarAccionesListado();
+        mensajeCarga.setText("Cargando productos…");
+        tarjetasPaginacion.show(panelPaginacionProductos, "estado");
+        if (incluirCatalogos) habilitarFiltrosProductos(false);
+
+        consultaProductos = new SwingWorker<>() {
+            @Override
+            protected CargaProductos doInBackground() {
+                CatalogosProducto catalogos = incluirCatalogos ? consultarCatalogosProducto() : null;
+                List<Producto> productos = "Todos".equalsIgnoreCase(filtroEstado)
+                        ? operandoProducto.buscarTodosLosProductos() : operandoProducto.buscarProductosPorEstado(filtroEstado);
+                if (productos == null) productos = List.of();
+                if (rubro != null) {
+                    productos = productos.stream().filter(p -> p.getRubro() != null
+                            && p.getRubro().trim().equalsIgnoreCase(rubro)).toList();
+                }
+                if (idProveedor != null) {
+                    productos = productos.stream().filter(p -> idProveedor == 0 ? p.getProveedor() == null
+                            : p.getProveedor() != null && idProveedor.equals(p.getProveedor().getIdProveedor())).toList();
+                }
+                return new CargaProductos(catalogos, productos);
+            }
+
+            @Override
+            protected void done() {
+                if (this != consultaProductos || isCancelled()) return;
+                consultaProductos = null;
+                try {
+                    CargaProductos carga = get();
+                    if (carga.catalogos() != null) {
+                        restableciendoFiltros = true;
+                        try {
+                            cargarCombosBoxs(carga.catalogos());
+                            cargarFiltrosListado(carga.catalogos());
+                        } finally {
+                            restableciendoFiltros = false;
+                        }
+                        catalogosPendientes = false;
+                    }
+                    cargandoProductos = false;
+                    mostrarProductos(carga.productos());
+                    tarjetasPaginacion.show(panelPaginacionProductos, "paginas");
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    mostrarErrorCargaProductos(ex);
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    mostrarErrorCargaProductos(ex);
+                } finally {
+                    habilitarFiltrosProductos(true);
+                    actualizarAccionesListado();
+                }
+            }
+        };
+        consultaProductos.execute();
+    }
+
+    private void habilitarFiltrosProductos(boolean habilitados) {
+        jcbEstadoProducto.setEnabled(habilitados);
+        filtroRubro.setEnabled(habilitados);
+        filtroProveedor.setEnabled(habilitados);
+        btnLimpiarBusqueda.setEnabled(habilitados);
+    }
+
+    private void mostrarErrorCargaProductos(Exception ex) {
+        veterinaria.util.AppLog.error(FormProducto.class, "Error al cargar el listado de productos", ex);
+        cargandoProductos = false;
+        mostrarProductos(List.of());
+        mensajeCarga.setText("No se pudieron cargar los productos. Cambiá un filtro o usá Limpiar para reintentar.");
+    }
+
+    private void inicializarModeloProductos() {
         // Configuración del formateador numérico para Argentina ($ 2.000,00)
         java.text.DecimalFormatSymbols simbolos = new java.text.DecimalFormatSymbols(new java.util.Locale("es", "AR"));
         simbolos.setGroupingSeparator('.');
@@ -1644,83 +1726,77 @@ public class FormProducto extends javax.swing.JPanel {
         formateador.applyPattern("$ #,##0.00");
         formateador.setGroupingUsed(true);
 
-        // Si aún no inicializaste el modelo en el constructor, puedes inicializarlo aquí una vez o tenerlo como variable global.
-        // Lo ideal es que modeloProductos sea un atributo de tu clase FormProducto.
-        if (modeloProductos == null) {
-            String[] columnas = {
-                "Seleccionar", "ID", "Código", "Nombre", "Rubro", "Descripción", "Precio Costo", "Precio Venta", "Unidad de Medida", "Stock Actual", "Estado", "Promoción", "Vigencia"
-            };
+        String[] columnas = {
+            "Seleccionar", "ID", "Código", "Nombre", "Rubro", "Descripción", "Precio Costo", "Precio Venta", "Unidad de Medida", "Stock Actual", "Estado", "Promoción", "Vigencia"
+        };
 
-            modeloProductos = operarTablas.configurarTablaGenerica(tableProductos, columnas, (productoBucle, columnIndex) -> {
-                if (productoBucle == null) {
+        modeloProductos = operarTablas.configurarTablaGenerica(tableProductos, columnas, (productoBucle, columnIndex) -> {
+            if (productoBucle == null) {
+                return null;
+            }
+
+            switch (columnIndex) {
+                case 1:
+                    return productoBucle.getIdProducto();
+                case 2:
+                    return productoBucle.getCodigo();
+                case 3:
+                    return productoBucle.getNombre();
+                case 4:
+                    return productoBucle.getRubro();
+                case 5:
+                    return productoBucle.getDescripcion();
+                case 6:
+                    return formateador.format(java.util.Objects.requireNonNullElse(productoBucle.getPrecioCosto(), 0.0));
+                case 7:
+                    return formateador.format(precioListado(productoBucle));
+                case 8:
+                    return java.util.Objects.toString(productoBucle.getUmedida(), "");
+                case 9:
+                    return java.util.Objects.requireNonNullElse(productoBucle.getStock(), 0);
+                case 10:
+                    return productoBucle.getEstado();
+                case 11:
+                    return promocionListado(productoBucle);
+                case 12:
+                    return vigenciaListado(productoBucle);
+                default:
                     return null;
-                }
+            }
+        });
 
-                Double precioVentaMostrar = productoBucle.getPrecio();
-                if (precioVentaMostrar == null && productoBucle.getPrecioCosto() != null) {
-                    double costo = productoBucle.getPrecioCosto();
-                    double iva = 21.0;
-                    try {
-                        if (productoBucle.getIva() != null) {
-                            String ivaLimpio = productoBucle.getIva().replaceAll("[^0-9.]", "");
-                            if (!ivaLimpio.isEmpty()) {
-                                iva = Double.parseDouble(ivaLimpio);
-                            }
-                        }
-                    } catch (Exception e) {
-                        iva = 0.0;
+        modeloProductos.setNotificarSeleccionPorCelda(true);
+        operarTablas.ocultarColumnaId(tableProductos, 1);
+        // Estado al final, manteniendo los índices originales del modelo y los reportes.
+        tableProductos.moveColumn(tableProductos.convertColumnIndexToView(10),
+                tableProductos.getColumnCount() - 1);
+        tableProductos.getColumnModel().getColumn(tableProductos.convertColumnIndexToView(8)).setHeaderValue("Unidad");
+        tableProductos.getColumnModel().getColumn(tableProductos.convertColumnIndexToView(9)).setHeaderValue("Stock");
+    }
+
+    private static double precioListado(Producto productoBucle) {
+        Double precioVentaMostrar = productoBucle.getPrecio();
+        if (precioVentaMostrar == null && productoBucle.getPrecioCosto() != null) {
+            double costo = productoBucle.getPrecioCosto();
+            double iva = 21.0;
+            try {
+                if (productoBucle.getIva() != null) {
+                    String ivaLimpio = productoBucle.getIva().replaceAll("[^0-9.]", "");
+                    if (!ivaLimpio.isEmpty()) {
+                        iva = Double.parseDouble(ivaLimpio);
                     }
-                    precioVentaMostrar = Math.round((costo * (1 + (iva / 100))) * 100.0) / 100.0;
-                } else if (precioVentaMostrar == null) {
-                    precioVentaMostrar = 0.0;
                 }
-
-                Integer stockMostrar = productoBucle.getStock() != null ? productoBucle.getStock() : 0;
-
-                String costoFormateado = formateador.format(productoBucle.getPrecioCosto() != null ? productoBucle.getPrecioCosto() : 0.0);
-                String ventaFormateada = formateador.format(precioVentaMostrar);
-                String unidadMostrar = productoBucle.getUmedida() != null ? productoBucle.getUmedida() : "";
-
-                switch (columnIndex) {
-                    case 1:
-                        return productoBucle.getIdProducto();
-                    case 2:
-                        return productoBucle.getCodigo();
-                    case 3:
-                        return productoBucle.getNombre();
-                    case 4:
-                        return productoBucle.getRubro();
-                    case 5:
-                        return productoBucle.getDescripcion();
-                    case 6:
-                        return costoFormateado;
-                    case 7:
-                        return ventaFormateada;
-                    case 8:
-                        return unidadMostrar;
-                    case 9:
-                        return stockMostrar;
-                    case 10:
-                        return productoBucle.getEstado();
-                    case 11:
-                        return promocionListado(productoBucle);
-                    case 12:
-                        return vigenciaListado(productoBucle);
-                    default:
-                        return null;
-                }
-            });
-
-            modeloProductos.setNotificarSeleccionPorCelda(true);
-            operarTablas.ocultarColumnaId(tableProductos, 1);
-            // Estado al final, manteniendo los índices originales del modelo y los reportes.
-            tableProductos.moveColumn(tableProductos.convertColumnIndexToView(10),
-                    tableProductos.getColumnCount() - 1);
-            tableProductos.getColumnModel().getColumn(tableProductos.convertColumnIndexToView(8)).setHeaderValue("Unidad");
-            tableProductos.getColumnModel().getColumn(tableProductos.convertColumnIndexToView(9)).setHeaderValue("Stock");
+            } catch (Exception e) {
+                iva = 0.0;
+            }
+            precioVentaMostrar = Math.round((costo * (1 + (iva / 100))) * 100.0) / 100.0;
+        } else if (precioVentaMostrar == null) {
+            precioVentaMostrar = 0.0;
         }
+        return precioVentaMostrar;
+    }
 
-        // Simplemente le pasamos la lista de productos al modelo genérico de forma limpia y segura
+    private void mostrarProductos(List<Producto> productos) {
         modeloProductos.cargarDatos(productos);
         distribuirColumnasProductos();
         if (paginacionProductos != null) {
@@ -1945,7 +2021,10 @@ public class FormProducto extends javax.swing.JPanel {
     private void actualizarAccionesListado() {
         // La casilla es la fuente de verdad, no la selección visual de JTable.
         int fila = operarTablas.comprobarElementoSeleccionado(tableProductos);
-        boolean seleccion = fila >= 0;
+        boolean seleccion = fila >= 0 && !cargandoProductos;
+        btnNuevo.setEnabled(permisoNuevo && !catalogosPendientes && jpListaProductos.isVisible());
+        btnImprimirLista.setEnabled(permisoImprimirListado && !cargandoProductos
+                && modeloProductos != null && modeloProductos.getRowCount() > 0);
         boolean inactivo = fila >= 0 && "Inactivo".equalsIgnoreCase(
                 java.util.Objects.toString(tableProductos.getModel().getValueAt(tableProductos.convertRowIndexToModel(fila), 10), ""));
         btnEliminar.setText(inactivo ? "Reactivar" : "Desactivar");
