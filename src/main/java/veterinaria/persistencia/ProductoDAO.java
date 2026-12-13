@@ -75,8 +75,7 @@ public class ProductoDAO {
     public List<Producto> buscarPorEstado(String estadoFiltro) {
         EntityManager em = getEntityManager();
         try {
-            String jpql = "SELECT p FROM Producto p LEFT JOIN FETCH p.proveedor proveedor "
-                    + "LEFT JOIN FETCH proveedor.persona";
+            String jpql = "SELECT p FROM Producto p";
 
             if ("Activos".equalsIgnoreCase(estadoFiltro)) {
                 jpql += " WHERE p.estado = 'Activo' OR p.estado IS NULL OR TRIM(p.estado) = ''";

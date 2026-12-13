@@ -267,13 +267,9 @@ public final class EstiloHibrido {
         JLabel medida = new JLabel();
         medida.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
         return fila -> {
-            String texto = textoAjustado(tabla, tabla.getModel().getValueAt(fila, datos.getModelIndex()),
-                    datos.getWidth(), busqueda);
-            if (!texto.contains("<br>")) {
-                return Math.max(tabla.getRowHeight(), tabla.getFontMetrics(tabla.getFont()).getHeight() + 11);
-            }
             medida.setFont(tabla.getFont());
-            medida.setText(texto);
+            medida.setText(textoAjustado(tabla, tabla.getModel().getValueAt(fila, datos.getModelIndex()),
+                    datos.getWidth(), busqueda));
             return Math.max(tabla.getRowHeight(), medida.getPreferredSize().height + 3);
         };
     }
