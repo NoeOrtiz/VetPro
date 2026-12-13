@@ -49,12 +49,12 @@ public class FormProducto extends javax.swing.JPanel {
     private boolean cargandoProductos;
     private boolean catalogosPendientes = true;
     private boolean permisoImprimirListado;
-    private SwingWorker<CargaProductos, Void> consultaProductos;
+    private SwingWorker<List<Producto>, Void> consultaProductos;
+    private SwingWorker<CatalogosProducto, Void> consultaCatalogos;
     private final java.awt.CardLayout tarjetasPaginacion = new java.awt.CardLayout();
     private final JLabel mensajeCarga = new JLabel("Cargando productos…", SwingConstants.CENTER);
 
     private record CatalogosProducto(List<String> rubros, List<Proveedor> proveedores) { }
-    private record CargaProductos(CatalogosProducto catalogos, List<Producto> productos) { }
     private final veterinaria.vista.componentes.SelectorTitularInforme selectorProveedorEditor =
             veterinaria.vista.componentes.SelectorTitularInforme.proveedorProducto();
     private JScrollPane scrollEditorProducto;
@@ -1638,7 +1638,7 @@ public class FormProducto extends javax.swing.JPanel {
         String rubro = filtroRubro.getSelectedIndex() > 0 ? (String) filtroRubro.getSelectedItem() : null;
         ProveedorItem filtro = (ProveedorItem) filtroProveedor.getSelectedItem();
         Integer idProveedor = filtro == null ? null : filtro.getIdProveedor();
-        boolean incluirCatalogos = catalogosPendientes;
+        if (catalogosPendientes && consultaCatalogos == null) cargarCatalogosListado();
 
         var anterior = consultaProductos;
         consultaProductos = null;
@@ -1648,14 +1648,11 @@ public class FormProducto extends javax.swing.JPanel {
         actualizarAccionesListado();
         mensajeCarga.setText("Cargando productos…");
         tarjetasPaginacion.show(panelPaginacionProductos, "estado");
-        if (incluirCatalogos) habilitarFiltrosProductos(false);
 
         consultaProductos = new SwingWorker<>() {
             @Override
-            protected CargaProductos doInBackground() {
-                CatalogosProducto catalogos = incluirCatalogos ? consultarCatalogosProducto() : null;
-                List<Producto> productos = "Todos".equalsIgnoreCase(filtroEstado)
-                        ? operandoProducto.buscarTodosLosProductos() : operandoProducto.buscarProductosPorEstado(filtroEstado);
+            protected List<Producto> doInBackground() {
+                List<Producto> productos = operandoProducto.buscarProductosPorEstado(filtroEstado);
                 if (productos == null) productos = List.of();
                 if (rubro != null) {
                     productos = productos.stream().filter(p -> p.getRubro() != null
@@ -1665,7 +1662,7 @@ public class FormProducto extends javax.swing.JPanel {
                     productos = productos.stream().filter(p -> idProveedor == 0 ? p.getProveedor() == null
                             : p.getProveedor() != null && idProveedor.equals(p.getProveedor().getIdProveedor())).toList();
                 }
-                return new CargaProductos(catalogos, productos);
+                return productos;
             }
 
             @Override
@@ -1673,19 +1670,9 @@ public class FormProducto extends javax.swing.JPanel {
                 if (this != consultaProductos || isCancelled()) return;
                 consultaProductos = null;
                 try {
-                    CargaProductos carga = get();
-                    if (carga.catalogos() != null) {
-                        restableciendoFiltros = true;
-                        try {
-                            cargarCombosBoxs(carga.catalogos());
-                            cargarFiltrosListado(carga.catalogos());
-                        } finally {
-                            restableciendoFiltros = false;
-                        }
-                        catalogosPendientes = false;
-                    }
+                    List<Producto> productos = get();
                     cargandoProductos = false;
-                    mostrarProductos(carga.productos());
+                    mostrarProductos(productos);
                     tarjetasPaginacion.show(panelPaginacionProductos, "paginas");
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -1693,7 +1680,6 @@ public class FormProducto extends javax.swing.JPanel {
                 } catch (java.util.concurrent.ExecutionException ex) {
                     mostrarErrorCargaProductos(ex);
                 } finally {
-                    habilitarFiltrosProductos(true);
                     actualizarAccionesListado();
                 }
             }
@@ -1701,11 +1687,37 @@ public class FormProducto extends javax.swing.JPanel {
         consultaProductos.execute();
     }
 
-    private void habilitarFiltrosProductos(boolean habilitados) {
-        jcbEstadoProducto.setEnabled(habilitados);
-        filtroRubro.setEnabled(habilitados);
-        filtroProveedor.setEnabled(habilitados);
-        btnLimpiarBusqueda.setEnabled(habilitados);
+    private void cargarCatalogosListado() {
+        filtroRubro.setEnabled(false);
+        filtroProveedor.setEnabled(false);
+        consultaCatalogos = new SwingWorker<>() {
+            @Override
+            protected CatalogosProducto doInBackground() {
+                return consultarCatalogosProducto();
+            }
+
+            @Override
+            protected void done() {
+                consultaCatalogos = null;
+                restableciendoFiltros = true;
+                try {
+                    CatalogosProducto catalogos = get();
+                    cargarCombosBoxs(catalogos);
+                    cargarFiltrosListado(catalogos);
+                    catalogosPendientes = false;
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    veterinaria.util.AppLog.error(FormProducto.class, "Error al cargar filtros de productos", ex);
+                } finally {
+                    restableciendoFiltros = false;
+                    filtroRubro.setEnabled(!catalogosPendientes);
+                    filtroProveedor.setEnabled(!catalogosPendientes);
+                    actualizarAccionesListado();
+                }
+            }
+        };
+        consultaCatalogos.execute();
     }
 
     private void mostrarErrorCargaProductos(Exception ex) {
