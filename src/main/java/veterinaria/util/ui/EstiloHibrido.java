@@ -256,7 +256,10 @@ public final class EstiloHibrido {
                 super.getTableCellRendererComponent(t, valor, seleccionado, foco, fila, vista);
                 setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
                 setText(textoAjustado(t, valor, datos.getWidth(), busqueda));
-                setToolTipText(valor == null ? null : textoEnLineas(valor, 440));
+                String ayuda = java.util.Objects.toString(valor, "");
+                setToolTipText(ayuda.isBlank() ? null
+                        : ayuda.indexOf('\n') < 0 && t.getFontMetrics(t.getFont()).stringWidth(ayuda) <= 440
+                        ? ayuda : textoEnLineas(ayuda, 440));
                 return this;
             }
         };

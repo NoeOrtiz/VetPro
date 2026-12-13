@@ -50,7 +50,8 @@ public class FormStockProducto extends javax.swing.JPanel {
     private record CargaStock(FiltrosStock filtros, List<StockProductoInfo> productos, Exception error) { }
     private final JButton btnMovimientos = new JButton("Movimientos");
     private final JButton btnActualizarStock = new JButton("Actualizar");
-    private final JLabel estadoConsulta = new JLabel(" ");
+    private final JLabel estadoConsulta = new JLabel(" ", SwingConstants.CENTER);
+    private final JPanel pieTabla = new JPanel(new java.awt.CardLayout());
     private final JButton btnAjustarStock = new JButton("Ajustar stock");
     private final javax.swing.Timer demoraBusqueda = new javax.swing.Timer(260, e -> cargarTabla());
 
@@ -126,8 +127,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         encabezadoStock.add(lbListaDeProductosStock, "aligny center");
         encabezadoStock.add(acciones, "aligny center");
         jpHeader.add(encabezadoStock, "growx");
-        estadoConsulta.setVisible(false);
-        jpHeader.add(estadoConsulta, "growx");
+
 
         jpListaProductos.removeAll();
         jpListaProductos.setLayout(new BorderLayout(0, 4));
@@ -208,7 +208,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         }
         tableStockProducto.putClientProperty("vetpro.seleccion.rapida", Boolean.TRUE);
         // Los datos de la ficha y de impresión siguen en el modelo; no ocupan ancho visible.
-        for (int col : new int[]{0,5,6,10,13,14}) {
+        for (int col : new int[]{0,5,6,8,10,13,14}) {
             var cm = tableStockProducto.getColumnModel();
             cm.removeColumn(cm.getColumn(tableStockProducto.convertColumnIndexToView(col)));
         }
@@ -217,7 +217,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         tableStockProducto.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         tableStockProducto.setOpaque(true);
         EstiloHibrido.tablaClientes(tableStockProducto, -1);
-        int[] anchos = {85,70,165,115,220,95,95,95,115};
+        int[] anchos = {85,70,195,125,245,95,95,115};
         for (int i = 0; i < tableStockProducto.getColumnCount(); i++) {
             var col = tableStockProducto.getColumnModel().getColumn(i);
             col.setPreferredWidth(anchos[i]);
@@ -241,11 +241,20 @@ public class FormStockProducto extends javax.swing.JPanel {
             ordenador.setSortable(11, false);
         paginas.activarOrdenGlobal();
         java.util.List<java.util.function.IntUnaryOperator> alturas = new java.util.ArrayList<>();
-        for (int col : new int[]{1,2,3,4,7,8,12})
-            alturas.add(EstiloHibrido.envolverColumnaAjustada(tableStockProducto,
-                    tableStockProducto.convertColumnIndexToView(col), col == 1 || col == 2 ? txtBuscar : null));
-        paginas.activarFilasMultilinea(fila -> alturas.stream().mapToInt(h -> h.applyAsInt(fila)).max().orElse(32));
-        jpListaProductos.add(paginas.getControles(), BorderLayout.SOUTH);
+        for (int col : new int[]{1,2,3,4,12}) {
+            var medir = EstiloHibrido.envolverColumnaAjustada(tableStockProducto,
+                    tableStockProducto.convertColumnIndexToView(col), col == 1 || col == 2 ? txtBuscar : null);
+            if (col != 1) alturas.add(medir);
+        }
+        paginas.activarFilasMultilinea(fila -> {
+            int alto = tableStockProducto.getRowHeight();
+            for (var medir : alturas) alto = Math.max(alto, medir.applyAsInt(fila));
+            return alto;
+        });
+        pieTabla.setOpaque(false);
+        pieTabla.add(paginas.getControles(), "paginas");
+        pieTabla.add(estadoConsulta, "estado");
+        jpListaProductos.add(pieTabla, BorderLayout.SOUTH);
         GestorTablas.instalarSeleccion(tableStockProducto, this::actualizarAcciones);
         actualizarAcciones();
     }
@@ -278,45 +287,46 @@ public class FormStockProducto extends javax.swing.JPanel {
         JDialog d = new JDialog(SwingUtilities.getWindowAncestor(this), "Ficha de stock", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         var area = EstiloHibrido.areaUtilDialogo(d);
-        int ancho = Math.min(com.formdev.flatlaf.util.UIScale.scale(960), area.width - 32);
+        int ancho = Math.min(com.formdev.flatlaf.util.UIScale.scale(760), area.width - 32);
         int altoMaximo = area.height - 40;
-        JPanel panel = new JPanel(new MigLayout("insets 12, fillx, wrap 1, gapy 8", "[0:pref,grow,fill]"));
-        JTextArea titulo = textoFicha(nvl(m.getValueAt(fila,2)), true);
-        titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 20f));
+        JPanel panel = new JPanel(new MigLayout("insets 14 16, fillx, wrap 1, gapy 10", "[0:pref,grow,fill]"));
+        JTextArea titulo = FormProducto.textoFichaProducto(nvl(m.getValueAt(fila, 2)));
+        titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 23f));
         panel.add(titulo, "growx, wmin 0");
-        JPanel tarjetas = new JPanel(new MigLayout("insets 0, fillx, wrap 2, gapx 10",
-                "[0:pref,grow,fill,sg ficha][0:pref,grow,fill,sg ficha]"));
-        tarjetas.setOpaque(false);
+        panel.add(new JLabel("Código: " + nvl(m.getValueAt(fila, 1))), "gapbottom 4");
 
-        JPanel datos = bloqueFicha("Datos del producto");
-        agregarDato(datos,"Código",m.getValueAt(fila,1),false);
-        agregarDato(datos,"Rubro",m.getValueAt(fila,3),false);
-        agregarDato(datos,"Proveedor principal",m.getValueAt(fila,4),false);
-        agregarDato(datos,"Estado comercial",m.getValueAt(fila,13),false);
+        JPanel inventario = FormProducto.tarjetaEditor("Disponibilidad");
+        int stockActual = ((Number) m.getValueAt(fila, 7)).intValue();
+        int minimo = ((Number) m.getValueAt(fila, 8)).intValue();
+        JPanel disponibilidad = FormProducto.celdaFichaProducto("Stock actual", stockActual, true);
+        String paleta = "App.status." + (stockActual <= 0 ? "error" : stockActual <= minimo ? "warning" : "ok");
+        var fondo = UIManager.getColor(paleta + ".background");
+        var colorTexto = UIManager.getColor(paleta + ".foreground");
+        if (fondo != null) disponibilidad.setBackground(fondo);
+        if (colorTexto != null) {
+            for (Component componente : disponibilidad.getComponents()) componente.setForeground(colorTexto);
+        }
+        inventario.add(disponibilidad, "grow, wmin 0");
+        agregarDato(inventario, "Stock mínimo efectivo", minimo, true);
+        agregarDato(inventario, "Unidad de medida", m.getValueAt(fila, 12), false);
+        agregarDato(inventario, "Estado de stock", m.getValueAt(fila, 9), false);
+        agregarDato(inventario, "Origen del mínimo", m.getValueAt(fila, 14), false);
+        agregarDato(inventario, "Faltante hasta el mínimo", Math.max(0, minimo - stockActual), true);
+        inventario.add(new JLabel("Sin descontar pedidos pendientes."), "span 3");
+        panel.add(inventario, "growx");
 
-        JPanel precios = bloqueFicha("Valorización");
-        agregarDato(precios,"Costo vigente",m.getValueAt(fila,5),true);
-        agregarDato(precios,"Precio de venta estimado",m.getValueAt(fila,6),true);
-        agregarDato(precios,"Valor del inventario a costo",m.getValueAt(fila,10),true);
+        JPanel datos = FormProducto.tarjetaEditor("Datos del producto");
+        agregarDato(datos, "Rubro", m.getValueAt(fila, 3), false);
+        agregarDato(datos, "Estado comercial", m.getValueAt(fila, 13), false);
+        datos.add(FormProducto.celdaFichaProducto("Proveedor principal", m.getValueAt(fila, 4), false),
+                "newline, span 3, growx, wmin 0");
+        panel.add(datos, "growx");
 
-        JPanel izquierda = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 10", "[0:pref,grow,fill]"));
-        izquierda.setOpaque(false);
-        izquierda.add(datos,"growx");
-        izquierda.add(precios,"growx");
-        tarjetas.add(izquierda,"growx, aligny top");
-
-        JPanel stock = bloqueFicha("Inventario");
-        agregarDato(stock,"Stock actual",m.getValueAt(fila,7),true);
-        agregarDato(stock,"Stock mínimo efectivo",m.getValueAt(fila,8),true);
-        agregarDato(stock,"Unidad",m.getValueAt(fila,12),false);
-        agregarDato(stock,"Estado",m.getValueAt(fila,9),false);
-        agregarDato(stock,"Origen del mínimo",m.getValueAt(fila,14),false);
-        int faltante = Math.max(0, ((Number)m.getValueAt(fila,8)).intValue()-((Number)m.getValueAt(fila,7)).intValue());
-        agregarDato(stock,"Faltante hasta el mínimo",faltante,true);
-        JLabel nota = new JLabel("Sin descontar pedidos pendientes.");
-        stock.add(nota,"span 2, growx, wrap");
-        tarjetas.add(stock,"growx, aligny top");
-        panel.add(tarjetas,"growx");
+        JPanel precios = FormProducto.tarjetaEditor("Valorización");
+        agregarDato(precios, "Costo vigente", m.getValueAt(fila, 5), true);
+        agregarDato(precios, "Precio de venta estimado", m.getValueAt(fila, 6), true);
+        agregarDato(precios, "Valor del inventario a costo", m.getValueAt(fila, 10), true);
+        panel.add(precios, "growx");
 
         JButton cerrar = new JButton("Cerrar");
         EstiloHibrido.botonesPrimarios(cerrar);
@@ -345,37 +355,8 @@ public class FormStockProducto extends javax.swing.JPanel {
         d.setVisible(true);
     }
 
-    private JPanel bloqueFicha(String titulo) {
-        JPanel p = new JPanel(new MigLayout("insets 10 12, fillx, wrap 2, gapx 10, gapy 5",
-                "[0:pref,grow,fill][0:pref,grow,fill]"));
-        EstiloHibrido.superficies(p);
-        p.putClientProperty("FlatLaf.style", "border: 0,0,0,0");
-        JLabel t = new JLabel(titulo);
-        t.setFont(t.getFont().deriveFont(java.awt.Font.BOLD, 15f));
-        p.add(t,"span 2, growx, wrap");
-        return p;
-    }
-
-    private static JTextArea textoFicha(String texto, boolean destacado) {
-        JTextArea dato = new JTextArea(texto);
-        dato.setOpaque(false);
-        dato.setEditable(false);
-        dato.setFocusable(false);
-        dato.setLineWrap(true);
-        dato.setWrapStyleWord(true);
-        dato.setRows(1);
-        dato.setColumns(1);
-        dato.setBorder(BorderFactory.createEmptyBorder());
-        dato.setFont(UIManager.getFont("Label.font").deriveFont(destacado ? java.awt.Font.BOLD : java.awt.Font.PLAIN));
-        return dato;
-    }
-
-    private void agregarDato(JPanel p,String nombre,Object valor,boolean metrica) {
-        JTextArea rotulo = textoFicha(nombre + ":", false);
-        JTextArea dato = textoFicha(nvl(valor), true);
-        if (metrica) dato.setFont(dato.getFont().deriveFont(16f));
-        p.add(rotulo,"growx, wmin 0, aligny top");
-        p.add(dato,"growx, wmin 0, aligny top");
+    private void agregarDato(JPanel bloque, String nombre, Object valor, boolean destacado) {
+        bloque.add(FormProducto.celdaFichaProducto(nombre, valor, destacado), "grow, wmin 0");
     }
 
     private void initListeners() {
@@ -569,7 +550,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         paginas.limpiarSeleccion();
         actualizarAcciones();
         estadoConsulta.setText("Cargando inventario…");
-        estadoConsulta.setVisible(true);
+        ((java.awt.CardLayout) pieTabla.getLayout()).show(pieTabla, "estado");
         if (consultaStock != null) consultaStock.cancel(true);
 
         String q = txtBuscar.getText();
@@ -666,7 +647,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         habilitarFiltros(true);
         limpiarTabla();
         estadoConsulta.setText("No se pudo actualizar el inventario.");
-        estadoConsulta.setVisible(true);
+        ((java.awt.CardLayout) pieTabla.getLayout()).show(pieTabla, "estado");
         txtTotalProductosListado.setText("—");
         txtTotalUnidadesEnStock.setText("");
         txtValorTotalInventario.setText("—");
@@ -736,7 +717,7 @@ public class FormStockProducto extends javax.swing.JPanel {
         txtValorTotalInventario.setText("$ " + df.format(valorInventario));
         txtCantidadProductosSinStock.setText(String.valueOf(sinStock));
         txtCantidadProductosStockMinimo.setText(String.valueOf(bajoMinimo + sinStock));
-        estadoConsulta.setVisible(false);
+        ((java.awt.CardLayout) pieTabla.getLayout()).show(pieTabla, "paginas");
         btnActualizarStock.setToolTipText("Última consulta — " + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")));
         pendienteConsulta = false;
         paginas.establecerFiltroAdicional(null);

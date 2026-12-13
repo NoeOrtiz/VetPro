@@ -1304,7 +1304,7 @@ public class FormProducto extends javax.swing.JPanel {
         jpDatosProducto.add(scrollEditorProducto, BorderLayout.CENTER);
     }
 
-    private static JPanel tarjetaEditor(String titulo) {
+    static JPanel tarjetaEditor(String titulo) {
         JPanel tarjeta = new JPanel(new MigLayout("insets 8 12, fillx, wrap 3, gapx 14, gapy 8",
                 "[0:pref,grow,fill,sg editor][0:pref,grow,fill,sg editor][0:pref,grow,fill,sg editor]"));
         tarjeta.putClientProperty("FlatLaf.styleClass", "tarjeta");
@@ -1545,7 +1545,7 @@ public class FormProducto extends javax.swing.JPanel {
         bloque.add(celdaFichaProducto(titulo, valor, destacado), "grow, wmin 0");
     }
 
-    private static JPanel celdaFichaProducto(String titulo, Object valor, boolean destacado) {
+    static JPanel celdaFichaProducto(String titulo, Object valor, boolean destacado) {
         JPanel celda = new JPanel(new MigLayout("insets 5 8, wrap 1, gapy 2, aligny top", "[0:pref,grow,fill]"));
         celda.setBackground(UIManager.getColor("Panel.background"));
         celda.add(new JLabel(titulo));
@@ -1556,7 +1556,7 @@ public class FormProducto extends javax.swing.JPanel {
         return celda;
     }
 
-    private static JTextArea textoFichaProducto(String valor) {
+    static JTextArea textoFichaProducto(String valor) {
         JTextArea texto = new JTextArea(java.util.Objects.toString(valor, ""), 1, 1);
         texto.setEditable(false);
         texto.setFocusable(false);
