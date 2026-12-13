@@ -1441,7 +1441,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         horarioVisible.putClientProperty("FlatLaf.style","background: $TextField.background");
         EstiloHibrido.botonesPrimarios(elegirHorario);EstiloHibrido.alturaAcciones(elegirHorario);
         elegirHorario.setEnabled(false);elegirHorario.addActionListener(e->abrirAgendaHospitalizacion());
-        campoTurno=new JPanel(new MigLayout("insets 0,fillx","[0:320:400,fill][140:pref!]"));campoTurno.setOpaque(false);
+        campoTurno=new JPanel(new MigLayout("insets 0,fillx","[0:320:400,fill][140!,fill]"));campoTurno.setOpaque(false);
         campoTurno.add(campo("Turno: *",horarioVisible),"growx");campoTurno.add(elegirHorario,"h 34!,aligny bottom");
         motivo.add(campoVet);motivo.add(campoTurno,"span 2,growx,wrap");jpAgendarHospitalizacion.add(motivo);
         jcbVeterinario.addActionListener(e->{if(!actualizandoFormulario){limpiarTurnosComboHospitalizacion();elegirHorario.setEnabled(!modoUrgencia&&getVeterinarioSeleccionado()!=null);}});
