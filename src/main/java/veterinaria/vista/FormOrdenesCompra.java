@@ -1736,7 +1736,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         estadoEditor.setForeground(colorEstado(estado, false));
     }
 
-    private static java.awt.Color colorEstado(String estado, boolean fondo) {
+    static java.awt.Color colorEstado(String estado, boolean fondo) {
         String tipo = switch (estado) {
             case "Anulada" -> "error";
             case ESTADO_BORRADOR, "Recepción parcial" -> "warning";

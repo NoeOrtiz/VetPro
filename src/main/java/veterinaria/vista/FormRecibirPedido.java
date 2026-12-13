@@ -200,11 +200,8 @@ public class FormRecibirPedido extends JPanel {
                 Graphics2D g = (Graphics2D) g0.create();
                 try {
                     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    String tipo = switch (estado) { case "Aprobada", "Cerrada", "Cerrada — parcial" -> "ok"; case "Recepción parcial" -> "warning"; case "Anulada" -> "danger"; default -> "info"; };
-                    Color fondo = UIManager.getColor("App.status." + tipo + ".background");
-                    Color texto = UIManager.getColor("App.status." + tipo + ".foreground");
-                    if (fondo == null) fondo = new Color(40, 77, 105);
-                    if (texto == null) texto = Color.WHITE;
+                    Color fondo = FormOrdenesCompra.colorEstado(estado, true);
+                    Color texto = FormOrdenesCompra.colorEstado(estado, false);
                     g.setFont(getFont()); FontMetrics fm = g.getFontMetrics(); int w = fm.stringWidth(estado) + 16, h = fm.getHeight() + 6;
                     int x = (getWidth() - w)/2, y = (getHeight() - h)/2;
                     g.setColor(fondo); g.fillRoundRect(x,y,w,h,h,h); g.setColor(texto); g.drawString(estado,x+8,y+3+fm.getAscent());
