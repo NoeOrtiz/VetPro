@@ -63,6 +63,7 @@ public class FormProveedores extends javax.swing.JPanel {
         permisoEditar = btnEditar.isEnabled();
         permisoEstado = btnEliminar.isVisible();
         permisoFicha = btnImprimir.isEnabled();
+        tableProveedores.putClientProperty("vetpro.seleccion.rapida", Boolean.TRUE);
         operarTabla.asegurarSeleccionUnica(tableProveedores);
         GestorTablas.instalarSeleccion(tableProveedores, this::actualizarAccionesSegunSeleccion);
         configurarSugerenciaRazonSocial();
@@ -74,13 +75,15 @@ public class FormProveedores extends javax.swing.JPanel {
         jpDatosProveedor.setVisible(false);
         btnEditar.setEnabled(false);
         btnEliminar.setEnabled(false);
+        filtroEstado.setSelectedItem("Activo");
+        actualizarFiltroEstado();
         cargarProveedoresEnTabla();
 
         btnVerFicha.addActionListener(evt -> abrirFichaProveedor());
         btnImprimirLista.addActionListener(evt -> imprimirListaProveedores());
         limpiarBusqueda.addActionListener(evt -> {
             paginas.limpiarBusqueda();
-            filtroEstado.setSelectedIndex(0);
+            filtroEstado.setSelectedItem("Activo");
             txtBusqueda.requestFocusInWindow();
         });
         filtroEstado.addActionListener(evt -> actualizarFiltroEstado());
@@ -131,6 +134,18 @@ public class FormProveedores extends javax.swing.JPanel {
             EstiloHibrido.alturaAcciones(boton);
         }
 
+        JButton[] botonesListado = {btnNuevo, btnVerFicha, btnEditar, btnEliminar, btnImprimir, btnImprimirLista};
+        Dimension medidaComun = new Dimension();
+        for (JButton boton : botonesListado) {
+            Dimension medida = boton.getPreferredSize();
+            medidaComun.width = Math.max(medidaComun.width, medida.width);
+            medidaComun.height = Math.max(medidaComun.height, medida.height);
+        }
+        for (JButton boton : botonesListado) {
+            boton.setPreferredSize(new Dimension(medidaComun));
+            boton.setMinimumSize(new Dimension(medidaComun));
+        }
+
         panelHadear.removeAll();
         panelHadear.setLayout(new BorderLayout());
         panelHadear.add(lbProveedores, BorderLayout.WEST);
@@ -148,6 +163,7 @@ public class FormProveedores extends javax.swing.JPanel {
         if (tableProveedores instanceof veterinaria.vista.table.AutoTable tabla) {
             tabla.setAjustarAnchoAutomaticamente(false);
             tabla.setAjustarAlturaAutomaticamente(false);
+            tabla.setIgnorarActualizacionesCheckbox(true);
         }
         tableProveedores.setPreferredSize(null);
         tableProveedores.setMinimumSize(null);
@@ -200,7 +216,10 @@ public class FormProveedores extends javax.swing.JPanel {
         acciones.add(btnImprimirLista);
         JPanel cabeceraListado = new JPanel(new BorderLayout(8, 0));
         cabeceraListado.setOpaque(false);
-        cabeceraListado.add(lbListProv, BorderLayout.WEST);
+        JPanel rotuloListado = new JPanel(new java.awt.GridBagLayout());
+        rotuloListado.setOpaque(false);
+        rotuloListado.add(lbListProv);
+        cabeceraListado.add(rotuloListado, BorderLayout.WEST);
         cabeceraListado.add(acciones, BorderLayout.CENTER);
         jpListaProveedores.removeAll();
         jpListaProveedores.setLayout(new BorderLayout(0, 6));
@@ -799,7 +818,7 @@ public class FormProveedores extends javax.swing.JPanel {
                 java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         ficha.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         JPanel contenido = new JPanel(new MigLayout("insets 16, fillx, wrap 2, gapx 12, gapy 10",
-                "[0:300,grow,fill,sg ficha][0:300,grow,fill,sg ficha]"));
+                "[0:245,grow,fill][0:380,grow 2,fill]"));
         JTextArea titulo = valorFicha(modelo.getValueAt(fila, 2));
         titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 20f));
         JPanel cabecera = new JPanel(new MigLayout("insets 0, fillx, gapx 10", "[0:pref,grow,fill][]"));
@@ -840,7 +859,7 @@ public class FormProveedores extends javax.swing.JPanel {
     private JPanel bloqueFicha(String texto) {
         JPanel bloque = new JPanel(new MigLayout("insets 12, fillx, wrap 2, gapx 10, gapy 8",
                 "[pref][0:pref,grow,fill]"));
-        EstiloHibrido.superficies(bloque);
+        bloque.putClientProperty("FlatLaf.styleClass", "tarjeta");
         JLabel titulo = new JLabel(texto);
         EstiloHibrido.titulos(titulo);
         titulo.setForeground(javax.swing.UIManager.getColor("App.status.ok.foreground"));
