@@ -760,8 +760,14 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         return true;
     }
 
+    private int filaSeleccionadaHospitalizacion() {
+        for(int fila=0;fila<tableHospitalizaciones.getRowCount();fila++)
+            if(Boolean.TRUE.equals(tableHospitalizaciones.getValueAt(fila,0)))return fila;
+        return -1;
+    }
+
     private String getEstadoSeleccionado() {
-        int viewRow = GestorTablas.filaSeleccionada(tableHospitalizaciones);
+        int viewRow = filaSeleccionadaHospitalizacion();
         if (viewRow < 0) {
             return null;
         }
@@ -777,7 +783,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     private void actualizarBotonesPorSeleccion(){
         ocultarBotonesHeaderContextuales();
         if(modoEdicion||!jpListaHospitalizaciones.isVisible())return;
-        int f=GestorTablas.filaSeleccionada(tableHospitalizaciones);if(f<0)return;
+        int f=filaSeleccionadaHospitalizacion();if(f<0)return;
         String estado=java.util.Objects.toString(tableHospitalizaciones.getModel().getValueAt(tableHospitalizaciones.convertRowIndexToModel(f),10),"");
         boolean p=Constantes.ESTADO_HOSPITALIZACION_PENDIENTE.equals(estado),i=Constantes.ESTADO_HOSPITALIZACION_INTERNADO.equals(estado);
         btnVerRegistro.setEnabled(permiso("VER"));btnImprimirRegistro.setEnabled(permiso("IMPRIMIR"));btnEditarHospitalizacion.setEnabled(p&&permiso("EDITAR"));
@@ -1117,7 +1123,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
 
     private boolean editarHospitalizacionSeleccionada() {
         boolean bRetorno = false;
-        int viewRow = GestorTablas.filaSeleccionada(tableHospitalizaciones);
+        int viewRow = filaSeleccionadaHospitalizacion();
 
         if (viewRow >= 0) {
             int modelRow = tableHospitalizaciones.convertRowIndexToModel(viewRow);
@@ -1230,7 +1236,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     }
 
     private boolean eliminarHospitalizacionSeleccionada() {
-        int viewRow = GestorTablas.filaSeleccionada(tableHospitalizaciones);
+        int viewRow = filaSeleccionadaHospitalizacion();
 
         if (viewRow != -1) {
             int modelRow = tableHospitalizaciones.convertRowIndexToModel(viewRow);
@@ -2398,7 +2404,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
 
     // -------------------- Registro: ver / imprimir --------------------
     private Hospitalizacion obtenerHospitalizacionSeleccionadaDesdeTabla() {
-        int fila = GestorTablas.filaSeleccionada(tableHospitalizaciones);
+        int fila = filaSeleccionadaHospitalizacion();
         if (fila < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro en la tabla.", "Advertencia", JOptionPane.WARNING_MESSAGE);
             return null;
