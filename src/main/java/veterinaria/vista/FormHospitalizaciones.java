@@ -93,7 +93,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     private final JComboBox<String> modalidad=new JComboBox<>(new String[]{"Observación"});
     private final JTextField clienteVisible=new JTextField(), pacienteVisible=new JTextField();
     private final JButton buscarCliente=new JButton("Buscar mascota"), quitarCliente=new JButton("Quitar selección");
-    private JPanel campoVet,campoFecha,campoTurno,datosUrgencia,campoVetUrgente;
+    private JPanel campoVet,campoFecha,campoTurno,datosUrgencia,campoVetUrgente,tarjetaMotivo;
     private final JTextField veterinarioUrgenteVisible=new JTextField(), fechaUrgenteVisible=new JTextField(), horaUrgenteVisible=new JTextField();
     private final JLabel tituloIngresoUrgente=new JLabel("Gestión de hospitalizaciones");
     private final JLabel resumenAlta=new JLabel(), resumenPaciente=new JLabel("Seleccioná un paciente");
@@ -1125,6 +1125,9 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
             jcbTurnoExtracion.setEnabled(!urgencia);campoVet.setVisible(true);campoFecha.setVisible(false);campoTurno.setVisible(!urgencia);elegirHorario.setVisible(!urgencia);datosUrgencia.setVisible(urgencia);
             campoVetUrgente.setVisible(false);tituloIngresoUrgente.setVisible(urgencia);ayudaModalidad.setVisible(true);
             etiquetaVeterinario.setText(urgencia?"Veterinario responsable: *":"Veterinario previsto: *");
+            MigLayout layoutMotivo=(MigLayout)tarjetaMotivo.getLayout();
+            layoutMotivo.setComponentConstraints(campoVet,urgencia?"cell 2 1,growx":"cell 0 3");
+            tarjetaMotivo.revalidate();tarjetaMotivo.repaint();
             if(urgencia && hospitalizacionService.esVeterinario()){seleccionarVeterinarioEnComboPorId(sesion.getUsuario().getIdUsuario());jcbVeterinario.setEnabled(false);}else jcbVeterinario.setEnabled(true);
             elegirHorario.setEnabled(!urgencia && getVeterinarioSeleccionado()!=null);
             // En urgencia, mantenemos visible la fecha pero el turno deja de ser obligatorio.
@@ -1319,7 +1322,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     }
 
     private JPanel tarjeta(String titulo,String columnas){
-        JPanel p=new JPanel(new MigLayout("insets 8 12,fillx,gapx 12,gapy 5,hidemode 3",columnas));p.putClientProperty("FlatLaf.styleClass","tarjeta");
+        JPanel p=new JPanel(new MigLayout("insets 5 10,fillx,gapx 10,gapy 3,hidemode 3",columnas));p.putClientProperty("FlatLaf.styleClass","tarjeta");
         JLabel l=new JLabel(titulo);l.setFont(l.getFont().deriveFont(Font.BOLD));p.add(l,"span,wrap");return p;
     }
     private JPanel campo(String titulo,JComponent componente){
@@ -1432,12 +1435,14 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
 
         jpAgendarHospitalizacion.removeAll();jpAgendarHospitalizacion.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 6,hidemode 3","[grow,fill]"));EstiloHibrido.tituloPrincipal(tituloIngresoUrgente);tituloIngresoUrgente.setVisible(false);jpAgendarHospitalizacion.add(tituloIngresoUrgente);jpAgendarHospitalizacion.add(lbTituloAgendaHospitalizacion);
         String columnas="[0:300:320,fill][0:300:320,fill][grow,fill]";
-        JPanel paciente=tarjeta("Paciente",columnas),selector=new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT,6,0));selector.setOpaque(false);
+        JPanel paciente=tarjeta("Paciente",columnas),selector=new JPanel(new BorderLayout(4,0));selector.setOpaque(false);
         EstiloHibrido.alturaAcciones(buscarCliente,quitarCliente);
-        selector.add(buscarCliente);selector.add(quitarCliente);
+        JPanel accionesPaciente=new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT,4,0));accionesPaciente.setOpaque(false);
+        accionesPaciente.add(buscarCliente);accionesPaciente.add(quitarCliente);
+        selector.add(accionesPaciente,BorderLayout.WEST);
         paciente.add(campo("Paciente: *",pacienteVisible),"cell 0 1");paciente.add(campo("Cliente: *",clienteVisible),"cell 1 1");paciente.add(selector,"cell 2 1,alignx left,aligny bottom");
         paciente.add(resumenPaciente,"cell 0 2,span 3,growx");jpAgendarHospitalizacion.add(paciente);
-        JPanel motivo=tarjeta("Motivo y horario",columnas);
+        JPanel motivo=tarjeta("Motivo y horario",columnas);tarjetaMotivo=motivo;
         motivo.add(campo("Tipo de atención: *",modalidad),"cell 0 1");
         motivo.add(campo("Motivo: *",jcbMotivo),"cell 1 1");
         campoVetUrgente=campo("Veterinario responsable",veterinarioUrgenteVisible);campoVetUrgente.setVisible(false);
@@ -1455,13 +1460,14 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         motivo.add(elegirHorario,"cell 2 3,h 34!,w 140!,alignx left,aligny bottom");jpAgendarHospitalizacion.add(motivo);
         jcbVeterinario.addActionListener(e->{if(!actualizandoFormulario){limpiarTurnosComboHospitalizacion();elegirHorario.setEnabled(!modoUrgencia&&getVeterinarioSeleccionado()!=null);}});
         jcbTurnoExtracion.addActionListener(e->{if(!actualizandoFormulario)actualizarHorario();});
-        jpRegistrarIngresos.removeAll();jpRegistrarIngresos.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 6,hidemode 3","[grow,fill]"));
-        lbRegistarIngresos.setText("Registrar ingreso");jpRegistrarIngresos.add(lbRegistarIngresos);
-        datosUrgencia=tarjeta("Datos del ingreso","[0:300:320,fill][0:300:320,fill][grow,fill]");
+        jpRegistrarIngresos.removeAll();jpRegistrarIngresos.setLayout(new MigLayout("insets 0,fillx,gapx 8,gapy 4,hidemode 3","[0:340:370,fill][grow,fill]"));
+        lbRegistarIngresos.setText("Registrar ingreso");jpRegistrarIngresos.add(lbRegistarIngresos,"cell 0 0,span 2");
+        datosUrgencia=tarjeta("Datos del ingreso","[grow,fill][grow,fill]");
+        fechaUrgenteVisible.setColumns(10);horaUrgenteVisible.setColumns(6);
         datosUrgencia.add(campo("Fecha de ingreso",fechaUrgenteVisible));datosUrgencia.add(campo("Hora",horaUrgenteVisible),"wrap");
-        datosUrgencia.setVisible(false);jpRegistrarIngresos.add(datosUrgencia);
+        datosUrgencia.setVisible(false);jpRegistrarIngresos.add(datosUrgencia,"cell 0 1,grow");
         JPanel clinica=tarjeta("Diagnóstico","[grow,fill]");
-        clinica.add(new JLabel("Diagnóstico: *"),"wrap");clinica.add(jScrollPane2,"growx,h 64!,wrap");jpRegistrarIngresos.add(clinica);
+        clinica.add(new JLabel("Diagnóstico: *"),"wrap");jScrollPane2.setMinimumSize(new Dimension(0,0));clinica.add(jScrollPane2,"growx,h 72!,wrap");jpRegistrarIngresos.add(clinica,"cell 1 1,grow");
         taDiagnosticoHospitalizacion.setLineWrap(true);taDiagnosticoHospitalizacion.setWrapStyleWord(true);
         jpAltaPaciente.removeAll();jpAltaPaciente.setLayout(new MigLayout("insets 0,fillx,wrap 1","[grow,fill]"));jpAltaPaciente.add(lbAltaPaciente);JPanel alta=tarjeta("Alta médica","[grow,fill]");alta.add(resumenAlta,"wrap");alta.add(campo("Fecha y hora de alta: *",spFechaHoraAlta),"wrap");alta.add(new JLabel("Tratamiento e indicaciones: *"),"wrap");alta.add(jScrollPane1,"growx,h 150!,wrap");jpAltaPaciente.add(alta);
         jpButtonPanel.removeAll();jpButtonPanel.setLayout(new MigLayout("insets 0,fillx","[grow][][][]"));jpButtonPanel.add(new JPanel(),"growx");jpButtonPanel.add(btnLimpiar,"h 34!");jpButtonPanel.add(btnCancelar,"h 34!,w 150!");jpButtonPanel.add(btnGuardar,"h 34!,w 150!");
