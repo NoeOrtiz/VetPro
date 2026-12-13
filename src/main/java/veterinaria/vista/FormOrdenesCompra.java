@@ -75,6 +75,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private final JButton historialListado = new JButton("Historial");
     private final List<JComponent> controlesEdicionLinea = new ArrayList<>();
     private javax.swing.table.TableColumn columnaSeleccionLinea;
+    private JPanel tarjetaProductosEditor, espacioProductosEditor, pieProductosEditor;
     private final JButton guardarYConfirmar = new JButton("Guardar y enviar a aprobación");
     private final JButton cerrarParcial = new JButton("Cerrar parcial");
     private final JButton flujoDetalle = new JButton();
@@ -1059,16 +1060,15 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         btnLimpiarOrden.setVisible(!soloLectura);
         btnGuardarOrden.setVisible(!soloLectura);
         guardarYConfirmar.setVisible(!soloLectura);
-        buscarProveedorOrden.setVisible(!soloLectura);
-        altaProveedorOrden.setVisible(!soloLectura && puedeCrearProveedor());
-        for (JComponent control : controlesEdicionLinea) control.setVisible(!soloLectura);
-        int columnaVisible = tableOrdenPedido.convertColumnIndexToView(0);
-        if (soloLectura && columnaVisible >= 0) {
-            tableOrdenPedido.removeColumn(columnaSeleccionLinea);
-        } else if (!soloLectura && columnaVisible < 0) {
-            tableOrdenPedido.addColumn(columnaSeleccionLinea);
-            tableOrdenPedido.moveColumn(tableOrdenPedido.getColumnCount() - 1, 0);
-        }
+        // Mantener el mismo formulario en consulta y edición: controles visibles, pero bloqueados.
+        buscarProveedorOrden.setVisible(true);
+        altaProveedorOrden.setVisible(puedeCrearProveedor());
+        for (JComponent control : controlesEdicionLinea) control.setVisible(true);
+        if (tableOrdenPedido.isEditing()) tableOrdenPedido.getCellEditor().cancelCellEditing();
+        tableOrdenPedido.setEnabled(!soloLectura);
+        tableOrdenPedido.setFocusable(!soloLectura);
+        if (soloLectura) veterinaria.util.GestorTablas.limpiarSeleccion(tableOrdenPedido);
+        ajustarPresentacionConsulta(soloLectura);
         costoUnitario.setEnabled(enabled);
         btnLimpiarOrden.setEnabled(enabled);
         btnAgregarProducto.setEnabled(enabled);
@@ -1082,6 +1082,25 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         txtNumeroOrden.setFocusable(enabled && txtNumeroOrden.isEditable());
         jdcFechaPedido.getDateEditor().getUiComponent().setFocusable(enabled);
         actualizarDisponibilidadProductos();
+    }
+
+    /** La consulta mantiene la estructura del editor, con tarjeta compacta y total debajo del resumen. */
+    private void ajustarPresentacionConsulta(boolean consulta) {
+        if (espacioProductosEditor == null || pieProductosEditor == null) return;
+        espacioProductosEditor.remove(tarjetaProductosEditor);
+        espacioProductosEditor.add(tarjetaProductosEditor, consulta ? BorderLayout.NORTH : BorderLayout.CENTER);
+        pieProductosEditor.removeAll();
+        if (consulta) {
+            pieProductosEditor.add(resumenEditor, "cell 0 0");
+            pieProductosEditor.add(totalEditor, "cell 0 1");
+            pieProductosEditor.add(paginasItems.getControles(), "cell 1 0 1 2, align center");
+        } else {
+            pieProductosEditor.add(resumenEditor);
+            pieProductosEditor.add(paginasItems.getControles(), "align center");
+            pieProductosEditor.add(totalEditor, "align right");
+        }
+        espacioProductosEditor.revalidate();
+        espacioProductosEditor.repaint();
     }
 
     private void aplicarBloqueoPorEstado() {
@@ -1517,6 +1536,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         datos.add(campoOrden("Observaciones", observaciones), "growx");
 
         JPanel productos = FormProducto.tarjetaEditor("Productos");
+        tarjetaProductosEditor = productos;
         // La tarjeta de líneas aprovecha el ancho: producto, unidad, cantidad y costo.
         java.awt.Component encabezadoProductos = productos.getComponent(0);
         productos.remove(encabezadoProductos);
@@ -1579,7 +1599,9 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         paginasItems.activarTamanoAdaptable();
         productos.add(EstiloHibrido.tablaRedondeada(scroll4), "span 4, grow, hmin 65");
         JPanel resumen = new JPanel(new MigLayout("insets 0, fillx", "[][grow][]"));
+        pieProductosEditor = resumen;
         resumen.setOpaque(false);
+        paginasItems.getControles().setOpaque(false);
         resumen.add(resumenEditor);
         resumen.add(paginasItems.getControles(), "align center");
         EstiloHibrido.titulos(totalEditor);
@@ -1589,7 +1611,10 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
         JPanel cuerpo = new JPanel(new BorderLayout(0, 8));
         cuerpo.add(datos, BorderLayout.NORTH);
-        cuerpo.add(productos, BorderLayout.CENTER);
+        espacioProductosEditor = new JPanel(new BorderLayout());
+        espacioProductosEditor.setOpaque(false);
+        espacioProductosEditor.add(productos, BorderLayout.CENTER);
+        cuerpo.add(espacioProductosEditor, BorderLayout.CENTER);
         JPanel pie = EstiloHibrido.filaAcciones();
         pie.add(btnHistorial);
         pie.add(imprimirOrden);
@@ -1860,7 +1885,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
             }
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
-                return canEdit [columnIndex];
+                return modoEdicion && canEdit [columnIndex];
             }
         });
         tableOrdenPedido.setMinimumSize(new java.awt.Dimension(848, 220));
