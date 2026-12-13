@@ -773,13 +773,18 @@ public class FormProveedores extends javax.swing.JPanel {
         });
     }
 
+    private Object valorProveedorEnVista(int filaVista, int columnaModelo) {
+        int filaModelo = tableProveedores.convertRowIndexToModel(filaVista);
+        return tableProveedores.getModel().getValueAt(filaModelo, columnaModelo);
+    }
+
     private void actualizarAccionesSegunSeleccion() {
         int fila = operarTabla.comprobarElementoSeleccionado(tableProveedores);
         boolean seleccion = fila >= 0 && jpListaProveedores.isVisible();
         btnVerFicha.setEnabled(seleccion);
         btnEditar.setEnabled(seleccion && permisoEditar);
         btnEliminar.setEnabled(seleccion && permisoEstado);
-        btnEliminar.setText(seleccion && esInactivo(tableProveedores.getValueAt(fila, 9))
+        btnEliminar.setText(seleccion && esInactivo(valorProveedorEnVista(fila, 9))
                 ? "Reactivar" : "Desactivar");
         btnImprimir.setEnabled(seleccion && permisoFicha);
     }
@@ -1102,7 +1107,7 @@ public class FormProveedores extends javax.swing.JPanel {
             return null;
         }
 
-        Object idObj = tableProveedores.getValueAt(row, 1);
+        Object idObj = valorProveedorEnVista(row, 1);
         Integer id = null;
         try {
             id = Integer.valueOf(String.valueOf(idObj));
@@ -1133,15 +1138,15 @@ public class FormProveedores extends javax.swing.JPanel {
 
         try {
             int rowSel = operarTabla.comprobarElementoSeleccionado(tableProveedores);
-            String fId = (rowSel != -1) ? String.valueOf(tableProveedores.getValueAt(rowSel, 1)) : "";
-            String fRazonSocial = (rowSel != -1) ? String.valueOf(tableProveedores.getValueAt(rowSel, 2)) : "";
-            String fCuit = (rowSel != -1) ? String.valueOf(tableProveedores.getValueAt(rowSel, 3)) : "";
-            String fContacto = (rowSel != -1) ? String.valueOf(tableProveedores.getValueAt(rowSel, 4)) : "";
-            String fTelefono = (rowSel != -1) ? String.valueOf(tableProveedores.getValueAt(rowSel, 5)) : "";
-            String fDireccion = (rowSel != -1) ? String.valueOf(tableProveedores.getValueAt(rowSel, 6)) : "";
-            String fEmail = (rowSel != -1) ? String.valueOf(tableProveedores.getValueAt(rowSel, 7)) : "";
-            String fRubro = (rowSel != -1) ? String.valueOf(tableProveedores.getValueAt(rowSel, 8)) : "";
-            String fEstado = (rowSel != -1) ? String.valueOf(tableProveedores.getValueAt(rowSel, 9)) : "";
+            String fId = (rowSel != -1) ? String.valueOf(valorProveedorEnVista(rowSel, 1)) : "";
+            String fRazonSocial = (rowSel != -1) ? String.valueOf(valorProveedorEnVista(rowSel, 2)) : "";
+            String fCuit = (rowSel != -1) ? String.valueOf(valorProveedorEnVista(rowSel, 3)) : "";
+            String fContacto = (rowSel != -1) ? String.valueOf(valorProveedorEnVista(rowSel, 4)) : "";
+            String fTelefono = (rowSel != -1) ? String.valueOf(valorProveedorEnVista(rowSel, 5)) : "";
+            String fDireccion = (rowSel != -1) ? String.valueOf(valorProveedorEnVista(rowSel, 6)) : "";
+            String fEmail = (rowSel != -1) ? String.valueOf(valorProveedorEnVista(rowSel, 7)) : "";
+            String fRubro = (rowSel != -1) ? String.valueOf(valorProveedorEnVista(rowSel, 8)) : "";
+            String fEstado = (rowSel != -1) ? String.valueOf(valorProveedorEnVista(rowSel, 9)) : "";
 
             // Cargar Persona vinculada (evita proxies LAZY en reportes)
             Persona personaDb = null;
@@ -1196,7 +1201,7 @@ public class FormProveedores extends javax.swing.JPanel {
         int selectedRow = operarTabla.comprobarElementoSeleccionado(tableProveedores);
 
         if (selectedRow != -1) {
-            var proveedorSelec = (Integer) tableProveedores.getValueAt(selectedRow, 1);
+            var proveedorSelec = (Integer) valorProveedorEnVista(selectedRow, 1);
             proveedor = operandoProveedor.buscarProveedorPorId(proveedorSelec);
             if (proveedor == null || proveedor.getPersona() == null || proveedor.getPersona().getIdPersona() == null) {
                 JOptionPane.showMessageDialog(this, "No se pudo cargar el proveedor seleccionado.", "Error", JOptionPane.ERROR_MESSAGE);
