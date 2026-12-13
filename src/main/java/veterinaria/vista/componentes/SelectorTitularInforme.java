@@ -25,6 +25,7 @@ public final class SelectorTitularInforme extends JPanel {
     private final Supplier<List<Opcion>> consultar;
     private Opcion seleccion;
     private boolean compra;
+    private boolean clienteActivo;
 
     private SelectorTitularInforme(String titulo, Supplier<List<Opcion>> consultar) {
         super(new MigLayout("insets 0, fillx, gapx 6", "[0:pref,grow,fill][]"));
@@ -69,7 +70,7 @@ public final class SelectorTitularInforme extends JPanel {
     }
 
     public static SelectorTitularInforme clientesLaboratorio() {
-        return new SelectorTitularInforme("Seleccionar cliente", () -> {
+        SelectorTitularInforme selector = new SelectorTitularInforme("Seleccionar cliente", () -> {
             List<Opcion> lista = new ArrayList<>();
             for (var c : new ClienteControlador().buscarTodosLosClientes()) {
                 var p = c.getPersona();
@@ -81,6 +82,8 @@ public final class SelectorTitularInforme extends JPanel {
             }
             return lista;
         });
+        selector.clienteActivo = true;
+        return selector;
     }
 
     public static SelectorTitularInforme proveedores() {
@@ -172,7 +175,9 @@ public final class SelectorTitularInforme extends JPanel {
             @Override public boolean isCellEditable(int fila, int columna) { return false; }
         };
         for (Opcion o : opciones) modelo.addRow(compra ? new Object[]{o.id(), o.nombre(), o.documento(), o.rubro(), o.estado()} : new Object[]{o.id() == 0 ? "—" : o.id(), o.nombre(), o.documento(), o.estado()});
-        JTable tabla = new JTable(modelo);
+        JTable tabla = new JTable(modelo) {
+            @Override public String getToolTipText(MouseEvent e) { return clienteActivo ? null : super.getToolTipText(e); }
+        };
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.setFillsViewportHeight(true);
         EstiloHibrido.tablaClientes(tabla, -1);
@@ -197,18 +202,24 @@ public final class SelectorTitularInforme extends JPanel {
         var alturaRubro = compra ? EstiloHibrido.envolverColumna(tabla, 3, filtro) : (java.util.function.IntUnaryOperator) fila -> 0;
         PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 15, compra ? new int[]{0, 1, 2, 3} : new int[]{0, 1, 2});
         paginas.preservarRenderizadoresPersonalizados();
+        if (clienteActivo) {
+            paginas.activarBusquedaPorPrefijo();
+            ToolTipManager.sharedInstance().unregisterComponent(tabla);
+        }
         filtro.setLayout(new BorderLayout());
         filtro.add(paginas.getBotonLimpiar(), BorderLayout.EAST);
         cuerpo.add(filtro, "growx, hmin 34");
         JScrollPane scroll = new JScrollPane(tabla);
-        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.setVerticalScrollBarPolicy(clienteActivo ? JScrollPane.VERTICAL_SCROLLBAR_NEVER : JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        if (clienteActivo) { scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER); scroll.setWheelScrollingEnabled(false); }
         // Un listado pequeño no necesita una ventana con espacio vacío excesivo.
         int filasIniciales = Math.max(3, Math.min(15, opciones.size()));
         int altoPreferido = filasIniciales * tabla.getRowHeight() + tabla.getTableHeader().getPreferredSize().height + 8;
         Rectangle pantalla = EstiloHibrido.areaUtilDialogo(dialogo);
         altoPreferido = Math.min(altoPreferido, Math.max(120, pantalla.height - 260));
         scroll.setPreferredSize(new Dimension(compra ? 900 : 770, altoPreferido));
-        cuerpo.add(scroll, "grow, w 460:pref, h 100:pref");
+        cuerpo.add(clienteActivo ? EstiloHibrido.tablaRedondeada(scroll) : scroll, "grow, w 460:pref, h 100:pref");
+        if (clienteActivo) paginas.activarTamanoAdaptable();
         paginas.activarFilasMultilinea(fila -> Math.max(alturaNombre.applyAsInt(fila),
                 Math.max(alturaCodigo.applyAsInt(fila), Math.max(alturaDocumento.applyAsInt(fila), alturaRubro.applyAsInt(fila)))));
         JButton cancelar = new JButton("Cancelar");
@@ -217,6 +228,11 @@ public final class SelectorTitularInforme extends JPanel {
         EstiloHibrido.botonesPrimarios(aceptar);
         EstiloHibrido.iconosBoton("cancelar_usuario.svg", cancelar);
         EstiloHibrido.alturaAcciones(cancelar, aceptar);
+        if (clienteActivo) {
+            int ancho = Math.max(cancelar.getPreferredSize().width, aceptar.getPreferredSize().width);
+            int alto = com.formdev.flatlaf.util.UIScale.scale(EstiloHibrido.ALTO_BOTON_ACCION);
+            for (JButton b : new JButton[]{cancelar, aceptar}) { b.setPreferredSize(new Dimension(ancho, alto)); b.setMinimumSize(new Dimension(ancho, alto)); }
+        }
         aceptar.setEnabled(false);
         tabla.getSelectionModel().addListSelectionListener(e -> aceptar.setEnabled(tabla.getSelectedRow() >= 0));
         aceptar.addActionListener(e -> {

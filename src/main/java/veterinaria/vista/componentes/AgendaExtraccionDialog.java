@@ -21,9 +21,18 @@ public final class AgendaExtraccionDialog {
 
     public static AgendaSlot elegir(Component padre, veterinaria.servicio.AgendaLaboratorioService servicio,
             veterinaria.entidad.Laboratorio actual, AgendaSlot preseleccionado) {
-        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(padre), "Elegir turno de extracción", Dialog.ModalityType.APPLICATION_MODAL);
+        return elegirServicio(padre, "Elegir turno de extracción", "Agenda de extracciones", "Laboratorio",
+                servicio::habilitado, dia -> servicio.listarDisponibles(dia, actual == null ? null : actual.getIdLaboratorio()),
+                s -> actual != null && Objects.equals(actual.getFechaExtraccion(), s.getFecha()) && Objects.equals(actual.getHoraExtraccion(), s.getHoraInicio()),
+                preseleccionado);
+    }
+
+    public static AgendaSlot elegirServicio(Component padre, String tituloDialogo, String tituloAgenda, String nombreServicio,
+            java.util.function.Predicate<LocalDate> habilitado, java.util.function.Function<LocalDate,List<AgendaSlot>> disponibles,
+            java.util.function.Predicate<AgendaSlot> turnoActual, AgendaSlot preseleccionado) {
+        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(padre), tituloDialogo, Dialog.ModalityType.APPLICATION_MODAL);
         JPanel cuerpo = new JPanel(new MigLayout("insets 16, fill, wrap 1, gapy 10", "[grow,fill]", "[][][][grow,fill][][]"));
-        JLabel titulo = new JLabel("Agenda de extracciones");
+        JLabel titulo = new JLabel(tituloAgenda);
         EstiloHibrido.tituloPrincipal(titulo);
         cuerpo.add(titulo);
         JPanel navegacion = new JPanel(new MigLayout("insets 0, fillx", "[][][][grow]"));
@@ -106,18 +115,18 @@ public final class AgendaExtraccionDialog {
             LocalDate dia = fecha[0];
             tabla.clearSelection(); modelo.setRowCount(0); opciones.clear(); usar.setEnabled(false);
             paginas.actualizar();
-            if (!servicio.habilitado(dia)) { aviso.setText("El servicio no atiende este día."); return; }
+            if (!habilitado.test(dia)) { aviso.setText("El servicio no atiende este día."); return; }
             aviso.setText("Consultando horarios disponibles...");
             new SwingWorker<List<AgendaSlot>, Void>() {
                 @Override protected List<AgendaSlot> doInBackground() {
-                    return servicio.listarDisponibles(dia, actual == null ? null : actual.getIdLaboratorio());
+                    return disponibles.apply(dia);
                 }
                 @Override protected void done() {
                     if (version != revision[0] || !d.isDisplayable()) return;
                     try {
                         opciones.addAll(get());
                         for (AgendaSlot s : opciones) modelo.addRow(new Object[]{s.getHoraInicio().format(HORA)+" - "+s.getHoraFin().format(HORA),
-                                "Laboratorio", actual != null && Objects.equals(actual.getFechaExtraccion(), s.getFecha()) && Objects.equals(actual.getHoraExtraccion(), s.getHoraInicio()) ? "Turno actual" : "Libre"});
+                                nombreServicio, turnoActual.test(s) ? "Turno actual" : "Libre"});
                         paginas.actualizar();
                         aviso.setText(opciones.isEmpty() ? "No hay horarios libres para este día." : opciones.size()+" horarios disponibles");
                     } catch (Exception ex) { aviso.setText("No se pudieron consultar los horarios. Elegí otro día para reintentar."); }
@@ -131,7 +140,7 @@ public final class AgendaExtraccionDialog {
             anterior.setEnabled(lunes[0].isAfter(inicioHoy));
             for (int i=0;i<7;i++) {
                 LocalDate dia = lunes[0].plusDays(i);
-                boolean pasado = dia.isBefore(LocalDate.now()), atiende = servicio.habilitado(dia);
+                boolean pasado = dia.isBefore(LocalDate.now()), atiende = habilitado.test(dia);
                 JButton boton = new JButton("<html><center>"+dia.format(DIA)+"<br>"+(pasado?"Pasado":atiende?"Consultar":"Sin atención")+"</center></html>");
                 if (dia.equals(fecha[0])) EstiloHibrido.botonesPrimarios(boton); else EstiloHibrido.botonesSecundarios(boton);
                 boton.setEnabled(!pasado && atiende);
