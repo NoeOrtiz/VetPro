@@ -4,6 +4,9 @@ import java.math.BigDecimal;
 import java.util.List;
 import javax.persistence.EntityManager;
 import javax.persistence.TypedQuery;
+import javax.persistence.LockModeType;
+import veterinaria.entidad.Auditoria;
+import veterinaria.util.SesionUsuario;
 import veterinaria.entidad.CompraOrden;
 import veterinaria.entidad.CompraOrdenEstado;
 import veterinaria.entidad.CompraOrdenItem;
@@ -22,6 +25,7 @@ public class CompraOrdenDAO {
             em.getTransaction().begin();
             prepararParaPersistencia(em, orden);
             em.persist(orden); // cascada persiste items
+            registrarCambioEstado(em, orden, null, "Orden registrada");
             em.getTransaction().commit();
             return true;
         } catch (Exception e) {
@@ -38,8 +42,15 @@ public class CompraOrdenDAO {
         EntityManager em = getEntityManager();
         try {
             em.getTransaction().begin();
+            CompraOrden actual = em.find(CompraOrden.class, orden.getIdCompraOrden(), LockModeType.PESSIMISTIC_WRITE);
+            if (actual == null || actual.getEstado() != CompraOrdenEstado.BORRADOR) {
+                em.getTransaction().rollback();
+                return false;
+            }
+            CompraOrdenEstado anterior = actual.getEstado();
             prepararParaPersistencia(em, orden);
-            em.merge(orden);
+            CompraOrden actualizada = em.merge(orden);
+            registrarCambioEstado(em, actualizada, anterior, "Estado actualizado");
             em.getTransaction().commit();
             return true;
         } catch (Exception e) {
@@ -120,11 +131,14 @@ public class CompraOrdenDAO {
         EntityManager em = getEntityManager();
         try {
             em.getTransaction().begin();
-            CompraOrden o = em.find(CompraOrden.class, idCompraOrden);
-            if (o != null) {
-                o.setEstado(CompraOrdenEstado.ANULADA);
-                em.merge(o);
+            CompraOrden o = em.find(CompraOrden.class, idCompraOrden, LockModeType.PESSIMISTIC_WRITE);
+            if (o == null || o.getEstado() != CompraOrdenEstado.BORRADOR) {
+                em.getTransaction().rollback();
+                return false;
             }
+            CompraOrdenEstado anterior = o.getEstado();
+            o.setEstado(CompraOrdenEstado.ANULADA);
+            registrarCambioEstado(em, o, anterior, "Orden anulada");
             em.getTransaction().commit();
             return true;
         } catch (Exception e) {
@@ -135,6 +149,41 @@ public class CompraOrdenDAO {
         } finally {
             if (em != null) em.close();
         }
+    }
+
+    public List<Auditoria> historial(Integer idOrden) {
+        EntityManager em = getEntityManager();
+        try {
+            return em.createQuery("SELECT a FROM Auditoria a LEFT JOIN FETCH a.usuario "
+                    + "WHERE a.entidad = :entidad AND a.entidadId = :id AND a.accion = :accion "
+                    + "ORDER BY a.fechaHora DESC, a.idAuditoria DESC", Auditoria.class)
+                    .setParameter("entidad", "CompraOrden")
+                    .setParameter("id", idOrden.longValue())
+                    .setParameter("accion", "CAMBIAR_ESTADO")
+                    .getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
+    public static void registrarCambioEstado(EntityManager em, CompraOrden orden,
+            CompraOrdenEstado anterior, String descripcion) {
+        if (anterior == orden.getEstado()) return;
+        Auditoria evento = new Auditoria();
+        evento.setFechaHora(java.time.LocalDateTime.now());
+        var usuario = SesionUsuario.getInstancia().getUsuario();
+        if (usuario != null && usuario.getIdUsuario() != null) {
+            evento.setUsuario(em.getReference(veterinaria.entidad.Usuario.class, usuario.getIdUsuario()));
+        }
+        evento.setAccion("CAMBIAR_ESTADO");
+        evento.setEntidad("CompraOrden");
+        evento.setEntidadId(orden.getIdCompraOrden().longValue());
+        evento.setModulo("Órdenes de compra");
+        evento.setDescripcion(descripcion);
+        evento.setResultado("OK");
+        evento.setDatosAntes(anterior == null ? null : anterior.name());
+        evento.setDatosDespues(orden.getEstado().name());
+        em.persist(evento);
     }
 
     public boolean existeNumeroOrden(String numeroOrden, Integer idExcluida) {

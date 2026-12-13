@@ -63,10 +63,24 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private final JButton buscarProveedorOrden = new JButton("Buscar proveedor");
     private final JButton buscarProductoOrden = new JButton("Buscar producto");
     private final JButton imprimirOrden = new JButton("Imprimir orden");
+    private final JButton btnHistorial = new JButton("Historial");
     private final JButton guardarYConfirmar = new JButton("Guardar y confirmar");
     private final JTextField observaciones = new JTextField();
     private final JTextField costoUnitario = new JTextField();
-    private final JLabel estadoEditor = new JLabel(ESTADO_PENDIENTE);
+    private final JLabel estadoEditor = new JLabel(ESTADO_PENDIENTE) {
+        @Override
+        protected void paintComponent(java.awt.Graphics grafico) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) grafico.create();
+            try {
+                g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(colorEstado(getText(), true));
+                g.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
+            } finally {
+                g.dispose();
+            }
+            super.paintComponent(grafico);
+        }
+    };
     private final JLabel totalEditor = new JLabel();
     private final JLabel resumenEditor = new JLabel();
     private JPanel filaBusqueda;
@@ -160,6 +174,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         buscarProveedorOrden.addActionListener(e -> buscarEnCombo(jcbProveedor, "Buscar proveedor"));
         buscarProductoOrden.addActionListener(e -> buscarEnCombo(jcbProductoProducto, "Buscar producto del rubro"));
         imprimirOrden.addActionListener(e -> imprimirDetalleOrden());
+        btnHistorial.addActionListener(e -> abrirHistorial());
         guardarYConfirmar.addActionListener(e -> guardarOrden(true));
         jcbProductoProducto.addActionListener(e -> sugerirCostoUnitario());
 
@@ -199,8 +214,10 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 int row = tableOrdenPedido.rowAtPoint(e.getPoint());
                 if (row >= 0) {
+                    if (tableOrdenPedido.columnAtPoint(e.getPoint()) > 0) {
+                        tableOrdenPedido.setValueAt(Boolean.TRUE, row, 0);
+                    }
                     tableOrdenPedido.setRowSelectionInterval(row, row);
-                    onItemOrdenSeleccionado();
                 }
             }
         });
@@ -764,6 +781,72 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         imprimirTabla(modelo, "Órdenes de compra");
     }
 
+    private void abrirHistorial() {
+        if (ordenEnEdicion == null || ordenEnEdicion.getIdCompraOrden() == null) return;
+        List<veterinaria.entidad.Auditoria> cambios;
+        try {
+            cambios = ordenCtrl.historial(ordenEnEdicion.getIdCompraOrden());
+        } catch (RuntimeException ex) {
+            veterinaria.util.AppLog.error(FormOrdenesCompra.class, "No se pudo cargar el historial", ex);
+            JOptionPane.showMessageDialog(this, "No se pudo consultar el historial de la orden.");
+            return;
+        }
+
+        JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(this), "Historial de la orden",
+                java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        JPanel contenido = new JPanel(new MigLayout("insets 14 16, fillx, wrap 1, gapy 8", "[0:pref,grow,fill]"));
+        JLabel titulo = new JLabel("Orden " + ordenEnEdicion.getNumeroOrden());
+        EstiloHibrido.tituloPrincipal(titulo);
+        contenido.add(titulo);
+        if (ordenEnEdicion.getFechaPedido() != null) contenido.add(new JLabel(fmtFecha.format(ordenEnEdicion.getFechaPedido())));
+        JPanel tarjeta = new JPanel(new MigLayout("insets 12, fillx, wrap 1, gapy 8", "[0:pref,grow,fill]"));
+        tarjeta.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel seccion = new JLabel("Cambios de estado");
+        EstiloHibrido.titulos(seccion);
+        tarjeta.add(seccion);
+
+        if (cambios.isEmpty()) {
+            tarjeta.add(new JLabel("Esta orden todavía no tiene cambios de estado registrados."));
+        } else {
+            var formato = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+            for (var cambio : cambios) {
+                String fecha = cambio.getFechaHora() == null ? "—" : cambio.getFechaHora().format(formato);
+                String estado = textoEstado(CompraOrdenEstado.valueOf(cambio.getDatosDespues()));
+                var usuario = cambio.getUsuario();
+                String operador = usuario == null ? "Sin usuario registrado" : usuario.getNombreUsuario();
+                JTextArea evento = FormProducto.textoFichaProducto(fecha + " — " + estado + " — " + operador);
+                evento.setForeground(colorEstado(estado, false));
+                tarjeta.add(evento, "growx, wmin 0");
+                if (cambio.getDescripcion() != null && !cambio.getDescripcion().isBlank()) {
+                    tarjeta.add(FormProducto.textoFichaProducto(cambio.getDescripcion()), "growx, gapbottom 4");
+                }
+            }
+        }
+        contenido.add(tarjeta, "growx");
+
+        JPanel cuerpo = new JPanel(new BorderLayout());
+        cuerpo.add(contenido, BorderLayout.NORTH);
+        JScrollPane ventana = new JScrollPane(cuerpo);
+        ventana.setBorder(BorderFactory.createEmptyBorder());
+        ventana.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        JButton cerrar = new JButton("Cerrar");
+        EstiloHibrido.botonesPrimarios(cerrar);
+        EstiloHibrido.alturaAcciones(cerrar);
+        cerrar.addActionListener(e -> dialogo.dispose());
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.add(cerrar);
+        dialogo.add(ventana, BorderLayout.CENTER);
+        dialogo.add(acciones, BorderLayout.SOUTH);
+        dialogo.getRootPane().setDefaultButton(cerrar);
+        var area = EstiloHibrido.areaUtilDialogo(dialogo);
+        dialogo.pack();
+        dialogo.setSize(Math.min(area.width - 32, com.formdev.flatlaf.util.UIScale.scale(620)),
+                Math.min(area.height - 40, Math.max(230, dialogo.getHeight())));
+        EstiloHibrido.centrarDialogo(dialogo);
+        dialogo.setVisible(true);
+    }
+
     private void imprimirDetalleOrden() {
         if (ordenEnEdicion == null || ordenEnEdicion.getIdCompraOrden() == null || modoEdicion) return;
         var modelo = new DefaultTableModel(new String[]{"Código", "Producto", "Cantidad", "Costo unitario", "Subtotal"}, 0);
@@ -884,7 +967,9 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         observaciones.setEditable(enabled);
         buscarProveedorOrden.setEnabled(enabled);
         buscarProductoOrden.setEnabled(enabled);
-        imprimirOrden.setEnabled(!enabled && ordenEnEdicion != null && ordenEnEdicion.getIdCompraOrden() != null);
+        boolean guardada = ordenEnEdicion != null && ordenEnEdicion.getIdCompraOrden() != null;
+        imprimirOrden.setEnabled(!enabled && guardada);
+        btnHistorial.setEnabled(guardada);
         costoUnitario.setEnabled(enabled);
         btnLimpiarOrden.setEnabled(enabled);
         btnAgregarProducto.setEnabled(enabled);
@@ -1152,7 +1237,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         txtBusquedaOrdenCompra.putClientProperty("JTextField.placeholderText", "Número de orden, proveedor o CUIT");
         btnNuevaOrdenCompra.setText("Nueva orden de compra");
         btnEliminarOrdenPedido.setText("Anular");
-        btnGuardarOrden.setText("Guardar pendiente");
+        btnGuardarOrden.setText("Guardar");
         btnLimpiarOrden.setText("Limpiar campos");
         btnAgregarProducto.setText("Agregar");
         btnQuitarProducto.setText("Quitar");
@@ -1177,6 +1262,8 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         EstiloHibrido.estilizarAccionOperacion(buscarProveedorOrden, "buscar.svg");
         EstiloHibrido.estilizarAccionOperacion(buscarProductoOrden, "buscar.svg");
         EstiloHibrido.estilizarAccionOperacion(imprimirOrden, "imprimir_recibo.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnHistorial, "movimientos_stock.svg");
+        EstiloHibrido.alturaAcciones(btnHistorial);
         configurarListadoOrdenes();
         configurarEditorOrden();
 
@@ -1302,11 +1389,11 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         datos.add(campoOrden("N.º de orden", txtNumeroOrden), "growx");
         jdcFechaPedido.setDateFormatString("dd/MM/yyyy");
         datos.add(campoOrden("Fecha del pedido: *", jdcFechaPedido), "growx");
-        estadoEditor.setOpaque(true);
+        estadoEditor.setOpaque(false);
         actualizarEstadoEditor(ESTADO_PENDIENTE);
         estadoEditor.setFont(estadoEditor.getFont().deriveFont(java.awt.Font.BOLD));
         estadoEditor.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-        datos.add(estadoEditor, "growx");
+        datos.add(estadoEditor, "w pref!, alignx left, aligny center");
         datos.add(campoOrden("Proveedor: *", conBusqueda(jcbProveedor, buscarProveedorOrden)), "span 2, growx");
         ((javax.swing.text.AbstractDocument) observaciones.getDocument()).setDocumentFilter(new javax.swing.text.DocumentFilter() {
             @Override public void replace(FilterBypass fb, int offset, int length, String texto,
@@ -1340,7 +1427,30 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         opcionesLinea.add(lineas, BorderLayout.CENTER);
         productos.add(opcionesLinea, "span 3, growx");
         EstiloHibrido.tablaClientes(tableOrdenPedido, -1);
-        tableOrdenPedido.getColumnModel().getColumn(0).setCellRenderer(new TableGradientCheckBoxRenderer());
+        tableOrdenPedido.setMinimumSize(null);
+        tableOrdenPedido.setPreferredSize(null);
+        if (tableOrdenPedido instanceof veterinaria.vista.table.AutoTable tabla) {
+            tabla.setAjustarAnchoAutomaticamente(false);
+            tabla.setAjustarAlturaAutomaticamente(false);
+            tabla.setIgnorarActualizacionesCheckbox(true);
+        }
+        var columnasItems = tableOrdenPedido.getColumnModel();
+        columnasItems.getColumn(0).setCellRenderer(new TableGradientCheckBoxRenderer());
+        for (int i = 1; i < columnasItems.getColumnCount(); i++) {
+            columnasItems.getColumn(i).setCellRenderer(new TableGradientCell(0) {
+                @Override public java.awt.Component getTableCellRendererComponent(JTable tabla, Object valor,
+                        boolean seleccionada, boolean foco, int fila, int columna) {
+                    int modelo = tabla.convertColumnIndexToModel(columna);
+                    Object texto = valor != null && (modelo == 4 || modelo == 5)
+                            ? moneda.format(parseBigDecimalSafe(valor)) : valor;
+                    return super.getTableCellRendererComponent(tabla, texto, seleccionada, foco, fila, columna);
+                }
+            });
+        }
+        new veterinaria.util.ManejoTablas().asegurarSeleccionUnica(tableOrdenPedido);
+        tableOrdenPedido.getModel().addTableModelListener(e -> {
+            if (e.getColumn() == 0) tableOrdenPedido.repaint();
+        });
         scroll4.setPreferredSize(new Dimension(0, 125));
         scroll4.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         productos.add(EstiloHibrido.tablaRedondeada(scroll4), "span 3, growx");
@@ -1353,6 +1463,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         cuerpo.add(datos, "growx");
         cuerpo.add(productos, "growx");
         JPanel pie = EstiloHibrido.filaAcciones();
+        pie.add(btnHistorial);
         pie.add(imprimirOrden);
         pie.add(btnLimpiarOrden);
         pie.add(btnCancelarOrden);

@@ -41,6 +41,10 @@ public class CompraOrdenControlador {
         return dao.buscarTodos("", estado, true);
     }
 
+    public List<veterinaria.entidad.Auditoria> historial(Integer id) {
+        return dao.historial(id);
+    }
+
     public boolean anular(Integer id) {
         try {
             return dao.anular(id);

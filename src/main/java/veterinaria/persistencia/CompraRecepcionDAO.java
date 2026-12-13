@@ -139,8 +139,9 @@ public class CompraRecepcionDAO {
                     }
 
                     if (!completa && o.getEstado() == CompraOrdenEstado.CERRADA) {
+                        CompraOrdenEstado anterior = o.getEstado();
                         o.setEstado(CompraOrdenEstado.CONFIRMADA);
-                        em.merge(o);
+                        CompraOrdenDAO.registrarCambioEstado(em, o, anterior, "Orden reabierta por anulación de recepción");
                     }
                 }
             }
@@ -280,8 +281,9 @@ public class CompraRecepcionDAO {
             }
 
             if (completa) {
+                CompraOrdenEstado anterior = orden.getEstado();
                 orden.setEstado(CompraOrdenEstado.CERRADA);
-                em.merge(orden);
+                CompraOrdenDAO.registrarCambioEstado(em, orden, anterior, "Recepción completa");
             }
 
             em.getTransaction().commit();

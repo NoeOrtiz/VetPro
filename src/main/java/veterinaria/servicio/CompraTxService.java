@@ -6,6 +6,7 @@ import java.util.List;
 import javax.persistence.EntityManager;
 import veterinaria.entidad.CompraOrden;
 import veterinaria.entidad.CompraOrdenEstado;
+import veterinaria.persistencia.CompraOrdenDAO;
 import veterinaria.entidad.CompraOrdenItem;
 import veterinaria.entidad.CompraRecepcion;
 import veterinaria.entidad.CompraRecepcionEstado;
@@ -55,6 +56,7 @@ public class CompraTxService {
                 orden.getItems().add(item);
             }
 
+            CompraOrdenDAO.registrarCambioEstado(em, orden, null, "Orden registrada");
             return orden;
         });
     }
@@ -127,8 +129,9 @@ public class CompraTxService {
                 throw new IllegalArgumentException("La recepción no tiene ítems válidos (cantidad > 0).");
             }
 
+            CompraOrdenEstado anterior = ordenDb.getEstado();
             ordenDb.setEstado(CompraOrdenEstado.CERRADA);
-            em.merge(ordenDb);
+            CompraOrdenDAO.registrarCambioEstado(em, ordenDb, anterior, "Recepción completa");
 
             return recep;
         });
