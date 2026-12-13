@@ -33,6 +33,8 @@ public class CompraRecepcionControlador {
         return dao.sumarRecibidoPorOrden(idCompraOrden);
     }
 
+    public String nombreReceptor(Long id) { return dao.nombreReceptor(id); }
+
     public boolean anular(Long idCompraRecepcion, Usuario usuario, String motivo) {
         try {
             return dao.anular(idCompraRecepcion, usuario, motivo);

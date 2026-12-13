@@ -1,749 +1,499 @@
 package veterinaria.vista;
 
-import veterinaria.util.ui.TableLayoutSupport;
-import veterinaria.util.ui.EstiloHibrido;
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.border.TitledBorder;
-import javax.swing.event.ListSelectionEvent;
-import javax.swing.event.ListSelectionListener;
+import java.awt.*;
+import java.awt.event.*;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.List;
+import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableColumn;
+import net.miginfocom.swing.MigLayout;
 import veterinaria.controlador.CompraOrdenControlador;
 import veterinaria.controlador.CompraRecepcionControlador;
-import veterinaria.entidad.CompraOrden;
-import veterinaria.entidad.CompraOrdenItem;
-import veterinaria.entidad.CompraRecepcion;
-import veterinaria.entidad.CompraRecepcionEstado;
-import veterinaria.entidad.CompraRecepcionItem;
-import veterinaria.entidad.Producto;
-import veterinaria.entidad.Usuario;
+import veterinaria.entidad.*;
 import veterinaria.util.PermisoUI;
+import veterinaria.util.PaginacionTablas;
 import veterinaria.util.SesionUsuario;
+import veterinaria.util.ui.EstiloHibrido;
 import veterinaria.vista.application.Application;
 import veterinaria.vista.componentes.AnularRecepcionDialog;
-
+import veterinaria.vista.table.TableGradientCell;
 import veterinaria.reportes.core.ReporteRequest;
-import veterinaria.reportes.core.ReporteService;
 import veterinaria.reportes.core.ReporteTipo;
+import veterinaria.reportes.pdf.ReporteEjecutor;
 
-public class FormRecibirPedido extends javax.swing.JPanel {
-
-    // --- Controladores ---
+public class FormRecibirPedido extends JPanel {
     private final CompraOrdenControlador ordenCtrl = new CompraOrdenControlador();
     private final CompraRecepcionControlador recepCtrl = new CompraRecepcionControlador();
-
-    // --- Modelos ---
-    private DefaultTableModel modelOrdenes;
-    private DefaultTableModel modelPendientes;
-    private DefaultTableModel modelRecepciones;
-    private DefaultTableModel modelRecepcionDetalle;
-
-    // --- Selección / cache ---
-    private Integer idOrdenSeleccionada = null;
-    private CompraOrden ordenSeleccionada = null;
-
-    private Long idRecepcionSeleccionada = null;
-    private final Map<Long, CompraRecepcion> recepcionesById = new HashMap<>();
+    private final NumberFormat moneda = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-AR"));
+    private final SimpleDateFormat fecha = new SimpleDateFormat("dd/MM/yyyy");
+    private final SimpleDateFormat fechaHora = new SimpleDateFormat("dd/MM/yyyy HH:mm");
+    private final CardLayout tarjetas = new CardLayout();
+    private final JPanel vistas = new JPanel(tarjetas);
+    private final JComboBox<String> filtroEstado = new JComboBox<>(new String[]{"Para recibir", "Recepción parcial", "Cerradas", "Todas"});
+    private final JButton recibir = new JButton("Recibir pedido");
+    private final JButton historial = new JButton("Historial");
+    private final JButton todo = new JButton("Cargar todo lo pendiente");
+    private final JButton usarCosto = new JButton("Usar costo de la orden");
+    private final JLabel resumen = new JLabel();
+    private final JLabel datosOrden = new JLabel();
+    private final JLabel datosHistorial = new JLabel();
+    private DefaultTableModel modelOrdenes, modelPendientes, modelRecepciones;
+    private PaginacionTablas paginasOrdenes, paginasPendientes, paginasHistorial;
+    private CompraOrden ordenSeleccionada;
+    private boolean permisoGuardar, permisoAnular, permisoImprimir;
+    private boolean cargando;
+    private String remitoBorrador = "", facturaBorrador = "";
 
     public FormRecibirPedido() {
         initComponents();
-        jspOrdenesConfirmadas.setBorder(new TitledBorder("Órdenes para recepcionar"));
-        jspPendientePorProducto.setBorder(new TitledBorder("Pendiente por producto"));
-        jspHistorialDeRecepciones.setBorder(new TitledBorder("Historial de recepciones"));
-        jspDetalleRecepcion.setBorder(new TitledBorder("Detalle de recepción"));
-
-        PermisoUI.aplicar(this);
-
         configurarTablas();
         configurarPresentacion();
+        PermisoUI.aplicar(this);
+        permisoGuardar = btnRegistrarRecepcion.isEnabled();
+        permisoAnular = btnAnular.isVisible();
+        var sesion = Application.getSesionUsuario();
+        permisoImprimir = sesion == null || sesion.getUsuario() == null || sesion.puede("FormRecibirPedido.IMPRIMIR");
         initListeners();
-        cargarOrdenesConfirmadas();
+        cargarOrdenes();
     }
 
-    // =========================
-    //  Inicialización UI/Lógica
-    // =========================
+    private static DefaultTableModel lectura(String... columnas) {
+        return new DefaultTableModel(columnas, 0) {
+            @Override public boolean isCellEditable(int f, int c) { return false; }
+        };
+    }
+
     private void configurarTablas() {
-        // Órdenes confirmadas
-        modelOrdenes = new DefaultTableModel(new Object[]{"ID", "Nro", "Fecha", "Proveedor", "Estado"}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int col) {
-                return false;
-            }
+        modelOrdenes = lectura("ID", "N.º de orden", "Fecha", "Proveedor", "CUIT", "Estado");
+        modelPendientes = new DefaultTableModel(new String[]{"ID", "Código", "Producto", "Unidad", "Pedido", "Recibido", "Pendiente", "Recibir ahora", "Costo orden", "Costo entrega"}, 0) {
+            @Override public boolean isCellEditable(int f, int c) { return permisoGuardar && (c == 7 || c == 9); }
         };
+        modelRecepciones = lectura("ID", "Fecha", "Remito", "Factura", "Estado");
         tableOrdenesConfirmadas.setModel(modelOrdenes);
-        tableOrdenesConfirmadas.setRowHeight(24);
-        ocultarColumna(tableOrdenesConfirmadas, 0);
-
-        // Pendientes
-        modelPendientes = new DefaultTableModel(new Object[]{
-            "IDProd", "Categoría", "Producto", "Pedida", "Recibida", "Pendiente", "Recibir ahora"
-        }, 0) {
-            @Override
-            public boolean isCellEditable(int row, int col) {
-                return col == 6;
-            }
-
-            @Override
-            public Class<?> getColumnClass(int columnIndex) {
-                if (columnIndex == 3 || columnIndex == 4 || columnIndex == 5 || columnIndex == 6) {
-                    return Integer.class;
-                }
-                return String.class;
-            }
-        };
         tablePendientePorProducto.setModel(modelPendientes);
-        tablePendientePorProducto.setRowHeight(24);
-        ocultarColumna(tablePendientePorProducto, 0);
-
-        // Historial
-        modelRecepciones = new DefaultTableModel(new Object[]{"ID", "Fecha", "Remito", "Factura", "Estado"}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int col) {
-                return false;
-            }
-        };
         tableHistorialDeRecepciones.setModel(modelRecepciones);
-        tableHistorialDeRecepciones.setRowHeight(22);
-        ocultarColumna(tableHistorialDeRecepciones, 0);
-
-        // Detalle
-        modelRecepcionDetalle = new DefaultTableModel(new Object[]{"Categoría", "Producto", "Cantidad", "Costo Unit."}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int col) {
-                return false;
-            }
-
-            @Override
-            public Class<?> getColumnClass(int columnIndex) {
-                if (columnIndex == 2) {
-                    return Integer.class;
-                }
-                return String.class;
-            }
-        };
-        tableDetalleRecepcion.setModel(modelRecepcionDetalle);
-        tableDetalleRecepcion.setRowHeight(22);
-
-        // Estado inicial
-        btnVer.setEnabled(false);
-        btnAnular.setEnabled(false);
-        btnRegistrarRecepcion.setEnabled(false);
+        prepararTabla(tableOrdenesConfirmadas, new int[]{0, 110, 100, 330, 140, 150}, true);
+        prepararTabla(tablePendientePorProducto, new int[]{0, 65, 220, 78, 65, 70, 75, 100, 105, 110}, true);
+        prepararTabla(tableHistorialDeRecepciones, new int[]{0, 180, 180, 180, 140}, true);
+        tablePendientePorProducto.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
     }
 
-    private void ocultarColumna(JTable table, int colIdx) {
-        try {
-            TableColumn col = table.getColumnModel().getColumn(colIdx);
+    private void prepararTabla(JTable tabla, int[] anchos, boolean ocultarId) {
+        if (tabla instanceof veterinaria.vista.table.AutoTable auto) {
+            auto.setAjustarAnchoAutomaticamente(false);
+            auto.setAjustarAlturaAutomaticamente(false);
+        }
+        tabla.setMinimumSize(null);
+        tabla.setPreferredSize(null);
+        tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabla.setRowSelectionAllowed(true);
+        tabla.setColumnSelectionAllowed(false);
+        tabla.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        EstiloHibrido.tablaClientes(tabla, -1);
+        for (int i = 0; i < anchos.length; i++) {
+            var col = tabla.getColumnModel().getColumn(i);
+            col.setCellRenderer(new TableGradientCell(-1) {
+                @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean foco, int f, int c) {
+                    Object valor = v instanceof BigDecimal n ? moneda.format(n) : v;
+                    return super.getTableCellRendererComponent(t, valor, s, foco, f, c);
+                }
+            });
+            col.setPreferredWidth(anchos[i]);
             col.setMinWidth(0);
-            col.setMaxWidth(0);
-            col.setPreferredWidth(0);
-        } catch (Exception ex) {
-            // ignore
         }
+        if (ocultarId) tabla.removeColumn(tabla.getColumnModel().getColumn(0));
     }
 
-    private void initListeners() {
-        btnBuscar.addActionListener(e -> cargarOrdenesConfirmadas());
-
-        tableOrdenesConfirmadas.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
-            @Override
-            public void valueChanged(ListSelectionEvent e) {
-                if (e.getValueIsAdjusting()) {
-                    return;
-                }
-                onOrdenSeleccionada();
-            }
-        });
-
-        tableOrdenesConfirmadas.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                int r = tableOrdenesConfirmadas.rowAtPoint(e.getPoint());
-                if (r >= 0) {
-                    tableOrdenesConfirmadas.setRowSelectionInterval(r, r);
-                }
-            }
-        });
-
-        tableHistorialDeRecepciones.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
-            @Override
-            public void valueChanged(ListSelectionEvent e) {
-                if (e.getValueIsAdjusting()) {
-                    return;
-                }
-                onRecepcionSeleccionada();
-            }
-        });
-
-        tableHistorialDeRecepciones.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                int r = tableHistorialDeRecepciones.rowAtPoint(e.getPoint());
-                if (r >= 0) {
-                    tableHistorialDeRecepciones.setRowSelectionInterval(r, r);
-                }
-            }
-        });
-
-        modelPendientes.addTableModelListener(e -> validarExcesoEnPendientes());
-
-        btnRegistrarRecepcion.addActionListener(e -> registrarRecepcion());
-        btnVer.addActionListener(e -> verRecepcionSeleccionada());
-        btnAnular.addActionListener(e -> anularRecepcionSeleccionada());
+    private JPanel pantalla(String titulo) {
+        JPanel p = new JPanel(new BorderLayout(0, 10));
+        JLabel l = new JLabel(titulo);
+        EstiloHibrido.tituloPrincipal(l);
+        p.add(l, BorderLayout.NORTH);
+        return p;
     }
 
-    // =========================
-    //  Lógica (portada del form viejo)
-    // =========================
-    private void cargarOrdenesConfirmadas() {
-        // limpiar
-        modelOrdenes.setRowCount(0);
-        modelPendientes.setRowCount(0);
-        modelRecepciones.setRowCount(0);
-        modelRecepcionDetalle.setRowCount(0);
-        recepcionesById.clear();
-        idRecepcionSeleccionada = null;
-        btnVer.setEnabled(false);
-        btnAnular.setEnabled(false);
-        btnRegistrarRecepcion.setEnabled(false);
-
-        ordenSeleccionada = null;
-        idOrdenSeleccionada = null;
-
-        String filtro = (txtBusqueda == null) ? null : txtBusqueda.getText();
-
-        var ordenes = ordenCtrl.buscarRecepcionables(filtro);
-        if (ordenes != null) {
-            for (CompraOrden o : ordenes) {
-                modelOrdenes.addRow(new Object[]{
-                    o.getIdCompraOrden(),
-                    o.getNumeroOrden(),
-                    o.getFechaPedido(),
-                    (o.getProveedor() != null ? o.getProveedor().getRazonSocial() : ""),
-                    (o.getEstado() != null ? o.getEstado().etiqueta() : "")
-                });
-            }
-        }
-    }
-
-    private void onOrdenSeleccionada() {
-        int row = tableOrdenesConfirmadas.getSelectedRow();
-        if (row < 0) {
-            return;
-        }
-
-        Integer id = (Integer) modelOrdenes.getValueAt(row, 0);
-        if (id == null) {
-            return;
-        }
-
-        CompraOrden o = ordenCtrl.buscarPorId(id);
-        if (o == null) {
-            return;
-        }
-
-        if (o.getEstado() == null || !o.getEstado().admiteRecepcion()) {
-            JOptionPane.showMessageDialog(this, "La orden debe estar disponible para recepción.", "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        idOrdenSeleccionada = id;
-        ordenSeleccionada = o;
-
-        cargarPendientesDeOrden(o);
-        cargarHistorialRecepciones(id);
-        validarExcesoEnPendientes();
-
-        btnRegistrarRecepcion.setEnabled(modelPendientes.getRowCount() > 0 && isPendientesValidos());
-    }
-
-    private void cargarPendientesDeOrden(CompraOrden orden) {
-        modelPendientes.setRowCount(0);
-
-        Map<Integer, Integer> recibido = recepCtrl.sumarRecibidoPorOrden(orden.getIdCompraOrden());
-        if (recibido == null) {
-            recibido = new HashMap<>();
-        }
-
-        for (CompraOrdenItem oi : orden.getItems()) {
-            if (oi == null || oi.getProducto() == null) {
-                continue;
-            }
-
-            Producto p = oi.getProducto();
-            int pedida = (oi.getCantidad() == null) ? 0 : oi.getCantidad();
-            int rec = recibido.getOrDefault(p.getIdProducto(), 0);
-            int pend = pedida - rec;
-            if (pend < 0) {
-                pend = 0;
-            }
-
-            modelPendientes.addRow(new Object[]{
-                p.getIdProducto(),
-                (p.getRubro() != null ? p.getRubro() : ""),
-                safe(p.getNombre()),
-                pedida,
-                rec,
-                pend,
-                0
-            });
-        }
-    }
-
-    private void registrarRecepcion() {
-        if (ordenSeleccionada == null || idOrdenSeleccionada == null) {
-            JOptionPane.showMessageDialog(this, "Seleccione una orden.", "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        // Validar cantidades "recibir ahora"
-        boolean tieneAlgo = false;
-        for (int i = 0; i < modelPendientes.getRowCount(); i++) {
-            Integer pend = (Integer) modelPendientes.getValueAt(i, 5);
-            Integer recAhora = parseInt(modelPendientes.getValueAt(i, 6));
-            if (recAhora != null && recAhora > 0) {
-                tieneAlgo = true;
-                if (pend != null && recAhora > pend) {
-                    JOptionPane.showMessageDialog(this,
-                            "La cantidad a recibir no puede superar lo pendiente. Si llegó mercadería de más, apartá el excedente para devolver al proveedor. Producto: " + modelPendientes.getValueAt(i, 2),
-                            "Validación",
-                            JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
-            }
-        }
-
-        if (!tieneAlgo) {
-            JOptionPane.showMessageDialog(this, "Ingrese al menos una cantidad en 'Recibir ahora'.", "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        // El nuevo diseño no tiene campos visibles para remito/factura, así que los pedimos al registrar.
-        String remito = JOptionPane.showInputDialog(this, "N° Remito (opcional):", "Remito", JOptionPane.QUESTION_MESSAGE);
-        if (remito == null) {
-            return;
-        }
-        String factura = JOptionPane.showInputDialog(this, "N° Factura (opcional):", "Factura", JOptionPane.QUESTION_MESSAGE);
-        if (factura == null) {
-            return;
-        }
-
-        int r = JOptionPane.showConfirmDialog(
-                this,
-                "Se registrará la recepción y se actualizará el stock. ¿Confirmar?",
-                "Confirmar recepción",
-                JOptionPane.YES_NO_OPTION
-        );
-        if (r != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        CompraRecepcion rec = new CompraRecepcion();
-        rec.setFecha(new Date());
-        rec.setOrden(ordenSeleccionada);
-        rec.setNumeroRemito(remito);
-        rec.setNumeroFactura(factura);
-
-        for (int i = 0; i < modelPendientes.getRowCount(); i++) {
-            Integer recAhora = parseInt(modelPendientes.getValueAt(i, 6));
-            if (recAhora != null && recAhora > 0) {
-                Integer idProd = (Integer) modelPendientes.getValueAt(i, 0);
-                CompraRecepcionItem it = new CompraRecepcionItem();
-                Producto p = new Producto();
-                p.setIdProducto(idProd);
-                it.setProducto(p);
-                it.setCantidadRecibida(recAhora);
-                rec.getItems().add(it);
-            }
-        }
-
-        Usuario usuario = getUsuarioSesion();
-
-        boolean ok = recepCtrl.crear(rec, usuario);
-        if (!ok) {
-            JOptionPane.showMessageDialog(this, "No se pudo registrar la recepción. Revise logs.", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        JOptionPane.showMessageDialog(this, "Recepción registrada correctamente.", "OK", JOptionPane.INFORMATION_MESSAGE);
-
-        Integer keepId = idOrdenSeleccionada;
-        cargarOrdenesConfirmadas();
-        if (keepId != null) {
-            seleccionarOrdenEnTabla(keepId);
-        }
-    }
-
-    private void cargarHistorialRecepciones(Integer idCompraOrden) {
-        modelRecepciones.setRowCount(0);
-        modelRecepcionDetalle.setRowCount(0);
-        recepcionesById.clear();
-
-        if (idCompraOrden == null) {
-            return;
-        }
-
-        var receps = recepCtrl.buscarPorOrden(idCompraOrden);
-        if (receps == null) {
-            return;
-        }
-
-        for (CompraRecepcion r : receps) {
-            Long id = r.getIdCompraRecepcion();
-            recepcionesById.put(id, r);
-            modelRecepciones.addRow(new Object[]{
-                id,
-                r.getFecha(),
-                safe(r.getNumeroRemito()),
-                safe(r.getNumeroFactura()),
-                (r.getEstado() != null ? r.getEstado().name() : "")
-            });
-        }
-
-        if (modelRecepciones.getRowCount() > 0) {
-            tableHistorialDeRecepciones.setRowSelectionInterval(0, 0);
-        }
-    }
-
-    private void onRecepcionSeleccionada() {
-        int row = tableHistorialDeRecepciones.getSelectedRow();
-        if (row < 0) {
-            return;
-        }
-
-        Object idObj = modelRecepciones.getValueAt(row, 0);
-        if (idObj == null) {
-            return;
-        }
-
-        Long id = (idObj instanceof Long) ? (Long) idObj : Long.valueOf(idObj.toString());
-        idRecepcionSeleccionada = id;
-        CompraRecepcion r = recepcionesById.get(id);
-        if (r == null) {
-            r = recepCtrl.buscarPorId(id);
-        }
-        if (r == null) {
-            return;
-        }
-
-        btnVer.setEnabled(true);
-        boolean puedeAnular = (r.getEstado() == null) || (r.getEstado() == CompraRecepcionEstado.CONFIRMADA);
-        btnAnular.setEnabled(puedeAnular);
-
-        modelRecepcionDetalle.setRowCount(0);
-        if (r.getItems() == null) {
-            return;
-        }
-
-        for (CompraRecepcionItem it : r.getItems()) {
-            String cat = "";
-            String prod = "";
-            if (it.getProducto() != null) {
-                prod = safe(it.getProducto().getNombre());
-                if (it.getProducto().getRubro() != null) {
-                    cat = safe(it.getProducto().getRubro());
-                }
-            }
-            modelRecepcionDetalle.addRow(new Object[]{
-                cat,
-                prod,
-                it.getCantidadRecibida(),
-                (it.getPrecioCostoUnitario() != null ? it.getPrecioCostoUnitario().toString() : "")
-            });
-        }
-    }
-
-    private void verRecepcionSeleccionada() {
-        if (idRecepcionSeleccionada == null) {
-            JOptionPane.showMessageDialog(this, "Seleccione una recepción del historial.", "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        CompraRecepcion r = recepCtrl.buscarPorId(idRecepcionSeleccionada);
-        if (r == null) {
-            JOptionPane.showMessageDialog(this, "No se pudo cargar la recepción.", "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        mostrarDialogoRecepcion(r);
-    }
-
-    private void anularRecepcionSeleccionada() {
-        if (idRecepcionSeleccionada == null) {
-            JOptionPane.showMessageDialog(this, "Seleccione una recepción del historial.", "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        CompraRecepcion r = recepCtrl.buscarPorId(idRecepcionSeleccionada);
-        if (r == null) {
-            JOptionPane.showMessageDialog(this, "No se pudo cargar la recepción.", "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        if (r.getEstado() == CompraRecepcionEstado.ANULADA) {
-            JOptionPane.showMessageDialog(this, "La recepción ya está ANULADA.", "Aviso", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-
-        String info = "Recepción ID: " + r.getIdCompraRecepcion()
-                + " | OC: " + (r.getOrden() != null ? safe(r.getOrden().getNumeroOrden()) : "")
-                + " | Remito: " + safe(r.getNumeroRemito());
-        String usuarioLinea = "Usuario: " + safe(SesionUsuario.getInstancia().getNombreApellido());
-        String motivo = AnularRecepcionDialog.pedirMotivo(
-                javax.swing.SwingUtilities.getWindowAncestor(this),
-                info,
-                usuarioLinea
-        );
-        if (motivo == null) {
-            return;
-        }
-        if (motivo.trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Debe indicar el motivo de anulación.", "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        int c = JOptionPane.showConfirmDialog(
-                this,
-                "Se ANULARÁ la recepción y se revertirá el stock (movimiento inverso).\n\nMotivo: " + motivo + "\n\n¿Confirmar?",
-                "Anular recepción",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE
-        );
-        if (c != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        Usuario usuario = getUsuarioSesion();
-
-        boolean ok = recepCtrl.anular(idRecepcionSeleccionada, usuario, motivo);
-        if (!ok) {
-            JOptionPane.showMessageDialog(this, "No se pudo anular la recepción. Revise logs.", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        JOptionPane.showMessageDialog(this, "Recepción anulada correctamente.", "OK", JOptionPane.INFORMATION_MESSAGE);
-
-        Integer keepOrden = idOrdenSeleccionada;
-        cargarOrdenesConfirmadas();
-        if (keepOrden != null) {
-            seleccionarOrdenEnTabla(keepOrden);
-        }
-    }
-
-    private void mostrarDialogoRecepcion(CompraRecepcion r) {
-        JDialog d = new JDialog(javax.swing.SwingUtilities.getWindowAncestor(this), "Recepción de Compra", JDialog.ModalityType.APPLICATION_MODAL);
-        d.setLayout(new BorderLayout(10, 10));
-
-        String prov = "";
-        String oc = "";
-        if (r.getOrden() != null) {
-            oc = safe(r.getOrden().getNumeroOrden());
-            if (r.getOrden().getProveedor() != null) {
-                prov = safe(r.getOrden().getProveedor().getRazonSocial());
-            }
-        }
-
-        String texto = String.format(
-                "Recepción ID: %s | Estado: %s | OC: %s | Proveedor: %s | Remito: %s | Factura: %s",
-                r.getIdCompraRecepcion(),
-                r.getEstado() != null ? r.getEstado().name() : "",
-                oc,
-                prov,
-                safe(r.getNumeroRemito()),
-                safe(r.getNumeroFactura())
-        );
-
-        JLabel head = new JLabel(texto);
-        head.setBorder(new TitledBorder("Comprobante"));
-        JPanel pnHead = new JPanel(new BorderLayout(5, 5));
-        pnHead.add(head, BorderLayout.NORTH);
-
-        if (r.getEstado() == CompraRecepcionEstado.ANULADA) {
-            String mot = safe(r.getMotivoAnulacion());
-            String fa = (r.getFechaAnulacion() != null) ? new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(r.getFechaAnulacion()) : "";
-            String anulador = "";
-            if (r.getUsuarioAnulacion() != null) {
-                if (r.getUsuarioAnulacion().getPersona() != null) {
-                    anulador = safe(r.getUsuarioAnulacion().getPersona().getNombre()) + " " + safe(r.getUsuarioAnulacion().getPersona().getApellido());
-                    anulador = anulador.trim();
-                }
-                if (anulador.isBlank()) {
-                    anulador = safe(r.getUsuarioAnulacion().getNombreUsuario());
-                }
-            }
-
-            String extra = (fa.isBlank() ? "" : (" | Fecha: " + fa))
-                    + (anulador.isBlank() ? "" : (" | Usuario: " + anulador));
-            JLabel lmot = new JLabel("Motivo anulación: " + mot + extra);
-            lmot.setBorder(new TitledBorder("Anulación"));
-            pnHead.add(lmot, BorderLayout.CENTER);
-        }
-
-        d.add(pnHead, BorderLayout.NORTH);
-
-        DefaultTableModel m = new DefaultTableModel(new Object[]{"Categoría", "Producto", "Cantidad", "Costo Unit."}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int col) {
-                return false;
-            }
-
-            @Override
-            public Class<?> getColumnClass(int columnIndex) {
-                return (columnIndex == 2) ? Integer.class : String.class;
-            }
-        };
-        JTable t = new JTable(m);
-        t.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
-        TableLayoutSupport.prepare(t);
-        t.setRowHeight(22);
-
-        if (r.getItems() != null) {
-            for (CompraRecepcionItem it : r.getItems()) {
-                String cat = "";
-                String prodN = "";
-                if (it.getProducto() != null) {
-                    Producto p = it.getProducto();
-                    prodN = safe(p.getNombre());
-                    if (p.getRubro() != null) {
-                        cat = safe(p.getRubro());
-                    }
-                }
-                m.addRow(new Object[]{cat, prodN, it.getCantidadRecibida(), (it.getPrecioCostoUnitario() != null ? it.getPrecioCostoUnitario().toString() : "")});
-            }
-        }
-
-        d.add(new JScrollPane(t), BorderLayout.CENTER);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton btnPdf = new JButton("Generar PDF");
-        JButton btnCerrar = new JButton("Cerrar");
-        actions.add(btnPdf);
-        actions.add(btnCerrar);
-        d.add(actions, BorderLayout.SOUTH);
-
-        btnPdf.addActionListener(e -> generarPdfRecepcion(r));
-        btnCerrar.addActionListener(e -> d.dispose());
-
-        d.setSize(900, 520);
-        d.setLocationRelativeTo(this);
-        d.setVisible(true);
-    }
-
-    private void generarPdfRecepcion(CompraRecepcion r) {
-        // 1. Armamos los parámetros del reporte (manteniendo tu lógica de usuario)
-        ReporteRequest req = new ReporteRequest();
-        req.put("recepcion", r);
-
-        Usuario u = getUsuarioSesion();
-        if (u != null && u.getPersona() != null) {
-            req.put("usuario", safe(u.getPersona().getApellido() + " " + u.getPersona().getNombre()));
-            req.put("rol", (u.getRol() != null ? safe(u.getRol().toString()) : ""));
-        }
-
-        // 2. 🚀 AL EJECUTOR: Limpio, asíncrono y alineado al Singleton
-        veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.COMPRA_RECEPCION, req);
-    }
-
-    private Usuario getUsuarioSesion() {
-        try {
-            var su = Application.getSesionUsuario();
-            return (su != null) ? su.getUsuario() : null;
-        } catch (Exception ex) {
-            return null;
-        }
-    }
-
-    private void validarExcesoEnPendientes() {
-        boolean hayExceso = false;
-        for (int i = 0; i < modelPendientes.getRowCount(); i++) {
-            Integer pend = (Integer) modelPendientes.getValueAt(i, 5);
-            Integer recAhora = parseInt(modelPendientes.getValueAt(i, 6));
-            if (pend != null && recAhora != null && recAhora > pend) {
-                hayExceso = true;
-                break;
-            }
-        }
-
-        if (hayExceso) {
-            jspPendientePorProducto.setBorder(new TitledBorder("⚠ Pendiente por Producto (hay excedente)"));
-        } else {
-            jspPendientePorProducto.setBorder(new TitledBorder("Pendiente por producto"));
-        }
-
-        btnRegistrarRecepcion.setEnabled(modelPendientes.getRowCount() > 0 && !hayExceso);
-    }
-
-    private boolean isPendientesValidos() {
-        for (int i = 0; i < modelPendientes.getRowCount(); i++) {
-            Integer pend = (Integer) modelPendientes.getValueAt(i, 5);
-            Integer recAhora = parseInt(modelPendientes.getValueAt(i, 6));
-            if (pend != null && recAhora != null && recAhora > pend) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private void seleccionarOrdenEnTabla(Integer idCompraOrden) {
-        if (idCompraOrden == null) {
-            return;
-        }
-        for (int i = 0; i < modelOrdenes.getRowCount(); i++) {
-            Integer id = (Integer) modelOrdenes.getValueAt(i, 0);
-            if (id != null && id.equals(idCompraOrden)) {
-                tableOrdenesConfirmadas.setRowSelectionInterval(i, i);
-                tableOrdenesConfirmadas.scrollRectToVisible(tableOrdenesConfirmadas.getCellRect(i, 0, true));
-                return;
-            }
-        }
-    }
-
-    private Integer parseInt(Object v) {
-        if (v == null) {
-            return 0;
-        }
-        if (v instanceof Integer) {
-            return (Integer) v;
-        }
-        try {
-            return Integer.parseInt(v.toString());
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-
-    private String safe(String s) {
-        return s == null ? "" : s;
+    private JPanel tablaConPaginas(JScrollPane scroll, PaginacionTablas paginas) {
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll.setWheelScrollingEnabled(false);
+        scroll.setPreferredSize(new Dimension(0, 180));
+        JPanel p = new JPanel(new BorderLayout(0, 6));
+        p.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
+        p.add(paginas.getControles(), BorderLayout.SOUTH);
+        paginas.activarTamanoAdaptable();
+        return p;
     }
 
     private void configurarPresentacion() {
-        lbVisitas.setText("Recepción de pedidos");
-        EstiloHibrido.tituloPrincipal(lbVisitas);
-        EstiloHibrido.botonesPrimarios(btnRegistrarRecepcion, btnBuscar);
-        EstiloHibrido.botonesSecundarios(btnVer);
-        EstiloHibrido.botonesPeligro(btnAnular);
+        removeAll();
+        setLayout(new BorderLayout());
+        setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        EstiloHibrido.botonesPrimarios(btnBuscar, recibir, btnRegistrarRecepcion);
         EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
-        EstiloHibrido.iconosBoton("ver_recibo.svg", btnVer);
-        EstiloHibrido.alturaAcciones(btnRegistrarRecepcion);
-        EstiloHibrido.alturaAcciones(btnVer);
-        EstiloHibrido.alturaAcciones(btnAnular);
-        EstiloHibrido.alturaAcciones(btnBuscar);
-        tableOrdenesConfirmadas.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
-        tablePendientePorProducto.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
-        tableHistorialDeRecepciones.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
-        tableDetalleRecepcion.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
-        TableLayoutSupport.prepare(this);
+        EstiloHibrido.iconosBoton("revisar_aprobacion.svg", btnRegistrarRecepcion);
+        EstiloHibrido.estilizarAccionOperacion(historial, "movimientos_stock.svg");
+        EstiloHibrido.estilizarAccionOperacion(todo, "revisar_aprobacion.svg");
+        EstiloHibrido.estilizarAccionOperacion(usarCosto, "guardar_disquete.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnVer, "ver_recibo.svg");
+        EstiloHibrido.botonesPeligro(btnAnular);
+        btnAnular.setText("Anular recepción");
+        btnVer.setText("Ver comprobante");
+        btnRegistrarRecepcion.setText("Revisar recepción");
+        EstiloHibrido.alturaAcciones(btnBuscar, recibir, historial, todo, usarCosto, btnVer, btnAnular, btnRegistrarRecepcion);
+
+        JPanel lista = pantalla("Recepción de pedidos");
+        JPanel contenido = new JPanel(new BorderLayout(0, 8));
+        JPanel filtros = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][150,fill][]"));
+        txtBusqueda.putClientProperty("JTextField.placeholderText", "Número de orden, proveedor o CUIT");
+        filtros.add(new JLabel("Buscar orden:"));
+        filtros.add(txtBusqueda, "h 34!");
+        filtros.add(new JLabel("Estado:"));
+        filtros.add(filtroEstado, "h 34!");
+        filtros.add(btnBuscar);
+        contenido.add(filtros, BorderLayout.NORTH);
+        paginasOrdenes = new PaginacionTablas(tableOrdenesConfirmadas, txtBusqueda, 15, 1, 3, 4);
+        paginasOrdenes.preservarRenderizadoresPersonalizados();
+        paginasOrdenes.activarBusquedaPorPrefijo();
+        txtBusqueda.setLayout(new BorderLayout());
+        txtBusqueda.add(paginasOrdenes.getBotonLimpiar(), BorderLayout.EAST);
+        var altoProv = EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 2, txtBusqueda);
+        EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 0, txtBusqueda);
+        EstiloHibrido.envolverColumnaAjustada(tableOrdenesConfirmadas, 3, txtBusqueda);
+        paginasOrdenes.activarFilasMultilinea(altoProv);
+        contenido.add(tablaConPaginas(jspOrdenesConfirmadas, paginasOrdenes), BorderLayout.CENTER);
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.add(historial); acciones.add(recibir);
+        contenido.add(acciones, BorderLayout.SOUTH);
+        lista.add(contenido, BorderLayout.CENTER);
+        vistas.add(lista, "lista");
+
+        JPanel editor = pantalla("Registrar recepción");
+        JPanel ed = new JPanel(new BorderLayout(0, 8));
+        JPanel cab = new JPanel(new MigLayout("insets 10, fillx, wrap 1", "[grow,fill]"));
+        cab.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        datosOrden.setFont(datosOrden.getFont().deriveFont(Font.BOLD));
+        cab.add(datosOrden);
+        cab.add(new JLabel("Completá la cantidad recibida y, si corresponde, el costo real de la entrega."));
+        ed.add(cab, BorderLayout.NORTH);
+        paginasPendientes = new PaginacionTablas(tablePendientePorProducto, new JTextField(), 12, 1, 2);
+        paginasPendientes.preservarRenderizadoresPersonalizados();
+        ed.add(tablaConPaginas(jspPendientePorProducto, paginasPendientes), BorderLayout.CENTER);
+        JPanel pie = new JPanel(new BorderLayout(0, 5));
+        pie.add(resumen, BorderLayout.NORTH);
+        JButton cancelar = new JButton("Cancelar");
+        EstiloHibrido.estilizarAccionOperacion(cancelar, "cancelar_usuario.svg");
+        cancelar.addActionListener(e -> {
+            if (hayCantidad() && JOptionPane.showConfirmDialog(this, "¿Descartar la recepción sin confirmar?", "Cancelar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+            volverListado();
+        });
+        JPanel op = EstiloHibrido.filaAcciones();
+        op.add(todo); op.add(usarCosto); op.add(cancelar); op.add(btnRegistrarRecepcion);
+        pie.add(op, BorderLayout.SOUTH);
+        ed.add(pie, BorderLayout.SOUTH);
+        editor.add(ed, BorderLayout.CENTER);
+        vistas.add(editor, "recibir");
+
+        JPanel his = pantalla("Historial de recepciones");
+        JPanel hc = new JPanel(new BorderLayout(0, 8));
+        hc.add(datosHistorial, BorderLayout.NORTH);
+        paginasHistorial = new PaginacionTablas(tableHistorialDeRecepciones, new JTextField(), 15, 1, 2, 3);
+        paginasHistorial.preservarRenderizadoresPersonalizados();
+        hc.add(tablaConPaginas(jspHistorialDeRecepciones, paginasHistorial), BorderLayout.CENTER);
+        JButton volver = new JButton("Volver");
+        EstiloHibrido.estilizarAccionOperacion(volver, "cancelar_usuario.svg");
+        volver.addActionListener(e -> volverListado());
+        JPanel ah = EstiloHibrido.filaAcciones();
+        ah.add(btnAnular); ah.add(btnVer); ah.add(volver);
+        hc.add(ah, BorderLayout.SOUTH);
+        his.add(hc, BorderLayout.CENTER);
+        vistas.add(his, "historial");
+        add(vistas, BorderLayout.CENTER);
     }
+
+    private void initListeners() {
+        btnBuscar.addActionListener(e -> paginasOrdenes.actualizar());
+        filtroEstado.addActionListener(e -> cargarOrdenes());
+        tableOrdenesConfirmadas.getSelectionModel().addListSelectionListener(e -> actualizarAcciones());
+        tableOrdenesConfirmadas.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    if (recibir.isEnabled()) recibir.doClick(); else if (historial.isEnabled()) historial.doClick();
+                }
+            }
+        });
+        recibir.addActionListener(e -> abrirRecepcion());
+        historial.addActionListener(e -> abrirHistorial());
+        todo.addActionListener(e -> {
+            if (!terminarEdicion()) return;
+            for (int i = 0; i < modelPendientes.getRowCount(); i++) modelPendientes.setValueAt(modelPendientes.getValueAt(i, 6), i, 7);
+        });
+        usarCosto.addActionListener(e -> {
+            if (!terminarEdicion()) return;
+            for (int i = 0; i < modelPendientes.getRowCount(); i++)
+                if (entero(modelPendientes.getValueAt(i, 7)) > 0) modelPendientes.setValueAt(modelPendientes.getValueAt(i, 8), i, 9);
+        });
+        modelPendientes.addTableModelListener(e -> actualizarResumen());
+        btnRegistrarRecepcion.addActionListener(e -> revisarRecepcion());
+        tableHistorialDeRecepciones.getSelectionModel().addListSelectionListener(e -> actualizarHistorial());
+        btnVer.addActionListener(e -> { CompraRecepcion r = recepcionElegida(); if (r != null) mostrarComprobante(r); });
+        btnAnular.addActionListener(e -> anularRecepcion());
+    }
+
+    private void cargarOrdenes() {
+        cargando = true;
+        try {
+            modelOrdenes.setRowCount(0);
+            for (CompraOrden o : ordenCtrl.listarOrdenes(null)) {
+                CompraOrdenEstado s = o.getEstado();
+                if (s == null) continue;
+                boolean cerrada = s == CompraOrdenEstado.CERRADA || s == CompraOrdenEstado.CERRADA_PARCIAL;
+                int f = filtroEstado.getSelectedIndex();
+                if (f == 0 && !s.admiteRecepcion() || f == 1 && s != CompraOrdenEstado.REC_PARCIAL
+                        || f == 2 && !cerrada || f == 3 && !s.admiteRecepcion() && !cerrada && s != CompraOrdenEstado.ANULADA) continue;
+                modelOrdenes.addRow(new Object[]{o.getIdCompraOrden(), o.getNumeroOrden(),
+                    o.getFechaPedido() == null ? "" : fecha.format(o.getFechaPedido()), proveedor(o),
+                    o.getProveedor() == null ? "" : o.getProveedor().getCuit(), s.etiqueta()});
+            }
+        } finally { cargando = false; }
+        paginasOrdenes.actualizar();
+        actualizarAcciones();
+    }
+
+    private Integer idElegido() {
+        int fila = tableOrdenesConfirmadas.getSelectedRow();
+        return fila < 0 ? null : (Integer) modelOrdenes.getValueAt(tableOrdenesConfirmadas.convertRowIndexToModel(fila), 0);
+    }
+    private void actualizarAcciones() {
+        int fila = tableOrdenesConfirmadas.getSelectedRow();
+        String s = fila < 0 ? "" : Objects.toString(modelOrdenes.getValueAt(tableOrdenesConfirmadas.convertRowIndexToModel(fila), 5), "");
+        recibir.setEnabled(!cargando && permisoGuardar && (s.equals("Enviada") || s.equals("Recepción parcial") || s.equals("Aprobada")));
+        historial.setEnabled(!cargando && fila >= 0);
+    }
+    private String proveedor(CompraOrden o) { return o.getProveedor() == null ? "" : safe(o.getProveedor().getRazonSocial()); }
+    private String descripcionOrden(CompraOrden o) { return o.getNumeroOrden() + "  |  " + proveedor(o) + "  |  " + o.getEstado().etiqueta(); }
+
+    private void abrirRecepcion() {
+        Integer id = idElegido();
+        if (!permisoGuardar || id == null) return;
+        CompraOrden o = ordenCtrl.buscarPorId(id);
+        if (o == null || o.getEstado() == null || !o.getEstado().admiteRecepcion()) {
+            JOptionPane.showMessageDialog(this, "La orden ya no está disponible para recibir."); cargarOrdenes(); return;
+        }
+        ordenSeleccionada = o;
+        remitoBorrador = ""; facturaBorrador = "";
+        modelPendientes.setRowCount(0);
+        Map<Integer, Integer> recibidas = recepCtrl.sumarRecibidoPorOrden(id);
+        for (CompraOrdenItem it : o.getItems()) {
+            Producto p = it.getProducto();
+            if (p == null) continue;
+            int pedido = Objects.requireNonNullElse(it.getCantidad(), 0);
+            int recibido = recibidas.getOrDefault(p.getIdProducto(), 0);
+            modelPendientes.addRow(new Object[]{p.getIdProducto(), p.getCodigo(), p.getNombre(), p.getUmedida(),
+                pedido, recibido, Math.max(0, pedido - recibido), 0, it.getCostoUnitario(), null});
+        }
+        datosOrden.setText(descripcionOrden(o));
+        paginasPendientes.actualizar();
+        actualizarResumen();
+        tarjetas.show(vistas, "recibir");
+    }
+
+    private boolean terminarEdicion() {
+        return !tablePendientePorProducto.isEditing() || tablePendientePorProducto.getCellEditor().stopCellEditing();
+    }
+    private boolean hayCantidad() {
+        for (int i = 0; i < modelPendientes.getRowCount(); i++) if (entero(modelPendientes.getValueAt(i, 7)) > 0) return true;
+        return false;
+    }
+    private int entero(Object v) {
+        try { return Integer.parseInt(Objects.toString(v, "").trim()); } catch (RuntimeException ex) { return -1; }
+    }
+    private BigDecimal costo(Object v) {
+        if (v == null || v.toString().isBlank()) return null;
+        if (v instanceof BigDecimal b) return b;
+        String s = v.toString().replace("$", "").replaceAll("[\\s\\u00a0\\u202f]", "");
+        if (s.contains(",")) s = s.replace(".", "").replace(",", ".");
+        return new BigDecimal(s);
+    }
+    private void actualizarResumen() {
+        int recibirAhora = 0, pendiente = 0;
+        boolean valido = true;
+        for (int i = 0; i < modelPendientes.getRowCount(); i++) {
+            int p = entero(modelPendientes.getValueAt(i, 6)), n = entero(modelPendientes.getValueAt(i, 7));
+            if (n < 0 || n > p) valido = false;
+            recibirAhora += Math.max(0, n); pendiente += Math.max(0, p - n);
+            try { BigDecimal c = costo(modelPendientes.getValueAt(i, 9)); if (c != null && (c.signum() < 0 || c.scale() > 2 || c.precision() - c.scale() > 10)) valido = false; }
+            catch (RuntimeException ex) { valido = false; }
+        }
+        resumen.setText(valido ? recibirAhora + " unidades a recibir  |  " + pendiente + " quedarán pendientes" : "Revisá las cantidades y los costos ingresados.");
+        btnRegistrarRecepcion.setEnabled(permisoGuardar && valido && recibirAhora > 0);
+        todo.setEnabled(permisoGuardar && modelPendientes.getRowCount() > 0);
+        usarCosto.setEnabled(permisoGuardar && recibirAhora > 0);
+    }
+
+    private void revisarRecepcion() {
+        if (!permisoGuardar || ordenSeleccionada == null || !terminarEdicion()) return;
+        actualizarResumen();
+        if (!btnRegistrarRecepcion.isEnabled()) return;
+        CompraRecepcion rec = new CompraRecepcion();
+        rec.setOrden(ordenSeleccionada);
+        DefaultTableModel m = lectura("Producto", "A recibir", "Pendiente", "Costo entrega", "Subtotal");
+        BigDecimal total = BigDecimal.ZERO;
+        int unidades = 0, faltantes = 0, sinCosto = 0;
+        for (int i = 0; i < modelPendientes.getRowCount(); i++) {
+            int n = entero(modelPendientes.getValueAt(i, 7)), p = entero(modelPendientes.getValueAt(i, 6));
+            faltantes += p - n;
+            if (n == 0) continue;
+            BigDecimal c = costo(modelPendientes.getValueAt(i, 9));
+            CompraRecepcionItem item = new CompraRecepcionItem();
+            Producto prod = new Producto();
+            prod.setIdProducto((Integer) modelPendientes.getValueAt(i, 0));
+            item.setProducto(prod); item.setCantidadRecibida(n); item.setPrecioCostoUnitario(c);
+            rec.getItems().add(item);
+            unidades += n;
+            BigDecimal sub = c == null ? null : c.multiply(BigDecimal.valueOf(n));
+            if (sub == null) sinCosto++; else total = total.add(sub);
+            m.addRow(new Object[]{modelPendientes.getValueAt(i, 2), n, p - n, c == null ? "Sin informar" : c, sub == null ? "Sin informar" : sub});
+        }
+        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(this), "Revisar recepción", Dialog.ModalityType.APPLICATION_MODAL);
+        JPanel panel = new JPanel(new MigLayout("insets 16, fill, wrap 1, gapy 10", "[grow,fill]", "[][][grow,fill][][]"));
+        panel.add(new JLabel(descripcionOrden(ordenSeleccionada)));
+        JTextField remito = new JTextField(remitoBorrador), factura = new JTextField(facturaBorrador);
+        JPanel docs = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][grow,fill]"));
+        docs.add(new JLabel("N.º de remito:")); docs.add(remito, "h 34!");
+        docs.add(new JLabel("N.º de factura:")); docs.add(factura, "h 34!");
+        panel.add(docs, "growx");
+        JTable t = new JTable(m);
+        prepararTabla(t, new int[]{260, 90, 100, 130, 130}, false);
+        JScrollPane sc = new JScrollPane(t);
+        PaginacionTablas pags = new PaginacionTablas(t, new JTextField(), 8, 0);
+        pags.preservarRenderizadoresPersonalizados();
+        panel.add(tablaConPaginas(sc, pags), "grow, hmin 110, wmin 650");
+        JPanel info = new JPanel(new MigLayout("insets 0, wrap 1", "[grow,fill]"));
+        info.add(new JLabel(unidades + " unidades a ingresar  |  " + (faltantes == 0 ? "Recepción completa" : faltantes + " unidades quedarán pendientes")));
+        info.add(new JLabel("Total de costos informados: " + moneda.format(total) + "  |  Productos sin costo: " + sinCosto));
+        info.add(new JLabel("Al confirmar se actualizará el stock. No se modifica el precio de ficha."));
+        panel.add(info);
+        JButton volver = new JButton("Volver a la carga"), confirmar = new JButton("Confirmar ingreso");
+        EstiloHibrido.estilizarAccionOperacion(volver, "cancelar_usuario.svg");
+        EstiloHibrido.botonesPrimarios(confirmar);
+        JPanel acciones = EstiloHibrido.filaAcciones(); acciones.add(volver); acciones.add(confirmar); panel.add(acciones);
+        volver.addActionListener(e -> d.dispose());
+        d.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosed(WindowEvent e) { remitoBorrador = remito.getText(); facturaBorrador = factura.getText(); }
+        });
+        confirmar.addActionListener(e -> {
+            if (remito.getText().trim().length() > 64 || factura.getText().trim().length() > 64) {
+                JOptionPane.showMessageDialog(d, "Remito y factura admiten hasta 64 caracteres."); return;
+            }
+            Usuario usuario = usuarioSesion();
+            if (usuario == null || !permisoGuardar) return;
+            rec.setFecha(new Date()); rec.setNumeroRemito(remito.getText().trim()); rec.setNumeroFactura(factura.getText().trim());
+            confirmar.setEnabled(false);
+            if (!recepCtrl.crear(rec, usuario)) {
+                confirmar.setEnabled(true);
+                JOptionPane.showMessageDialog(d, "No se pudo registrar. Verificá que las cantidades pendientes no hayan cambiado.", "Recepción", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            d.dispose();
+            ordenSeleccionada = ordenCtrl.buscarPorId(rec.getOrden().getIdCompraOrden());
+            cargarHistorial();
+            JOptionPane.showMessageDialog(this, "Recepción registrada correctamente.");
+        });
+        d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        d.setContentPane(panel); d.pack();
+        Rectangle area = EstiloHibrido.areaUtilDialogo(d);
+        d.setSize(Math.min(Math.max(790, d.getWidth()), area.width - 32), Math.min(Math.max(420, d.getHeight()), area.height - 40));
+        EstiloHibrido.centrarDialogo(d);
+        SwingUtilities.invokeLater(remito::requestFocusInWindow);
+        d.setVisible(true);
+    }
+
+    private void abrirHistorial() {
+        Integer id = idElegido(); if (id == null) return;
+        ordenSeleccionada = ordenCtrl.buscarPorId(id);
+        if (ordenSeleccionada != null) cargarHistorial();
+    }
+    private void cargarHistorial() {
+        if (ordenSeleccionada == null) { volverListado(); return; }
+        datosHistorial.setText(descripcionOrden(ordenSeleccionada));
+        modelRecepciones.setRowCount(0);
+        for (CompraRecepcion r : recepCtrl.buscarPorOrden(ordenSeleccionada.getIdCompraOrden())) {
+            modelRecepciones.addRow(new Object[]{r.getIdCompraRecepcion(), r.getFecha() == null ? "" : fechaHora.format(r.getFecha()),
+                r.getNumeroRemito(), r.getNumeroFactura(), r.getEstado() == CompraRecepcionEstado.ANULADA ? "Anulada" : "Confirmada"});
+        }
+        paginasHistorial.actualizar();
+        actualizarHistorial();
+        tarjetas.show(vistas, "historial");
+    }
+    private Long idRecepcion() {
+        int f = tableHistorialDeRecepciones.getSelectedRow();
+        return f < 0 ? null : (Long) modelRecepciones.getValueAt(tableHistorialDeRecepciones.convertRowIndexToModel(f), 0);
+    }
+    private CompraRecepcion recepcionElegida() { Long id = idRecepcion(); return id == null ? null : recepCtrl.buscarPorId(id); }
+    private void actualizarHistorial() {
+        int f = tableHistorialDeRecepciones.getSelectedRow();
+        btnVer.setEnabled(f >= 0);
+        btnAnular.setEnabled(permisoAnular && f >= 0 && "Confirmada".equals(modelRecepciones.getValueAt(tableHistorialDeRecepciones.convertRowIndexToModel(f), 4)));
+    }
+    private void anularRecepcion() {
+        if (!permisoAnular) return;
+        CompraRecepcion r = recepcionElegida(); if (r == null || r.getEstado() != CompraRecepcionEstado.CONFIRMADA) return;
+        String motivo = AnularRecepcionDialog.pedirMotivo(SwingUtilities.getWindowAncestor(this),
+                "Recepción " + r.getIdCompraRecepcion() + " | OC " + r.getOrden().getNumeroOrden(),
+                "Usuario: " + safe(SesionUsuario.getInstancia().getNombreApellido()));
+        if (motivo == null || motivo.isBlank()) return;
+        if (JOptionPane.showConfirmDialog(this, "Se revertirá el ingreso de stock. ¿Confirmar anulación?", "Anular recepción", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) return;
+        if (!recepCtrl.anular(r.getIdCompraRecepcion(), usuarioSesion(), motivo)) {
+            JOptionPane.showMessageDialog(this, "No se pudo anular la recepción.", "Error", JOptionPane.ERROR_MESSAGE); return;
+        }
+        ordenSeleccionada = ordenCtrl.buscarPorId(r.getOrden().getIdCompraOrden());
+        cargarHistorial();
+    }
+    private void mostrarComprobante(CompraRecepcion r) {
+        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(this), "Comprobante de recepción", Dialog.ModalityType.APPLICATION_MODAL);
+        JPanel p = new JPanel(new BorderLayout(0, 10));
+        p.setBorder(BorderFactory.createEmptyBorder(16,16,16,16));
+        JPanel datos = new JPanel(new MigLayout("insets 8, fillx, wrap 2", "[grow,fill][grow,fill]"));
+        datos.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        datos.add(new JLabel("Recepción N.º " + r.getIdCompraRecepcion() + " | " + r.getEstado()), "span 2");
+        datos.add(new JLabel("Orden: " + r.getOrden().getNumeroOrden()));
+        datos.add(new JLabel("Fecha: " + fechaHora.format(r.getFecha())));
+        datos.add(new JLabel("Proveedor: " + proveedor(r.getOrden())), "span 2");
+        datos.add(new JLabel("Remito: " + safe(r.getNumeroRemito())));
+        datos.add(new JLabel("Factura: " + safe(r.getNumeroFactura())));
+        if (r.getEstado() == CompraRecepcionEstado.ANULADA) datos.add(new JLabel("Motivo: " + safe(r.getMotivoAnulacion())), "span 2");
+        p.add(datos, BorderLayout.NORTH);
+        DefaultTableModel m = lectura("Rubro", "Producto", "Cantidad", "Costo unitario");
+        for (CompraRecepcionItem it : r.getItems()) {
+            Producto pr = it.getProducto();
+            m.addRow(new Object[]{pr.getRubro(), pr.getNombre(), it.getCantidadRecibida(), it.getPrecioCostoUnitario() == null ? "No registrado" : it.getPrecioCostoUnitario()});
+        }
+        JTable t = new JTable(m); prepararTabla(t, new int[]{160, 320, 100, 140}, false);
+        JScrollPane sc = new JScrollPane(t);
+        PaginacionTablas pags = new PaginacionTablas(t, new JTextField(), 10, 0, 1); pags.preservarRenderizadoresPersonalizados();
+        p.add(tablaConPaginas(sc, pags), BorderLayout.CENTER);
+        JButton pdf = new JButton("Imprimir comprobante"), cerrar = new JButton("Cerrar");
+        EstiloHibrido.botonesPrimarios(pdf); EstiloHibrido.iconosBoton("imprimir_usuario.svg", pdf);
+        EstiloHibrido.estilizarAccionOperacion(cerrar, "cancelar_usuario.svg");
+        pdf.setEnabled(permisoImprimir);
+        pdf.addActionListener(e -> ReporteEjecutor.ejecutarConAviso(d, ReporteTipo.COMPRA_RECEPCION,
+                new ReporteRequest().put("recepcion", r).put("recibidoPor", recepCtrl.nombreReceptor(r.getIdCompraRecepcion()))));
+        cerrar.addActionListener(e -> d.dispose());
+        JPanel acciones = EstiloHibrido.filaAcciones(); acciones.add(cerrar); acciones.add(pdf); p.add(acciones, BorderLayout.SOUTH);
+        d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE); d.setContentPane(p);
+        Rectangle area = EstiloHibrido.areaUtilDialogo(d);
+        d.setSize(Math.min(900, area.width - 32), Math.min(490, area.height - 40));
+        EstiloHibrido.centrarDialogo(d); d.setVisible(true);
+    }
+    private void volverListado() {
+        ordenSeleccionada = null; cargarOrdenes(); tarjetas.show(vistas, "lista");
+        SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
+    }
+    private Usuario usuarioSesion() { var s = Application.getSesionUsuario(); return s == null ? null : s.getUsuario(); }
+    private String safe(String s) { return s == null ? "" : s; }
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents

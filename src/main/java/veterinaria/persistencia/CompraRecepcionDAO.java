@@ -50,7 +50,6 @@ public class CompraRecepcionDAO {
                     + "LEFT JOIN FETCH ua.persona uap "
                     + "LEFT JOIN FETCH r.items it "
                     + "LEFT JOIN FETCH it.producto p "
-                    + "LEFT JOIN FETCH p.rubro rub "
                     + "WHERE r.idCompraRecepcion = :id",
                     CompraRecepcion.class
             ).setParameter("id", id).getResultList();
@@ -58,6 +57,22 @@ public class CompraRecepcionDAO {
         } finally {
             if (em != null) em.close();
         }
+    }
+
+    public String nombreReceptor(Long id) {
+        EntityManager em = getEntityManager();
+        try {
+            var usuarios = em.createQuery("SELECT u FROM StockMovimiento m JOIN m.usuario u LEFT JOIN FETCH u.persona "
+                    + "WHERE m.compraRecepcion.idCompraRecepcion = :id AND m.tipo = :tipo ORDER BY m.idStockMovimiento",
+                    Usuario.class).setParameter("id", id)
+                    .setParameter("tipo", veterinaria.entidad.StockMovimientoTipo.ENTRADA_COMPRA)
+                    .setMaxResults(1).getResultList();
+            if (usuarios.isEmpty()) return "No registrado";
+            Usuario u = usuarios.get(0);
+            if (u.getPersona() != null) return (java.util.Objects.toString(u.getPersona().getNombre(), "") + " "
+                    + java.util.Objects.toString(u.getPersona().getApellido(), "")).trim();
+            return java.util.Objects.toString(u.getNombreUsuario(), "No registrado");
+        } finally { em.close(); }
     }
 
     public boolean anular(Long idCompraRecepcion, Usuario usuario, String motivo) throws Exception {
