@@ -3,6 +3,13 @@ package veterinaria.vista;
 import veterinaria.util.ui.TableLayoutSupport;
 import veterinaria.util.ui.EstiloHibrido;
 import java.awt.Window;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import javax.swing.*;
+import net.miginfocom.swing.MigLayout;
+import veterinaria.util.PaginacionTablas;
+import veterinaria.vista.table.TableGradientCell;
+import veterinaria.vista.table.TableGradientCheckBoxRenderer;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -63,6 +70,12 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     private final java.util.List<AgendaSlot> slotsComboExtraccion = new java.util.ArrayList<>();
     private java.util.List<Usuario> listaVeterinarios = new java.util.ArrayList<>();
     private Boolean editandoPedido = false;
+    private PaginacionTablas paginas;
+    private final JComboBox<String> filtroProfesional = new JComboBox<>(new String[]{"Todos los profesionales"});
+    private JPanel filtrosListado, accionesListado;
+    private final java.util.Map<JButton, Boolean> permisosAccion = new java.util.HashMap<>();
+    private boolean cargandoListado;
+    private final JButton limpiarBusqueda = new JButton("Limpiar");
 
     private boolean requiereConfirmacionReservaTurno(Laboratorio lab) {
         if (lab == null) {
@@ -90,6 +103,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         initComponents();
         configurarPresentacion();
         PermisoUI.aplicar(this);
+        for (JButton boton : botonesListado()) permisosAccion.put(boton, boton.isEnabled() && boton.isVisible());
 
         // UX/UI: la botonera del header NO se deshabilita; se oculta según el estado
         // para evitar "ruido" visual.
@@ -104,23 +118,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         cargarLaboratorioEnTabla();
         initListeners();
         initTableSelectionListener();
-        UtilidadesTabla.ajustarAnchoColumnas(tablePedidosLaboratorio);
-        ManejoTablas manejoTablas = new ManejoTablas();
-        manejoTablas.asegurarSeleccionUnica(tablePedidosLaboratorio);
-        java.util.Map<Integer, String> tips = new java.util.HashMap<>();
-        tips.put(0, "Seleccionar un pedido (se permite sólo uno).");
-        tips.put(1, "Número/ID del pedido de extracción.");
-        tips.put(2, "Paciente (mascota).");
-        tips.put(3, "Cliente / dueño.");
-        tips.put(4, "Fecha y hora programadas para la extracción.");
-        tips.put(5, "Motivo de la extracción.");
-        tips.put(6, "Tipo de análisis solicitado.");
-        tips.put(7, "Diagnóstico o nota clínica asociada.");
-        tips.put(8, "Fecha de envío a laboratorio.");
-        tips.put(9, "Fecha de recepción del laboratorio.");
-        tips.put(10, "Estado actual del pedido.");
-        ManejoTablas.aplicarTooltipsPorColumna(tablePedidosLaboratorio, tips);
-        ManejoTablas.aplicarFiltroYResaltado(tablePedidosLaboratorio, txtBusqueda, COLUMNAS_BUSQUEDA_TABLA);
+        SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
     }
 
     /**
@@ -133,21 +131,12 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
             return;
         }
 
-        Integer viewRow = buscarFilaPorId(refId);
-        if (viewRow == null) {
-            JOptionPane.showMessageDialog(this,
-                    "No se encontró el pedido de laboratorio #" + refId + " en la lista.",
-                    "No encontrado",
-                    JOptionPane.INFORMATION_MESSAGE);
+        Laboratorio lab = laboratorioControlador.obtenerLaboratorioPorId(refId);
+        if (lab == null || !puedeGestionarLaboratorio(lab)) {
+            JOptionPane.showMessageDialog(this, "No se encontró el pedido o no tiene permiso para consultarlo.");
             return;
         }
-
-        try {
-            tablePedidosLaboratorio.setRowSelectionInterval(viewRow, viewRow);
-            tablePedidosLaboratorio.scrollRectToVisible(tablePedidosLaboratorio.getCellRect(viewRow, 0, true));
-            actualizarBotoneraSegunSeleccion();
-        } catch (Exception ignore) {
-        }
+        InformeLaboratorioDialog.mostrar(SwingUtilities.getWindowAncestor(this), lab);
     }
 
     private Integer buscarFilaPorId(Integer idLaboratorio) {
@@ -188,6 +177,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
                 model.addElement(nombreCompletoUsuario(u));
             }
             jcbVeterinario.setModel(model);
+            for (Usuario u : listaVeterinarios) filtroProfesional.addItem(nombreCompletoUsuario(u));
 
             jcbVeterinario.addActionListener(e -> {
                 if (actualizandoFormulario) {
@@ -303,22 +293,10 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     }
 
     private void initListeners() {
-        // La búsqueda en la tabla se gestiona por ManejoTablas.aplicarFiltroYResaltado(...)
-
-        // Filtro por estado (incluye "Cancelado" pero por defecto "Todos" excluye cancelados)
-        if (jcbFiltrarEstado != null) {
-            jcbFiltrarEstado.addActionListener(e -> cargarLaboratorioEnTabla());
-        }
-
-        // Acciones de informe
+        jcbFiltrarEstado.addActionListener(e -> cargarLaboratorioEnTabla());
+        filtroProfesional.addActionListener(e -> cargarLaboratorioEnTabla());
         btnVerInforme.addActionListener(e -> btnVerInformeAction());
-        // IMPORTANTE:
-        // btnImprimir ya tiene un ActionListener generado por NetBeans (btnImprimirActionPerformed).
-        // Si agregamos otro listener acá, el botón dispara 2 acciones:
-        // 1) JTable.print() (captura/impresión de tabla)
-        // 2) Generación del PDF de informe
-        // Eso termina abriendo el diálogo de impresión y hasta una "captura" de la tabla.
-        // Dejamos un único flujo: generar el PDF del informe.
+        limpiarBusqueda.addActionListener(e -> { txtBusqueda.setText(""); paginas.limpiarSeleccion(); });
     }
 
     /**
@@ -332,140 +310,89 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         }
 
         jcbFiltrarEstado.removeAllItems();
+        jcbFiltrarEstado.addItem("Activos");
         jcbFiltrarEstado.addItem("Todos");
         jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_PENDIENTE);
-        jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_PROCESADO);
+        jcbFiltrarEstado.addItem("Muestra extraída");
         jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_ENVIADO);
         jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_RECIBIDO);
         jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_COMPLETADO);
         jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_CANCELADO);
-        jcbFiltrarEstado.setSelectedItem("Todos");
+        jcbFiltrarEstado.setSelectedItem("Activos");
     }
 
     private void mostrarSoloRegistrarExtracciones() {
         jpRegistrarExtracciones.setVisible(true);
         jpPedidosLaboratorio.setVisible(false);
         jpaRecibirMuestra.setVisible(false);
+        filtrosListado.setVisible(false);
+        accionesListado.setVisible(false);
+        lbRegistarExtracciones.setText(editandoPedido ? "Editar pedido de laboratorio" : "Nuevo pedido de laboratorio");
     }
 
     private void mostrarSoloPedidosLaboratorio() {
         jpRegistrarExtracciones.setVisible(false);
         jpPedidosLaboratorio.setVisible(true);
         jpaRecibirMuestra.setVisible(false);
+        filtrosListado.setVisible(true);
+        accionesListado.setVisible(true);
     }
 
     private void mostrarSoloRecibirMuestra() {
         jpRegistrarExtracciones.setVisible(false);
         jpPedidosLaboratorio.setVisible(false);
         jpaRecibirMuestra.setVisible(true);
+        filtrosListado.setVisible(false);
+        accionesListado.setVisible(false);
     }
 
+    private JButton[] botonesListado() {
+        return new JButton[]{btnVerInforme, btnEditarTurno, btnConfirmarExtraccion, btnEnviarLaboratorio,
+                btnRecibirLaboratorio, btnCancelarTurno, btnImprimir};
+    }
     private void resetearBotonesAccion() {
-        // Acciones contextuales (se muestran sólo cuando corresponde)
-        btnConfirmarExtraccion.setVisible(false);
-        btnEnviarLaboratorio.setVisible(false);
-        btnRecibirLaboratorio.setVisible(false);
-
-        // Acciones dependientes de selección
-        btnVerInforme.setVisible(false);
-        btnImprimir.setVisible(false);
+        for (JButton boton : botonesListado()) boton.setEnabled(false);
     }
-
-    /**
-     * UX/UI: los botones del header se ocultan en lugar de deshabilitarse. Esto
-     * evita ruido visual y comunica mejor el estado real.
-     */
-    private void ocultarBotonesHeaderPorDefecto() {
-        // Botones dependientes de selección/estado
-        btnEditarTurno.setVisible(false);
-        btnCancelarTurno.setVisible(false);
-        btnConfirmarExtraccion.setVisible(false);
-        btnEnviarLaboratorio.setVisible(false);
-        btnRecibirLaboratorio.setVisible(false);
-        btnVerInforme.setVisible(false);
-        btnImprimir.setVisible(false);
+    private void ocultarBotonesHeaderPorDefecto() { resetearBotonesAccion(); }
+    private int filaSeleccionadaLaboratorio() {
+        for (int i = 0; i < tablePedidosLaboratorio.getRowCount(); i++)
+            if (Boolean.TRUE.equals(tablePedidosLaboratorio.getValueAt(i, 0))) return i;
+        return -1;
     }
-
     private void initTableSelectionListener() {
-        tablePedidosLaboratorio.getSelectionModel().addListSelectionListener(e -> {
-            if (e.getValueIsAdjusting()) {
-                return;
-            }
-            actualizarBotoneraSegunSeleccion();
-        });
-
-        tablePedidosLaboratorio.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
-                actualizarBotoneraSegunSeleccion();
-            }
-        });
-
-        jcbFiltrarEstado.addActionListener(e -> {
-            cargarLaboratorioEnTabla();
-            // Mantener búsqueda vigente al recargar la tabla
-            ManejoTablas.refrescarFiltro(tablePedidosLaboratorio, txtBusqueda, COLUMNAS_BUSQUEDA_TABLA);
-        });
+        new ManejoTablas().asegurarSeleccionUnica(tablePedidosLaboratorio);
+        veterinaria.util.GestorTablas.instalarSeleccion(tablePedidosLaboratorio, this::actualizarBotoneraSegunSeleccion);
+        tablePedidosLaboratorio.getRowSorter().addRowSorterListener(e -> SwingUtilities.invokeLater(this::actualizarBotoneraSegunSeleccion));
     }
-
+    private void habilitar(JButton boton, boolean permitido) {
+        boton.setEnabled(permitido && permisosAccion.getOrDefault(boton, false));
+    }
     private void actualizarBotoneraSegunSeleccion() {
-        int fila = tablePedidosLaboratorio.getSelectedRow();
-        if (fila < 0) {
-            ocultarBotonesHeaderPorDefecto();
-            resetearBotonesAccion();
-            return;
-        }
-
-        // Partimos de un estado "limpio" y vamos habilitando (MOSTRANDO) acciones.
-        ocultarBotonesHeaderPorDefecto();
         resetearBotonesAccion();
-
-        btnEditarTurno.setVisible(true);
-
-        Integer idLaboratorio = (Integer) tablePedidosLaboratorio.getValueAt(fila, 1);
-        Laboratorio lab = laboratorioControlador.obtenerLaboratorioPorId(idLaboratorio);
-        if (lab == null) {
-            ocultarBotonesHeaderPorDefecto();
-            return;
-        }
-
-        // Acciones de informe: sólo tienen sentido si hay selección.
-        btnVerInforme.setVisible(true);
-        btnImprimir.setVisible(true);
-
-        if (!puedeGestionarLaboratorio(lab)) {
-            // Sin permiso: ocultamos todas las acciones para evitar confusión.
-            ocultarBotonesHeaderPorDefecto();
-            JOptionPane.showMessageDialog(this, "Este laboratorio fue cargado por otro veterinario/usuario. No tiene permiso para recibir ni emitir el informe.", "Acceso denegado", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
+        btnRecibirLaboratorio.setText("Registrar recepción");
+        btnCancelarTurno.setText("Cancelar turno");
+        if (cargandoListado || !jpPedidosLaboratorio.isVisible()) return;
+        int fila = filaSeleccionadaLaboratorio();
+        if (fila < 0) return;
+        Laboratorio lab = laboratorioControlador.obtenerLaboratorioPorId((Integer) tablePedidosLaboratorio.getValueAt(fila, 1));
+        if (lab == null || !puedeGestionarLaboratorio(lab)) return;
         String estado = lab.getEstado();
-        if (estado == null) {
-            // Sin estado definido: no mostramos acciones de flujo.
-            return;
-        }
-
-        // Requisito: mostrar Cancelar únicamente cuando el estado sea PENDIENTE o PROCESADO.
-        boolean puedeCancelar = Constantes.ESTADO_LABORATORIO_PENDIENTE.equals(estado)
-                || Constantes.ESTADO_LABORATORIO_PROCESADO.equals(estado);
-        btnCancelarTurno.setVisible(puedeCancelar);
-
-        if (Constantes.ESTADO_LABORATORIO_PENDIENTE.equals(estado)) {
-            btnConfirmarExtraccion.setVisible(true);
-        } else if (Constantes.ESTADO_LABORATORIO_PROCESADO.equals(estado)) {
-            btnEnviarLaboratorio.setVisible(true);
-        } else if (Constantes.ESTADO_LABORATORIO_ENVIADO.equals(estado)) {
-            btnRecibirLaboratorio.setText("Recibir de Laboratorio");
-            btnRecibirLaboratorio.setVisible(true);
-        } else if (Constantes.ESTADO_LABORATORIO_RECIBIDO.equals(estado)) {
-            btnRecibirLaboratorio.setText("Generar Informe");
-            btnRecibirLaboratorio.setVisible(true);
-        }
-
-        // Refrescar layout del header (Swing puede no recalcular layout si sólo cambia visibilidad)
-        jpHeader.revalidate();
-        jpHeader.repaint();
+        boolean pendiente = Constantes.ESTADO_LABORATORIO_PENDIENTE.equals(estado);
+        boolean extraida = Constantes.ESTADO_LABORATORIO_PROCESADO.equals(estado);
+        boolean enviada = Constantes.ESTADO_LABORATORIO_ENVIADO.equals(estado);
+        boolean recibida = Constantes.ESTADO_LABORATORIO_RECIBIDO.equals(estado);
+        habilitar(btnVerInforme, true);
+        habilitar(btnEditarTurno, pendiente);
+        habilitar(btnConfirmarExtraccion, pendiente);
+        habilitar(btnEnviarLaboratorio, extraida);
+        habilitar(btnRecibirLaboratorio, enviada || recibida);
+        habilitar(btnCancelarTurno, pendiente || extraida);
+        habilitar(btnImprimir, Constantes.ESTADO_LABORATORIO_COMPLETADO.equals(estado));
+        if (extraida) btnCancelarTurno.setText("Interrumpir estudio");
+        if (recibida) btnRecibirLaboratorio.setText("Generar informe");
+    }
+    private String estadoVisible(String estado) {
+        return Constantes.ESTADO_LABORATORIO_PROCESADO.equalsIgnoreCase(estado) ? "Muestra extraída" : safe(estado);
     }
 
     private List<Laboratorio> obtenerLaboratoriosVisibles() {
@@ -531,6 +458,8 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     }
 
     private void cargarLaboratorioEnTabla() {
+        cargandoListado = true;
+        paginas.limpiarSeleccion();
         DefaultTableModel model = (DefaultTableModel) tablePedidosLaboratorio.getModel();
         model.setRowCount(0);
         List<Laboratorio> laboratorios = obtenerLaboratoriosVisibles();
@@ -541,21 +470,18 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         for (Laboratorio laboratorio : laboratorios) {
 
             String estadoActual = (laboratorio.getEstado() != null) ? laboratorio.getEstado() : "";
-            if ("Todos".equalsIgnoreCase(estadoFiltro)) {
-                if (Constantes.ESTADO_LABORATORIO_CANCELADO.equalsIgnoreCase(estadoActual)) {
-                    continue;
-                }
-            } else {
-                if (!estadoFiltro.equalsIgnoreCase(estadoActual)) {
-                    continue;
-                }
-            }
+            if ("Activos".equalsIgnoreCase(estadoFiltro)) {
+                if (Constantes.ESTADO_LABORATORIO_COMPLETADO.equalsIgnoreCase(estadoActual)
+                        || Constantes.ESTADO_LABORATORIO_CANCELADO.equalsIgnoreCase(estadoActual)) continue;
+            } else if (!"Todos".equalsIgnoreCase(estadoFiltro) && !estadoFiltro.equalsIgnoreCase(estadoVisible(estadoActual))) continue;
+            String profesional = laboratorio.getVeterinario() == null ? safe(laboratorio.getUsuarioAtiende()) : nombreCompletoUsuario(laboratorio.getVeterinario());
+            if (filtroProfesional.getSelectedIndex() > 0 && !profesional.equals(filtroProfesional.getSelectedItem())) continue;
 
             String fechaExtraccion = "";
             if (laboratorio.getFechaExtraccion() != null) {
-                fechaExtraccion = laboratorio.getFechaExtraccion().toString();
+                fechaExtraccion = laboratorio.getFechaExtraccion().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
                 if (laboratorio.getHoraExtraccion() != null) {
-                    fechaExtraccion = fechaExtraccion + " " + laboratorio.getHoraExtraccion().toString();
+                    fechaExtraccion = fechaExtraccion + " " + laboratorio.getHoraExtraccion().format(DateTimeFormatter.ofPattern("HH:mm"));
                 }
             } else {
                 fechaExtraccion = "Fecha de ingreso no disponible";
@@ -578,17 +504,19 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
                 laboratorio.getDiagnostico(), // Correcto
                 laboratorio.getFechaEnvio(),
                 laboratorio.getFechaRecepcion(),
-                laboratorio.getEstado()
+                estadoVisible(laboratorio.getEstado()), profesional
             };
             model.addRow(fila);
         }
         // Si hay texto en búsqueda, mantenerlo aplicado luego de recargar el modelo
-        ManejoTablas.refrescarFiltro(tablePedidosLaboratorio, txtBusqueda, COLUMNAS_BUSQUEDA_TABLA);
+        paginas.actualizar();
+        cargandoListado = false;
+        actualizarBotoneraSegunSeleccion();
     }
 
     private boolean editarLaboratorioSeleccionado() {
         boolean bRetorno = false;
-        int filaSeleccionada = tablePedidosLaboratorio.getSelectedRow();
+        int filaSeleccionada = filaSeleccionadaLaboratorio();
 
         if (filaSeleccionada >= 0) {
             Integer idLaboratorio = (Integer) tablePedidosLaboratorio.getValueAt(filaSeleccionada, 1);
@@ -641,7 +569,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     }
 
     private boolean cancelarExtraccionSeleccionada() {
-        int filaSeleccionada = tablePedidosLaboratorio.getSelectedRow();
+        int filaSeleccionada = filaSeleccionadaLaboratorio();
 
         if (filaSeleccionada != -1) {
             Integer idLaboratorio = (Integer) tablePedidosLaboratorio.getValueAt(filaSeleccionada, 1);
@@ -940,7 +868,90 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         EstiloHibrido.alturaAcciones(btnCancelarTurno);
         EstiloHibrido.alturaAcciones(btnLimpiar);
         tablePedidosLaboratorio.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
-        TableLayoutSupport.prepare(this);
+        configurarListadoHibrido();
+    }
+
+    private void configurarListadoHibrido() {
+        btnAgendarExtraccion.setText("Nuevo pedido");
+        btnVerInforme.setText("Ver detalle");
+        btnEditarTurno.setText("Editar pedido");
+        btnConfirmarExtraccion.setText("Confirmar extracción");
+        btnEnviarLaboratorio.setText("Registrar envío");
+        btnRecibirLaboratorio.setText("Registrar recepción");
+        btnCancelarTurno.setText("Cancelar turno");
+        btnImprimir.setText("Imprimir informe");
+        txtBusqueda.putClientProperty("JTextField.placeholderText", "Número de pedido, paciente o tutor");
+        EstiloHibrido.estilizarAccionOperacion(btnEditarTurno, "editar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnConfirmarExtraccion, "revisar_aprobacion.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnEnviarLaboratorio, "enviar.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnRecibirLaboratorio, "revisar_aprobacion.svg");
+        EstiloHibrido.iconosBoton("desactivar_usuario.svg", btnCancelarTurno);
+        EstiloHibrido.botonesSutiles(limpiarBusqueda);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg", limpiarBusqueda);
+        for (JButton b : botonesListado()) {
+            Dimension natural = b.getPreferredSize();
+            int ancho = natural.width;
+            if (b == btnCancelarTurno) ancho = Math.max(ancho, b.getFontMetrics(b.getFont()).stringWidth("Interrumpir estudio") + 42);
+            b.setPreferredSize(new Dimension(ancho, com.formdev.flatlaf.util.UIScale.scale(34)));
+        }
+        jpHeader.removeAll();
+        jpHeader.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 8, hidemode 3", "[grow,fill]"));
+        jpHeader.add(lbLaboratorio);
+        filtrosListado = new JPanel(new MigLayout("insets 0, fillx", "[][grow,fill][][pref!][130:150,fill][][175:200,fill][]"));
+        filtrosListado.add(new JLabel("Buscar pedido:"));
+        filtrosListado.add(txtBusqueda, "h 34!");
+        filtrosListado.add(limpiarBusqueda, "h 34!");
+        filtrosListado.add(new JLabel("Estado:"));
+        filtrosListado.add(jcbFiltrarEstado, "h 34!");
+        filtrosListado.add(new JLabel("Profesional:"));
+        filtrosListado.add(filtroProfesional, "h 34!");
+        filtrosListado.add(btnAgendarExtraccion, "h 34!");
+        jpHeader.add(filtrosListado);
+        accionesListado = new JPanel(new MigLayout("insets 0, fillx, gapx 6", "[grow][][][][][][][]"));
+        accionesListado.add(new JPanel(), "growx");
+        for (JButton boton : botonesListado()) accionesListado.add(boton);
+        jpHeader.add(accionesListado);
+
+        tablePedidosLaboratorio.setModel(new DefaultTableModel(new String[]{"Seleccionar", "N.º de pedido", "Paciente", "Tutor", "Extracción programada",
+                "Motivo", "Estudio", "Diagnóstico", "Envío", "Recepción", "Estado", "Profesional"}, 0) {
+            @Override public Class<?> getColumnClass(int col) { return col == 0 ? Boolean.class : col == 1 ? Integer.class : Object.class; }
+            @Override public boolean isCellEditable(int fila, int col) { return col == 0; }
+        });
+        for (int col : new int[]{9, 8, 7, 5}) tablePedidosLaboratorio.removeColumn(tablePedidosLaboratorio.getColumnModel().getColumn(col));
+        tablePedidosLaboratorio.moveColumn(7, 6);
+        tablePedidosLaboratorio.setMinimumSize(null);
+        tablePedidosLaboratorio.setPreferredSize(null);
+        tablePedidosLaboratorio.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        if (tablePedidosLaboratorio instanceof veterinaria.vista.table.AutoTable tabla) {
+            tabla.setAjustarAnchoAutomaticamente(false);
+            tabla.setAjustarAlturaAutomaticamente(false);
+            tabla.setIgnorarActualizacionesCheckbox(true);
+        }
+        EstiloHibrido.tablaClientes(tablePedidosLaboratorio, -1);
+        int[] anchos = {90, 100, 95, 150, 155, 205, 150, 125};
+        for (int i = 0; i < anchos.length; i++) {
+            var col = tablePedidosLaboratorio.getColumnModel().getColumn(i);
+            var header = tablePedidosLaboratorio.getTableHeader();
+            int min = header.getFontMetrics(header.getFont().deriveFont(java.awt.Font.BOLD)).stringWidth(String.valueOf(col.getHeaderValue())) + 18;
+            col.setMinWidth(min);
+            col.setPreferredWidth(Math.max(min, anchos[i]));
+            if (i == 0) col.setCellRenderer(new TableGradientCheckBoxRenderer());
+            else col.setCellRenderer(new TableGradientCell(0));
+        }
+        paginas = new PaginacionTablas(tablePedidosLaboratorio, txtBusqueda, 15, 1, 2, 3);
+        paginas.preservarRenderizadoresPersonalizados();
+        paginas.activarBusquedaPorPrefijo();
+        var a = EstiloHibrido.envolverColumnaAjustada(tablePedidosLaboratorio, 3, txtBusqueda);
+        var b = EstiloHibrido.envolverColumna(tablePedidosLaboratorio, 5);
+        var d = EstiloHibrido.envolverColumna(tablePedidosLaboratorio, 6);
+        paginas.activarFilasMultilinea(fila -> Math.max(a.applyAsInt(fila), Math.max(b.applyAsInt(fila), d.applyAsInt(fila))));
+        spPedidosLaboratorio.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        spPedidosLaboratorio.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        spPedidosLaboratorio.setWheelScrollingEnabled(false);
+        jpPedidosLaboratorio.removeAll();
+        jpPedidosLaboratorio.setLayout(new BorderLayout(0, 6));
+        jpPedidosLaboratorio.add(EstiloHibrido.tablaRedondeada(spPedidosLaboratorio), BorderLayout.CENTER);
+        jpPedidosLaboratorio.add(paginas.getControles(), BorderLayout.SOUTH);
     }
 
     @SuppressWarnings("unchecked")
@@ -1435,6 +1446,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnAgendarExtraccionActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAgendarExtraccionActionPerformed
+        editandoPedido = false;
         laboratorio = new Laboratorio();
         // Al crear una nueva extracción, dejar solamente visible el panel de registro.
         mostrarSoloRegistrarExtracciones();
@@ -1583,7 +1595,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
         limpiarCamposFormulario();
         // Desmarcar el checkbox en la fila seleccionada
-        int filaSeleccionada = tablePedidosLaboratorio.getSelectedRow(); // Obtén la fila seleccionada
+        int filaSeleccionada = filaSeleccionadaLaboratorio(); // Obtén la fila seleccionada
         if (filaSeleccionada >= 0) {
             // Asumiendo que la columna 0 tiene el checkbox
             tablePedidosLaboratorio.setValueAt(false, filaSeleccionada, 0); // Desmarcar el checkbox
@@ -1591,6 +1603,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         mostrarSoloPedidosLaboratorio();
         btnAgendarExtraccion.setVisible(true);
         btnAgendarExtraccion.setEnabled(true);
+        editandoPedido = false;
         ocultarBotonesHeaderPorDefecto();
         resetearBotonesAccion();
     }//GEN-LAST:event_btnCancelarActionPerformed
@@ -1668,7 +1681,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     }
 
     private void btnEnviarLaboratorioActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEnviarLaboratorioActionPerformed
-        int viewRow = tablePedidosLaboratorio.getSelectedRow();
+        int viewRow = filaSeleccionadaLaboratorio();
         if (viewRow < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro en la tabla.", "Advertencia", JOptionPane.WARNING_MESSAGE);
             return;
@@ -1712,7 +1725,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     }//GEN-LAST:event_btnEnviarLaboratorioActionPerformed
 
     private void btnRecibirLaboratorioActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRecibirLaboratorioActionPerformed
-        int viewRow = tablePedidosLaboratorio.getSelectedRow();
+        int viewRow = filaSeleccionadaLaboratorio();
         if (viewRow < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro en la tabla.", "Advertencia", JOptionPane.WARNING_MESSAGE);
             return;
@@ -1782,7 +1795,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     private void btnGuardarInformeFinalActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnGuardarInformeFinalActionPerformed
         Integer idLaboratorio = laboratorioInformeId;
         if (idLaboratorio == null) {
-            int viewRow = tablePedidosLaboratorio.getSelectedRow();
+            int viewRow = filaSeleccionadaLaboratorio();
             if (viewRow < 0) {
                 JOptionPane.showMessageDialog(this, "Seleccione un registro en la tabla (estado 'Recibido').", "Advertencia", JOptionPane.WARNING_MESSAGE);
                 return;
@@ -1864,7 +1877,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
             return;
         }
 //GEN-FIRST:event_btnConfirmarExtraccionActionPerformed
-        int fila = tablePedidosLaboratorio.getSelectedRow();
+        int fila = filaSeleccionadaLaboratorio();
         if (fila < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro en la tabla.", "Advertencia", JOptionPane.WARNING_MESSAGE);
             return;
@@ -1895,8 +1908,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     private void btnEditarTurnoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEditarTurnoActionPerformed
         editandoPedido = true;
         if (editarLaboratorioSeleccionado()) {
-            jpRegistrarExtracciones.setVisible(true);
-            jpPedidosLaboratorio.setVisible(false);
+            mostrarSoloRegistrarExtracciones();
             // En modo edición, ocultamos la botonera para evitar acciones cruzadas.
             btnAgendarExtraccion.setVisible(false);
             ocultarBotonesHeaderPorDefecto();
@@ -1928,7 +1940,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
 
     // -------------------- Informe: ver / imprimir --------------------
     private Laboratorio obtenerLaboratorioSeleccionadoDesdeTabla() {
-        int fila = tablePedidosLaboratorio.getSelectedRow();
+        int fila = filaSeleccionadaLaboratorio();
         if (fila < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro en la tabla.", "Advertencia", JOptionPane.WARNING_MESSAGE);
             return null;
