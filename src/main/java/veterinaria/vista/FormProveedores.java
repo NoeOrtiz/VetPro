@@ -818,29 +818,33 @@ public class FormProveedores extends javax.swing.JPanel {
         JDialog ficha = new JDialog(SwingUtilities.getWindowAncestor(this), "Ficha de proveedor",
                 java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         ficha.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        JPanel contenido = new JPanel(new MigLayout("insets 16, fillx, wrap 2, gapx 12, gapy 10",
-                "[0:245,grow,fill][0:380,grow 2,fill]"));
-        JTextArea titulo = valorFicha(modelo.getValueAt(fila, 2));
+        JPanel contenido = new JPanel(new MigLayout("insets 14 16, fillx, wrap 1, gapy 10", "[0:pref,grow,fill]"));
+        JTextArea titulo = FormProducto.textoFichaProducto(java.util.Objects.toString(modelo.getValueAt(fila, 2), "—"));
         titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 20f));
         JPanel cabecera = new JPanel(new MigLayout("insets 0, fillx, gapx 10", "[0:pref,grow,fill][]"));
         cabecera.setOpaque(false);
         cabecera.add(titulo, "wmin 0");
         cabecera.add(estadoFicha(modelo.getValueAt(fila, 9)), "aligny top");
-        contenido.add(cabecera, "span 2, growx");
+        contenido.add(cabecera, "growx");
 
         JLabel codigo = new JLabel("Código: " + java.util.Objects.toString(modelo.getValueAt(fila, 1), "—"));
-        contenido.add(codigo, "span 2, gapbottom 3");
+        contenido.add(codigo, "gapbottom 3");
 
-        JPanel comercial = bloqueFicha("Datos comerciales");
-        agregarDatoFicha(comercial, "CUIT", modelo.getValueAt(fila, 3));
-        agregarDatoFicha(comercial, "Rubro", modelo.getValueAt(fila, 8));
-        JPanel contacto = bloqueFicha("Contacto");
-        agregarDatoFicha(contacto, "Nombre", modelo.getValueAt(fila, 4));
-        agregarDatoFicha(contacto, "Teléfono", modelo.getValueAt(fila, 5));
-        agregarDatoFicha(contacto, "Correo", modelo.getValueAt(fila, 7));
-        agregarDatoFicha(contacto, "Domicilio comercial", modelo.getValueAt(fila, 6));
-        contenido.add(comercial, "aligny top");
-        contenido.add(contacto, "aligny top");
+        JPanel comercial = FormProducto.tarjetaEditor("Datos comerciales");
+        comercial.add(FormProducto.celdaFichaProducto("CUIT", modelo.getValueAt(fila, 3), false), "growx, wmin 0");
+        comercial.add(FormProducto.celdaFichaProducto("Rubro", modelo.getValueAt(fila, 8), false),
+                "span 2, growx, wmin 0");
+        contenido.add(comercial, "growx");
+
+        JPanel contacto = FormProducto.tarjetaEditor("Contacto");
+        contacto.add(FormProducto.celdaFichaProducto("Nombre", modelo.getValueAt(fila, 4), false),
+                "span 2, growx, wmin 0");
+        contacto.add(FormProducto.celdaFichaProducto("Teléfono", modelo.getValueAt(fila, 5), false), "growx, wmin 0");
+        contacto.add(FormProducto.celdaFichaProducto("Correo", modelo.getValueAt(fila, 7), false),
+                "span 3, growx, wmin 0");
+        contacto.add(FormProducto.celdaFichaProducto("Domicilio comercial", modelo.getValueAt(fila, 6), false),
+                "span 3, growx, wmin 0");
+        contenido.add(contacto, "growx");
 
         JButton cerrar = new JButton("Cerrar");
         EstiloHibrido.botonesPrimarios(cerrar);
@@ -849,23 +853,25 @@ public class FormProveedores extends javax.swing.JPanel {
         JPanel acciones = EstiloHibrido.filaAcciones();
         acciones.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
         acciones.add(cerrar);
-        ficha.add(contenido, BorderLayout.CENTER);
+        JPanel cuerpo = new JPanel(new BorderLayout());
+        cuerpo.add(contenido, BorderLayout.NORTH);
+        JScrollPane desplazamiento = new JScrollPane(cuerpo, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        desplazamiento.setBorder(BorderFactory.createEmptyBorder());
+        ficha.add(desplazamiento, BorderLayout.CENTER);
         ficha.add(acciones, BorderLayout.SOUTH);
         ficha.getRootPane().setDefaultButton(cerrar);
+        var area = EstiloHibrido.areaUtilDialogo(ficha);
+        int ancho = Math.min(com.formdev.flatlaf.util.UIScale.scale(680), area.width - 32);
+        int altoMaximo = area.height - 40;
         ficha.pack();
+        ficha.setSize(ancho, Math.min(altoMaximo, com.formdev.flatlaf.util.UIScale.scale(520)));
+        ficha.validate();
+        int alto = contenido.getPreferredSize().height + acciones.getPreferredSize().height
+                + ficha.getInsets().top + ficha.getInsets().bottom + 8;
+        ficha.setSize(ancho, Math.min(altoMaximo, alto));
         EstiloHibrido.centrarDialogo(ficha);
         ficha.setVisible(true);
-    }
-
-    private JPanel bloqueFicha(String texto) {
-        JPanel bloque = new JPanel(new MigLayout("insets 12, fillx, wrap 2, gapx 10, gapy 8",
-                "[pref][0:pref,grow,fill]"));
-        bloque.putClientProperty("FlatLaf.styleClass", "tarjeta");
-        JLabel titulo = new JLabel(texto);
-        EstiloHibrido.titulos(titulo);
-        titulo.setForeground(javax.swing.UIManager.getColor("App.status.ok.foreground"));
-        bloque.add(titulo, "span 2, gapbottom 4");
-        return bloque;
     }
 
     private JLabel estadoFicha(Object estado) {
@@ -877,26 +883,6 @@ public class FormProveedores extends javax.swing.JPanel {
         etiqueta.setForeground(javax.swing.UIManager.getColor(paleta + ".foreground"));
         etiqueta.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
         return etiqueta;
-    }
-
-    private void agregarDatoFicha(JPanel bloque, String nombre, Object dato) {
-        JLabel etiqueta = new JLabel(nombre);
-        etiqueta.setForeground(javax.swing.UIManager.getColor("App.muted.foreground"));
-        bloque.add(etiqueta, "aligny top");
-        bloque.add(valorFicha(dato), "wmin 0");
-    }
-
-    private JTextArea valorFicha(Object dato) {
-        String texto = java.util.Objects.toString(dato, "").trim();
-        JTextArea valor = new JTextArea(texto.isEmpty() ? "—" : texto);
-        valor.setFont(javax.swing.UIManager.getFont("Label.font"));
-        valor.setEditable(false);
-        valor.setOpaque(false);
-        valor.setLineWrap(true);
-        valor.setWrapStyleWord(true);
-        valor.setColumns(21);
-        valor.setBorder(BorderFactory.createEmptyBorder());
-        return valor;
     }
 
     private boolean esInactivo(Object estado) {
