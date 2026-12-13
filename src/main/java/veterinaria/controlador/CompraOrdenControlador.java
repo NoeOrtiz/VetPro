@@ -37,6 +37,10 @@ public class CompraOrdenControlador {
         return dao.buscarTodos(texto, estado);
     }
 
+    public List<CompraOrden> listarOrdenes(String estado) {
+        return dao.buscarTodos("", estado, true);
+    }
+
     public boolean anular(Integer id) {
         try {
             return dao.anular(id);

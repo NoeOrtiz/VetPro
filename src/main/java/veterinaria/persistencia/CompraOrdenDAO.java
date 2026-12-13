@@ -72,6 +72,10 @@ public class CompraOrdenDAO {
     }
 
     public List<CompraOrden> buscarTodos(String texto, String estado) {
+        return buscarTodos(texto, estado, false);
+    }
+
+    public List<CompraOrden> buscarTodos(String texto, String estado, boolean incluirAnuladas) {
         EntityManager em = getEntityManager();
         try {
             String jpql = "SELECT DISTINCT o FROM CompraOrden o "
@@ -89,7 +93,7 @@ public class CompraOrdenDAO {
             }
             if (hasEstado) {
                 jpql += " AND o.estado = :e";
-            } else {
+            } else if (!incluirAnuladas) {
                 jpql += " AND o.estado <> :anulada";
             }
 
@@ -102,7 +106,7 @@ public class CompraOrdenDAO {
             }
             if (hasEstado) {
                 q.setParameter("e", estadoEnum);
-            } else {
+            } else if (!incluirAnuladas) {
                 q.setParameter("anulada", CompraOrdenEstado.ANULADA);
             }
 
