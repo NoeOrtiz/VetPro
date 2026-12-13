@@ -6,7 +6,10 @@ import com.toedter.calendar.JDateChooser;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.ItemEvent;
-import java.text.MessageFormat;
+import veterinaria.reportes.core.ReporteRequest;
+import veterinaria.reportes.core.ReporteTipo;
+import veterinaria.reportes.pdf.ReporteEjecutor;
+import veterinaria.reportes.pdf.ReporteSelectorUtil;
 import java.text.NumberFormat;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
@@ -828,21 +831,30 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     }
 
     private void imprimirOrdenes() {
-        var modelo = new DefaultTableModel();
-        var columnas = tableOrdenesDeCompras.getColumnModel();
-        for (int c = 1; c < columnas.getColumnCount(); c++) modelo.addColumn(columnas.getColumn(c).getHeaderValue());
+        // Copia del modelo completo: respeta búsqueda y estado, no solo la página visible.
+        List<String[]> filas = new ArrayList<>();
         var datos = tableOrdenesDeCompras.getModel();
+        String consulta = txtBusquedaOrdenCompra.getText();
+        int[] columnas = {7, 2, 9, 3, 4, 8, 5, 6};
         for (int fila = 0; fila < datos.getRowCount(); fila++) {
-            int filaImpresion = fila;
-            String consulta = txtBusquedaOrdenCompra.getText();
+            final int indice = fila;
             if (!consulta.isBlank() && !java.util.stream.IntStream.of(7, 2, 9).anyMatch(columna ->
-                    veterinaria.util.ManejoTablas.coincideBusqueda(datos.getValueAt(filaImpresion, columna), consulta, true))) continue;
-            Object[] celdas = new Object[columnas.getColumnCount() - 1];
-            for (int c = 1; c < columnas.getColumnCount(); c++) celdas[c - 1] = datos.getValueAt(fila, columnas.getColumn(c).getModelIndex());
-            modelo.addRow(celdas);
+                    veterinaria.util.ManejoTablas.coincideBusqueda(datos.getValueAt(indice, columna), consulta, true))) continue;
+            String[] valores = new String[columnas.length];
+            for (int i = 0; i < columnas.length; i++) valores[i] = safe(datos.getValueAt(fila, columnas[i]), "");
+            filas.add(valores);
         }
-        if (modelo.getRowCount() == 0) return;
-        imprimirTabla(modelo, "Órdenes de compra");
+        if (filas.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No hay órdenes para imprimir.");
+            return;
+        }
+        ReporteRequest req = new ReporteRequest()
+                .put("filas", filas)
+                .put("estadoFiltro", safe(jcbFiltarEstadoOrden.getSelectedItem(), "Todos"))
+                .put("busqueda", consulta)
+                .put("emisor", Application.getNombreApellidoUsuarioLogeado())
+                .put("FORMATO_REPORTE", ReporteSelectorUtil.Formato.PDF);
+        ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.COMPRA_ORDEN_LISTADO, req);
     }
 
     private void abrirHistorial(CompraOrden orden) {
@@ -913,25 +925,29 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
     private void imprimirDetalleOrden() {
         if (ordenEnEdicion == null || ordenEnEdicion.getIdCompraOrden() == null || modoEdicion) return;
-        var modelo = new DefaultTableModel(new String[]{"Código", "Producto", "Cantidad", "Costo unitario", "Subtotal"}, 0);
+        List<String[]> filas = new ArrayList<>();
         var datos = tableOrdenPedido.getModel();
+        BigDecimal total = BigDecimal.ZERO;
         for (int fila = 0; fila < datos.getRowCount(); fila++) {
-            modelo.addRow(new Object[]{datos.getValueAt(fila, 1), datos.getValueAt(fila, 2), datos.getValueAt(fila, 3),
-                moneda.format(parseBigDecimalSafe(datos.getValueAt(fila, 4))),
-                moneda.format(parseBigDecimalSafe(datos.getValueAt(fila, 5)))});
+            BigDecimal subtotal = parseBigDecimalSafe(datos.getValueAt(fila, 5));
+            total = total.add(subtotal);
+            filas.add(new String[]{safe(datos.getValueAt(fila, 1), ""),
+                safe(datos.getValueAt(fila, 2), ""), safe(datos.getValueAt(fila, 3), ""),
+                moneda.format(parseBigDecimalSafe(datos.getValueAt(fila, 4))), moneda.format(subtotal)});
         }
-        imprimirTabla(modelo, "Orden " + ordenEnEdicion.getNumeroOrden() + " · " + totalEditor.getText());
-    }
-
-    private void imprimirTabla(DefaultTableModel modelo, String titulo) {
-        JTable copia = new JTable(modelo);
-        copia.setSize(copia.getPreferredSize());
-        copia.doLayout();
-        try {
-            copia.print(JTable.PrintMode.FIT_WIDTH, new MessageFormat("'" + titulo.replace("'", "''") + "'"), null);
-        } catch (java.awt.print.PrinterException ex) {
-            JOptionPane.showMessageDialog(this, "No se pudo imprimir la orden o el listado.");
-        }
+        Proveedor proveedor = ordenEnEdicion.getProveedor();
+        ReporteRequest req = new ReporteRequest()
+                .put("numero", safe(ordenEnEdicion.getNumeroOrden(), ""))
+                .put("estado", textoEstado(ordenEnEdicion.getEstado()))
+                .put("fecha", ordenEnEdicion.getFechaPedido() == null ? "" : fmtFecha.format(ordenEnEdicion.getFechaPedido()))
+                .put("proveedor", proveedor == null ? "" : safe(proveedor.getRazonSocial(), ""))
+                .put("cuit", proveedor == null ? "" : safe(proveedor.getCuit(), ""))
+                .put("observaciones", safe(ordenEnEdicion.getObservacion(), ""))
+                .put("filas", filas)
+                .put("total", moneda.format(total))
+                .put("emisor", Application.getNombreApellidoUsuarioLogeado())
+                .put("FORMATO_REPORTE", ReporteSelectorUtil.Formato.PDF);
+        ReporteEjecutor.ejecutarConAviso(this, ReporteTipo.COMPRA_ORDEN, req);
     }
 
     private boolean puedeCrearProveedor() {
