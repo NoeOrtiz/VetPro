@@ -5,18 +5,15 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
-import java.util.function.Predicate;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import net.miginfocom.swing.MigLayout;
 import veterinaria.entidad.AgendaSlot;
-import veterinaria.entidad.Usuario;
-import veterinaria.servicio.AgendaSlotService;
 import veterinaria.util.PaginacionTablas;
 import veterinaria.util.ui.EstiloHibrido;
 import veterinaria.vista.table.TableGradientCell;
 
-/** Agenda semanal de extracciones. Elegir un horario asigna un profesional libre. La reserva se confirma al guardar el pedido. */
+/** Agenda semanal por servicio. La reserva se confirma al guardar el pedido. */
 public final class AgendaExtraccionDialog {
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("EEE dd/MM", Locale.forLanguageTag("es-AR"));
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
@@ -33,6 +30,7 @@ public final class AgendaExtraccionDialog {
         JButton anterior = new JButton("‹ Semana anterior"), hoy = new JButton("Hoy"), siguiente = new JButton("Semana siguiente ›");
         EstiloHibrido.botonesSecundarios(anterior, hoy, siguiente);
         JLabel semanaTexto = new JLabel();
+        igualarBotones(anterior, hoy, siguiente);
         navegacion.add(anterior); navegacion.add(hoy); navegacion.add(siguiente); navegacion.add(semanaTexto, "align right");
         cuerpo.add(navegacion);
         JPanel dias = new JPanel(new GridLayout(1, 7, 6, 0));
@@ -48,21 +46,53 @@ public final class AgendaExtraccionDialog {
         tabla.getColumnModel().getColumn(0).setPreferredWidth(140);
         tabla.getColumnModel().getColumn(1).setPreferredWidth(350);
         tabla.getColumnModel().getColumn(2).setPreferredWidth(130);
-        PaginacionTablas paginas = new PaginacionTablas(tabla, new JTextField(), 8, 0, 1);
+        tabla.getColumnModel().getColumn(2).setCellRenderer(new TableGradientCell(-1) {
+            private String estado;
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int col) {
+                super.getTableCellRendererComponent(t, "", s, f, r, col);
+                estado = Objects.toString(v, "");
+                return this;
+            }
+            @Override protected void paintComponent(Graphics original) {
+                super.paintComponent(original);
+                if (estado == null || estado.isBlank()) return;
+                Graphics2D g = (Graphics2D) original.create();
+                try {
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean libre = "Libre".equals(estado);
+                    String tipo = libre ? "ok" : "info";
+                    Color fondo = UIManager.getColor("App.status." + tipo + ".background");
+                    Color texto = UIManager.getColor("App.status." + tipo + ".foreground");
+                    boolean oscuro = com.formdev.flatlaf.FlatLaf.isLafDark();
+                    if (fondo == null) fondo = new Color(libre ? (oscuro ? 0x214D39 : 0xDDF2E4) : (oscuro ? 0x1C3D5C : 0xDFEDFA));
+                    if (texto == null) texto = new Color(libre ? (oscuro ? 0x9BDEB4 : 0x20633A) : (oscuro ? 0xA9D5F5 : 0x185481));
+                    g.setFont(getFont()); FontMetrics fm = g.getFontMetrics();
+                    int w = fm.stringWidth(estado) + 16, h = fm.getHeight() + 6;
+                    int x = (getWidth()-w)/2, y = (getHeight()-h)/2;
+                    g.setColor(fondo); g.fillRoundRect(x,y,w,h,h,h);
+                    g.setColor(texto); g.drawString(estado,x+8,y+3+fm.getAscent());
+                } finally { g.dispose(); }
+            }
+        });
+        PaginacionTablas paginas = new PaginacionTablas(tabla, new JTextField(), 30, 0, 1);
         paginas.preservarRenderizadoresPersonalizados();
         JScrollPane scroll = new JScrollPane(tabla);
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setWheelScrollingEnabled(false);
-        scroll.setPreferredSize(new Dimension(730, 265));
-        cuerpo.add(EstiloHibrido.tablaRedondeada(scroll), "grow");
+        scroll.setMinimumSize(new Dimension(0, 0));
+        scroll.setPreferredSize(new Dimension(730, 370));
+        cuerpo.add(EstiloHibrido.tablaRedondeada(scroll), "grow, minheight 0");
+        paginas.activarTamanoAdaptable();
         cuerpo.add(paginas.getControles(), "align center");
         JLabel aviso = new JLabel("Seleccioná un horario disponible.");
         JButton cancelar = new JButton("Cancelar"), usar = new JButton("Usar este horario");
         EstiloHibrido.botonesSecundarios(cancelar); EstiloHibrido.botonesPrimarios(usar);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", cancelar);
+        igualarBotones(cancelar, usar);
         usar.setEnabled(false);
         JPanel pie = new JPanel(new MigLayout("insets 0, fillx", "[grow][][]"));
-        pie.add(aviso); pie.add(cancelar); pie.add(usar);
+        pie.add(aviso); pie.add(cancelar, "h 34!"); pie.add(usar, "h 34!");
         cuerpo.add(pie);
         AgendaSlot[] resultado = {null};
         List<AgendaSlot> opciones = new ArrayList<>();
@@ -120,15 +150,23 @@ public final class AgendaExtraccionDialog {
         d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         d.setContentPane(cuerpo); d.pack();
         Rectangle area=EstiloHibrido.areaUtilDialogo(d);
-        d.setSize(Math.min(850,area.width-32), Math.min(520,area.height-40));
+        int altoDeseado = com.formdev.flatlaf.util.UIScale.scale(680);
+        d.setSize(Math.min(com.formdev.flatlaf.util.UIScale.scale(920),area.width-32), Math.min(altoDeseado,area.height-40));
         EstiloHibrido.centrarDialogo(d);
         SwingUtilities.invokeLater(dibujar);
         d.setVisible(true);
         return resultado[0];
     }
-    private static String nombre(Usuario u) {
-        if(u==null) return "";
-        if(u.getPersona()==null) return Objects.toString(u.getNombreUsuario(),"");
-        return (Objects.toString(u.getPersona().getNombre(),"")+" "+Objects.toString(u.getPersona().getApellido(),"")).strip();
+    private static void igualarBotones(JButton... botones) {
+        EstiloHibrido.alturaAcciones(botones);
+        int ancho = com.formdev.flatlaf.util.UIScale.scale(120);
+        int alto = com.formdev.flatlaf.util.UIScale.scale(EstiloHibrido.ALTO_BOTON_ACCION);
+        for (JButton boton : botones) ancho = Math.max(ancho, boton.getPreferredSize().width);
+        Dimension medida = new Dimension(ancho, alto);
+        for (JButton boton : botones) {
+            boton.setPreferredSize(medida);
+            boton.setMinimumSize(medida);
+            boton.setMaximumSize(medida);
+        }
     }
 }
