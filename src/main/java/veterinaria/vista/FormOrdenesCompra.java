@@ -1518,10 +1518,12 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
         JPanel productos = FormProducto.tarjetaEditor("Productos");
         // La tarjeta de líneas aprovecha el ancho: producto, unidad, cantidad y costo.
+        java.awt.Component encabezadoProductos = productos.getComponent(0);
+        productos.remove(encabezadoProductos);
         productos.setLayout(new MigLayout("insets 8 12, fill, wrap 4, gapx 12, gapy 6, hidemode 3",
                 "[0:pref,grow 60,fill][95:120:145,fill][80:105:135,fill][115:145:180,fill]",
                 "[][][][grow,fill][]"));
-        ((MigLayout) productos.getLayout()).setComponentConstraints(productos.getComponent(0), "span 4, growx, wrap");
+        productos.add(encabezadoProductos, "span 4, growx, wrap");
         unidadProducto.setEditable(false);
         unidadProducto.setFocusable(false);
         productoElegido.setEditable(false);
@@ -1595,6 +1597,11 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         pie.add(btnCancelarOrden);
         pie.add(btnGuardarOrden);
         pie.add(guardarYConfirmar);
+        for (JButton boton : new JButton[]{btnHistorial, imprimirOrden, btnLimpiarOrden, btnCancelarOrden, btnGuardarOrden, guardarYConfirmar}) {
+            Dimension natural = boton.getPreferredSize();
+            int alto = com.formdev.flatlaf.util.UIScale.scale(EstiloHibrido.ALTO_BOTON_ACCION);
+            boton.setPreferredSize(new Dimension(natural.width, alto));
+        }
 
         jpRegistrarPedidos.add(cuerpo, BorderLayout.CENTER);
         jpRegistrarPedidos.add(pie, BorderLayout.SOUTH);

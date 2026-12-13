@@ -120,9 +120,9 @@ public class ProductoDAO {
         if (idProveedor == null) return List.of();
         EntityManager em = getEntityManager();
         try {
-            return em.createQuery("SELECT p FROM Producto p WHERE "
+            return em.createQuery("SELECT p FROM Producto p LEFT JOIN p.proveedor principal WHERE "
                     + "(p.estado = 'Activo' OR p.estado IS NULL OR TRIM(p.estado) = '') "
-                    + "AND (p.proveedor.idProveedor = :id OR EXISTS (SELECT pp.idProductoProveedor FROM ProductoProveedor pp "
+                    + "AND (principal.idProveedor = :id OR EXISTS (SELECT pp.idProductoProveedor FROM ProductoProveedor pp "
                     + "WHERE pp.producto = p AND pp.proveedor.idProveedor = :id AND (pp.activo IS NULL OR pp.activo = true))) "
                     + "ORDER BY p.nombre ASC, p.codigo ASC", Producto.class)
                     .setParameter("id", idProveedor).getResultList();
