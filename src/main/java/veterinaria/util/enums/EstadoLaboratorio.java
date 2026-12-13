@@ -3,6 +3,7 @@ package veterinaria.util.enums;
 public enum EstadoLaboratorio {
 
     PENDIENTE("Pendiente"),
+    CONFIRMADO("Confirmado"),
     PROCESADO("Procesado"),
     ENVIADO("Enviado"),
     RECIBIDO("Recibido"),
