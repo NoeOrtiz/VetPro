@@ -69,6 +69,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private javax.swing.table.TableColumn columnaSeleccionLinea;
     private final JButton guardarYConfirmar = new JButton("Guardar y enviar a aprobación");
     private final JButton cerrarParcial = new JButton("Cerrar parcial");
+    private final JButton flujoDetalle = new JButton();
     private final JTextField observaciones = new JTextField();
     private final JTextField costoUnitario = new JTextField();
     private final JLabel estadoEditor = new JLabel(ESTADO_BORRADOR) {
@@ -184,6 +185,9 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         });
         guardarYConfirmar.addActionListener(e -> guardarOrden(true));
         cerrarParcial.addActionListener(e -> cerrarOrdenParcial());
+        flujoDetalle.addActionListener(e -> {
+            if (ordenEnEdicion != null && !modoEdicion) avanzarOrden(ordenEnEdicion.getIdCompraOrden());
+        });
         jcbProductoProducto.addActionListener(e -> sugerirCostoUnitario());
 
         jcbCategoriaProducto.addItemListener(e -> {
@@ -269,7 +273,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private void mostrarPreview(CompraOrden o) {
         if (o == null) return;
 
-        mostrarEditor("Detalle de la orden");
+        mostrarEditor("Orden " + o.getNumeroOrden());
 
         // Cargar la orden en el formulario en modo solo lectura
         this.ordenEnEdicion = o;
@@ -281,6 +285,11 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         txtNumeroOrden.setEditable(false);
         btnCancelarOrden.setText("Cerrar");
         btnCancelarOrden.setEnabled(true);
+        CompraOrdenEstado estado = o.getEstado();
+        boolean mostrarFlujo = permisoConfirmar && (estado == CompraOrdenEstado.BORRADOR
+                || estado == CompraOrdenEstado.PEND_APROBACION);
+        if (mostrarFlujo) flujoDetalle.setText(accionEstado(estado.siguienteAntesDeRecepcion()));
+        flujoDetalle.setVisible(mostrarFlujo);
     }
 
 
@@ -478,20 +487,28 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private String accionEstado(CompraOrdenEstado destino) {
         return switch (destino) {
             case PEND_APROBACION -> "Enviar a aprobación";
-            case APROBADA -> "Aprobar";
+            case APROBADA -> "Revisar aprobación";
             case ENVIADA -> "Marcar como enviada";
             default -> destino.etiqueta();
         };
     }
 
     private void confirmarOrdenSeleccionada() {
-        if (!permisoConfirmar) return;
-        Integer id = getIdOrdenSeleccionadaEnLista();
-        if (id == null) return;
+        avanzarOrden(getIdOrdenSeleccionadaEnLista());
+    }
+
+    private void avanzarOrden(Integer id) {
+        if (!permisoConfirmar || id == null) return;
         CompraOrden orden = ordenCtrl.buscarPorId(id);
         if (orden == null || orden.getEstado() == null) return;
         CompraOrdenEstado siguiente = orden.getEstado().siguienteAntesDeRecepcion();
         if (siguiente == null) return;
+        if (orden.getEstado() == CompraOrdenEstado.PEND_APROBACION) {
+            mostrarPreview(orden);
+            revisarAprobacion(orden);
+            return;
+        }
+
         String detalle = accionEstado(siguiente);
         if (siguiente == CompraOrdenEstado.ENVIADA) {
             String canal = JOptionPane.showInputDialog(this,
@@ -511,6 +528,31 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         aplicarTransicion(id, siguiente, detalle);
     }
 
+    private void revisarAprobacion(CompraOrden orden) {
+        var productos = java.util.Objects.requireNonNullElse(orden.getItems(), List.<CompraOrdenItem>of());
+        BigDecimal total = BigDecimal.ZERO;
+        for (CompraOrdenItem item : productos) {
+            int cantidad = java.util.Objects.requireNonNullElse(item.getCantidad(), 0);
+            total = total.add(java.util.Objects.requireNonNullElse(item.getSubtotal(),
+                    java.util.Objects.requireNonNullElse(item.getCostoUnitario(), BigDecimal.ZERO)
+                            .multiply(BigDecimal.valueOf(cantidad))));
+        }
+
+        String proveedor = orden.getProveedor() == null ? "Sin proveedor"
+                : safe(orden.getProveedor().getRazonSocial(), "Sin proveedor");
+        Object[] opciones = {"Aprobar orden", "Devolver a borrador", "Cancelar"};
+        JPanel resumen = new JPanel(new MigLayout("insets 0, wrap 1, gapy 5"));
+        resumen.add(new JLabel(proveedor + " — " + productos.size() + (productos.size() == 1 ? " producto" : " productos")));
+        resumen.add(new JLabel("Total: " + moneda.format(total)));
+        int opcion = JOptionPane.showOptionDialog(this, resumen, "Revisar " + orden.getNumeroOrden(),
+                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opciones, opciones[2]);
+        if (opcion == 0) {
+            aplicarTransicion(orden.getIdCompraOrden(), CompraOrdenEstado.APROBADA, "Orden aprobada");
+        } else if (opcion == 1) {
+            aplicarTransicion(orden.getIdCompraOrden(), CompraOrdenEstado.BORRADOR, "Orden devuelta a borrador");
+        }
+    }
+
     private void cerrarOrdenParcial() {
         if (!permisoConfirmar) return;
         Integer id = getIdOrdenSeleccionadaEnLista();
@@ -528,7 +570,14 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
 
     private void aplicarTransicion(Integer id, CompraOrdenEstado destino, String detalle) {
         if (ordenCtrl.cambiarEstado(id, destino, detalle)) {
+            boolean detalleAbierto = ordenEnEdicion != null
+                    && id.equals(ordenEnEdicion.getIdCompraOrden()) && jpRegistrarPedidos.isShowing();
             cargarListaOrdenes();
+            if (detalleAbierto) {
+                CompraOrden actualizada = ordenCtrl.buscarPorId(id);
+                if (actualizada != null) mostrarPreview(actualizada);
+                else mostrarListado();
+            }
         } else {
             JOptionPane.showMessageDialog(this, "No se pudo cambiar el estado. Actualizá el listado y revisá la orden.");
         }
@@ -759,6 +808,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     }
 
     private void mostrarEditor(String titulo) {
+        flujoDetalle.setVisible(false);
         lbInternaciones.setText(titulo);
         filaBusqueda.setVisible(false);
         filaAcciones.setVisible(false);
@@ -766,6 +816,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     }
 
     private void mostrarListado() {
+        flujoDetalle.setVisible(false);
         lbInternaciones.setText("Gestión de órdenes de compra");
         filaBusqueda.setVisible(true);
         filaAcciones.setVisible(true);
@@ -1303,6 +1354,8 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         EstiloHibrido.estilizarAccionOperacion(btnHistorial, "movimientos_stock.svg");
         EstiloHibrido.estilizarAccionOperacion(historialListado, "movimientos_stock.svg");
         EstiloHibrido.estilizarAccionOperacion(cerrarParcial, "guardar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(flujoDetalle, "guardar_usuario.svg");
+        EstiloHibrido.alturaAcciones(flujoDetalle);
         EstiloHibrido.alturaAcciones(btnHistorial, historialListado, cerrarParcial);
         configurarListadoOrdenes();
         configurarEditorOrden();
@@ -1319,7 +1372,12 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private void configurarListadoOrdenes() {
         jpHeader.removeAll();
         jpHeader.setLayout(new MigLayout("insets 0, fillx, wrap 1, gapy 7, hidemode 3", "[grow,fill]"));
-        jpHeader.add(lbInternaciones);
+        JPanel encabezado = new JPanel(new BorderLayout(8, 0));
+        encabezado.setOpaque(false);
+        encabezado.add(lbInternaciones, BorderLayout.CENTER);
+        encabezado.add(flujoDetalle, BorderLayout.EAST);
+        flujoDetalle.setVisible(false);
+        jpHeader.add(encabezado);
         filaBusqueda = new JPanel(new MigLayout("insets 0 0 0 8, fillx", "[][0:pref,grow,fill][]"));
         filaBusqueda.add(new JLabel("Buscar orden:"));
         filaBusqueda.add(txtBusquedaOrdenCompra, "h 34!");

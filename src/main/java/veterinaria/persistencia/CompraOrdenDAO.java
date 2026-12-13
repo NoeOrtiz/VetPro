@@ -184,6 +184,7 @@ public class CompraOrdenDAO {
                     .setParameter("estado", veterinaria.entidad.CompraRecepcionEstado.CONFIRMADA)
                     .getSingleResult() == 0;
         }
+        if (destino == CompraOrdenEstado.BORRADOR) return actual == CompraOrdenEstado.PEND_APROBACION;
         if (destino == CompraOrdenEstado.CERRADA_PARCIAL) return actual == CompraOrdenEstado.REC_PARCIAL;
         return destino == actual.siguienteAntesDeRecepcion();
     }
