@@ -59,7 +59,8 @@ public class Hospitalizacion implements Serializable {
     private String modalidad;
     public String getModalidad() { return modalidad == null || modalidad.isBlank() ? "Internación" : modalidad; }
     public void setModalidad(String valor) { modalidad = valor; }
-    public boolean esObservacion() { return "Observación".equals(getModalidad()); }
+    public static final java.util.List<String> MODALIDADES_OBSERVACION = java.util.List.of("Observación","Sueroterapia","Postquirúrgico","Control / recuperación");
+    public boolean esObservacion() { return MODALIDADES_OBSERVACION.contains(getModalidad()); }
     public String estadoVisible() {
         if ("Internado".equalsIgnoreCase(estado) && esObservacion()) return "En observación";
         if ("Alta medica".equalsIgnoreCase(estado)) return "Alta médica";

@@ -45,7 +45,7 @@ public class HospitalizacionService {
     private boolean capacidadDisponible(EntityManager em,Hospitalizacion h) {
         if(!h.esObservacion()) return true;
         int cap=Math.max(1,Math.min(50,Integer.parseInt(config(em,"HOSPITALIZACION_CAPACIDAD_OBSERVACION","1"))));
-        return em.createQuery("SELECT COUNT(h) FROM Hospitalizacion h WHERE LOWER(h.estado)='internado' AND h.modalidad='Observación'",Long.class).getSingleResult()<cap;
+        return em.createQuery("SELECT COUNT(h) FROM Hospitalizacion h WHERE LOWER(h.estado)='internado' AND h.modalidad IN :tipos",Long.class).setParameter("tipos",Hospitalizacion.MODALIDADES_OBSERVACION).getSingleResult()<cap;
     }
     private boolean pacienteValido(Hospitalizacion h) {
         return h!=null && h.getMascota()!=null && h.getCliente()!=null && h.getMascota().getIdMascota()!=null
@@ -214,13 +214,16 @@ public class HospitalizacionService {
         }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
 
+    public static boolean horarioDeIngresoAlcanzado(Hospitalizacion h) {
+        return h!=null && h.getFechaIngreso()!=null && h.getHora()!=null && !h.getFechaIngreso().atTime(h.getHora()).isAfter(LocalDateTime.now());
+    }
     public boolean registrarIngresoPendiente(Integer idHospitalizacion,String diagnostico,Integer idUsuarioGestion) {
         if(idHospitalizacion==null || !permiso("GUARDAR") || !esVeterinario() || diagnostico==null || diagnostico.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario()))return false;
         EntityManager em=JPAUtil.getEntityManager();
         try{
             em.getTransaction().begin();bloquear(em);
             Hospitalizacion h=em.find(Hospitalizacion.class,idHospitalizacion,LockModeType.PESSIMISTIC_WRITE);
-            if(h==null || EstadoHospitalizacion.fromEtiqueta(h.getEstado())!=EstadoHospitalizacion.PENDIENTE || h.getFechaIngreso()==null || h.getFechaIngreso().isAfter(java.time.LocalDate.now()) || h.getMascota()==null || !capacidadDisponible(em,h))return false;
+            if(h==null || EstadoHospitalizacion.fromEtiqueta(h.getEstado())!=EstadoHospitalizacion.PENDIENTE || !horarioDeIngresoAlcanzado(h) || h.getMascota()==null || !capacidadDisponible(em,h))return false;
             em.find(Mascota.class,h.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE);
             if(existeOtroInternado(em,h.getMascota().getIdMascota(),h.getIdHospitalizacion()))return false;
             if(h.getSlot()!=null){

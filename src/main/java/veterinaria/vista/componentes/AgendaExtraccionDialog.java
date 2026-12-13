@@ -44,7 +44,7 @@ public final class AgendaExtraccionDialog {
         cuerpo.add(navegacion);
         JPanel dias = new JPanel(new GridLayout(1, 7, 6, 0));
         cuerpo.add(dias);
-        DefaultTableModel modelo = new DefaultTableModel(new String[]{"Horario", "Servicio", "Disponibilidad"}, 0) {
+        DefaultTableModel modelo = new DefaultTableModel(new String[]{"Horario", "Laboratorio".equals(nombreServicio)?"Servicio":"Veterinario", "Disponibilidad"}, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         JTable tabla = new JTable(modelo);
@@ -162,7 +162,7 @@ public final class AgendaExtraccionDialog {
         d.setContentPane(cuerpo); d.pack();
         Rectangle area=EstiloHibrido.areaUtilDialogo(d);
         int altoDeseado = com.formdev.flatlaf.util.UIScale.scale(680);
-        d.setSize(Math.min(com.formdev.flatlaf.util.UIScale.scale(920),area.width-32), Math.min(altoDeseado,area.height-40));
+        d.setSize(Math.min(com.formdev.flatlaf.util.UIScale.scale(980),area.width-32), Math.min(altoDeseado,area.height-64));
         EstiloHibrido.centrarDialogo(d);
         SwingUtilities.invokeLater(dibujar);
         d.setVisible(true);

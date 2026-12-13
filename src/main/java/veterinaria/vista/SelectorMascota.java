@@ -46,7 +46,7 @@ final class SelectorMascota {
         contenido.add(filtro, BorderLayout.NORTH);
 
         DefaultTableModel modelo = new DefaultTableModel(
-                new String[]{"Mascota", "Especie", "Dueño", "DNI del dueño", "Estado"}, 0) {
+                new String[]{"Mascota", "Especie", "Dueño", "DNI del dueño", "Castrado/a", "Estado"}, 0) {
             @Override
             public boolean isCellEditable(int fila, int columna) {
                 return false;
@@ -59,8 +59,10 @@ final class SelectorMascota {
         tabla.getTableHeader().setReorderingAllowed(false);
         tabla.setDefaultRenderer(Object.class, new veterinaria.vista.table.TableGradientCell());
         EstiloHibrido.tablaClientes(tabla, -1);
-        tabla.getColumnModel().getColumn(2).setPreferredWidth(180);
-        tabla.setPreferredScrollableViewportSize(new java.awt.Dimension(720, 330));
+        int[] anchos = {140, 85, 210, 110, 100, 85};
+        for(int i=0;i<anchos.length;i++) { var col=tabla.getColumnModel().getColumn(i); col.setPreferredWidth(anchos[i]); col.setCellRenderer(new veterinaria.vista.table.TableGradientCell(-1)); }
+        tabla.getColumnModel().getColumn(4).setMinWidth(85);
+        tabla.setPreferredScrollableViewportSize(new java.awt.Dimension(850, 330));
         JScrollPane vistaResultados = new JScrollPane(tabla,
                 JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         vistaResultados.setWheelScrollingEnabled(false);
@@ -68,6 +70,11 @@ final class SelectorMascota {
         PaginacionTablas paginas = new PaginacionTablas(tabla, filtro, 10,
                 new int[]{0, 2, 3}, new int[]{0, 2, 3});
         paginas.activarBusquedaPorPrefijo();
+        paginas.preservarRenderizadoresPersonalizados();
+        var a=EstiloHibrido.envolverColumnaAjustada(tabla,0,filtro);
+        var b=EstiloHibrido.envolverColumnaAjustada(tabla,2,filtro);
+        var d=EstiloHibrido.envolverColumnaAjustada(tabla,3,filtro);
+        paginas.activarFilasMultilinea(f->Math.max(a.applyAsInt(f),Math.max(b.applyAsInt(f),d.applyAsInt(f))));
         filtro.setLayout(new BorderLayout());
         filtro.add(paginas.getBotonLimpiar(), BorderLayout.EAST);
 
@@ -134,6 +141,7 @@ final class SelectorMascota {
                                 (Objects.toString(persona.getNombre(), "") + " " + Objects.toString(persona.getApellido(), "")).trim();
                         modelo.addRow(new Object[]{mascota.getNombre() + " (#" + mascota.getIdMascota() + ")",
                             mascota.getEspecie(), duenio, persona == null ? "" : persona.getDni(),
+                            mascota.getCastrado()==null||mascota.getCastrado().isBlank()?"Sin registrar":mascota.getCastrado(),
                             mascota.isActivo() ? "Activa" : "Inactiva"});
                     }
                     estado.setText(resultados.isEmpty() ? "No hay mascotas registradas." : "");
@@ -148,7 +156,9 @@ final class SelectorMascota {
         }.execute();
         dialogo.pack();
         paginas.activarTamanoAdaptable();
-        dialogo.setLocationRelativeTo(origen);
+        java.awt.Rectangle area=EstiloHibrido.areaUtilDialogo(dialogo);
+        dialogo.setSize(Math.min(Math.max(dialogo.getWidth(), 890),area.width-32),Math.min(dialogo.getHeight(),area.height-40));
+        EstiloHibrido.centrarDialogo(dialogo);
         SwingUtilities.invokeLater(filtro::requestFocusInWindow);
         dialogo.setVisible(true);
     }
