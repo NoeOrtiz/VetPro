@@ -51,6 +51,7 @@ public class FormProveedores extends javax.swing.JPanel {
     private boolean permisoEditar;
     private boolean permisoEstado;
     private boolean permisoFicha;
+    private java.util.function.Consumer<Proveedor> retornoDesdeOrden;
     private Proveedor proveedor = new Proveedor();
     private Persona personaProveedor = new Persona();
     private SesionUsuario sesion = Application.getSesionUsuario();
@@ -89,6 +90,27 @@ public class FormProveedores extends javax.swing.JPanel {
         filtroEstado.addActionListener(evt -> actualizarFiltroEstado());
         actualizarAccionesSegunSeleccion();
         SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
+    }
+
+    /** Reutiliza el alta normal y devuelve el proveedor creado al editor de OC. */
+    public boolean iniciarAltaDesdeOrden(java.util.function.Consumer<Proveedor> retorno) {
+        if (retorno == null || sesion == null || sesion.getUsuario() == null
+                || !sesion.puede("FormProveedores") || !sesion.puede("FormProveedores.NUEVO")
+                || !sesion.puede("FormProveedores.GUARDAR")
+                || !btnNuevo.isEnabled() || !btnGuardar.isEnabled()) return false;
+        retornoDesdeOrden = retorno;
+        btnNuevoActionPerformed(null);
+        return true;
+    }
+
+    public boolean altaDesdeOrdenActiva() {
+        return retornoDesdeOrden != null;
+    }
+
+    private void finalizarAltaDesdeOrden(Proveedor creado) {
+        var retorno = retornoDesdeOrden;
+        retornoDesdeOrden = null;
+        if (retorno != null) retorno.accept(creado);
     }
 
     private void asegurarValidacionCUIT() {
@@ -1060,6 +1082,10 @@ public class FormProveedores extends javax.swing.JPanel {
         normalizarCamposFormulario();
         if (validarDatosProveedor() && confirmarPersistenciaProveedor()) {
             if (persistirProveedor()) {
+                if (altaDesdeOrdenActiva()) {
+                    finalizarAltaDesdeOrden(proveedor);
+                    return;
+                }
                 limpiarCamposFormulario();
                 jpDatosPersonales.setVisible(false);
                 jpDatosProveedor.setVisible(false);
@@ -1075,6 +1101,10 @@ public class FormProveedores extends javax.swing.JPanel {
     }//GEN-LAST:event_btnGuardarActionPerformed
 
     private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
+        if (altaDesdeOrdenActiva()) {
+            finalizarAltaDesdeOrden(null);
+            return;
+        }
         limpiarCamposFormulario();
         lbProveedores.setText("Gestión de proveedores");
         panelBotones.setVisible(true);

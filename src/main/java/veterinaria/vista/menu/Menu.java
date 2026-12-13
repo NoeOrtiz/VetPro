@@ -297,6 +297,11 @@ public class Menu extends JPanel {
         runEvent(index, subIndex);
     }
 
+    /** Actualiza el resaltado del menú sin volver a ejecutar la navegación. */
+    public void marcarSeleccion(int index, int subIndex) {
+        setSelected(index, subIndex);
+    }
+
     /** Un solo submenú desplegado al mismo tiempo, como en la UI del compañero. */
     protected void toggleMenu(MenuItem selected) {
         for (Component component : panelMenu.getComponents()) {

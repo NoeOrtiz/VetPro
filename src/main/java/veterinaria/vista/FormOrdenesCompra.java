@@ -38,6 +38,7 @@ import veterinaria.entidad.Proveedor;
 import veterinaria.entidad.util.ProductoItem;
 import veterinaria.entidad.util.ProveedorItem;
 import veterinaria.util.PermisoUI;
+import veterinaria.vista.application.Application;
 
 public class FormOrdenesCompra extends javax.swing.JPanel {
 
@@ -61,6 +62,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
     private final JButton imprimirListado = new JButton("Imprimir listado");
     private final JButton editarLinea = new JButton("Editar línea");
     private final JButton buscarProveedorOrden = new JButton("Buscar proveedor");
+    private final JButton altaProveedorOrden = new JButton("Nuevo proveedor");
     private final JButton buscarProductoOrden = new JButton("Buscar producto");
     private final JButton imprimirOrden = new JButton("Imprimir OC");
     private final JButton btnHistorial = new JButton("Historial");
@@ -176,6 +178,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         imprimirListado.addActionListener(e -> imprimirOrdenes());
         editarLinea.addActionListener(e -> editarLineaSeleccionada());
         buscarProveedorOrden.addActionListener(e -> abrirSelectorProveedor());
+        altaProveedorOrden.addActionListener(e -> abrirAltaProveedor());
         buscarProductoOrden.addActionListener(e -> buscarEnCombo(jcbProductoProducto, "Buscar producto del rubro"));
         imprimirOrden.addActionListener(e -> imprimirDetalleOrden());
         btnHistorial.addActionListener(e -> abrirHistorial(ordenEnEdicion));
@@ -930,6 +933,35 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         }
     }
 
+    private boolean puedeCrearProveedor() {
+        var sesion = Application.getSesionUsuario();
+        return sesion != null && sesion.getUsuario() != null
+                && sesion.puede("FormProveedores")
+                && sesion.puede("FormProveedores.NUEVO")
+                && sesion.puede("FormProveedores.GUARDAR");
+    }
+
+    private void abrirAltaProveedor() {
+        if (!modoEdicion || isOrdenConfirmada() || !puedeCrearProveedor()) return;
+        // Conservar esta misma instancia: fecha, observaciones, líneas y selección.
+        String estadoAnterior = Application.consultarEstadoUsuario();
+        FormProveedores alta = new FormProveedores();
+        if (!alta.iniciarAltaDesdeOrden(creado -> {
+            Application.actualizarEstadoUsuario(estadoAnterior);
+            if (creado != null && creado.getIdProveedor() != null) {
+                seleccionarProveedorEnCombo(creado.getIdProveedor());
+                if (jcbProveedor.getSelectedIndex() == 0) {
+                    ProveedorItem item = new ProveedorItem(creado.getIdProveedor(), creado.getRazonSocial());
+                    jcbProveedor.addItem(item);
+                    jcbProveedor.setSelectedItem(item);
+                }
+            }
+            Application.mostrarFormularioEnMenu(this, 7, 2);
+            SwingUtilities.invokeLater(jcbProveedor::requestFocusInWindow);
+        })) return;
+        Application.mostrarFormularioEnMenu(alta, 7, 1);
+    }
+
     private void abrirSelectorProveedor() {
         var selector = veterinaria.vista.componentes.SelectorTitularInforme.proveedores();
         selector.addPropertyChangeListener("titular", evento -> {
@@ -1041,6 +1073,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         btnCancelarOrden.setEnabled(enabled);
         observaciones.setEditable(enabled);
         buscarProveedorOrden.setEnabled(enabled);
+        altaProveedorOrden.setEnabled(enabled && puedeCrearProveedor());
         buscarProductoOrden.setEnabled(enabled);
         boolean guardada = ordenEnEdicion != null && ordenEnEdicion.getIdCompraOrden() != null;
         imprimirOrden.setEnabled(!enabled && guardada);
@@ -1051,6 +1084,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         btnGuardarOrden.setVisible(!soloLectura);
         guardarYConfirmar.setVisible(!soloLectura);
         buscarProveedorOrden.setVisible(!soloLectura);
+        altaProveedorOrden.setVisible(!soloLectura && puedeCrearProveedor());
         for (JComponent control : controlesEdicionLinea) control.setVisible(!soloLectura);
         int columnaVisible = tableOrdenPedido.convertColumnIndexToView(0);
         if (soloLectura && columnaVisible >= 0) {
@@ -1081,6 +1115,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         txtNumeroOrden.setEnabled(!bloqueada);
         jdcFechaPedido.setEnabled(!bloqueada);
         jcbProveedor.setEnabled(!bloqueada);
+        altaProveedorOrden.setEnabled(!bloqueada && puedeCrearProveedor());
         btnAgregarProducto.setEnabled(!bloqueada);
         btnQuitarProducto.setEnabled(!bloqueada);
         jcbCategoriaProducto.setEnabled(!bloqueada);
@@ -1347,7 +1382,9 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         EstiloHibrido.alturaAcciones(btnNuevaOrdenCompra, btnGuardarOrden, btnConfirmarOrden, limpiarBusqueda,
                 verOrden, imprimirListado, btnEditarOrdenPedido, btnEliminarOrdenPedido, btnAgregarProducto,
                 btnCancelarOrden, btnQuitarProducto, editarLinea, btnLimpiarOrden,
-                buscarProveedorOrden, buscarProductoOrden, imprimirOrden, guardarYConfirmar);
+                buscarProveedorOrden, altaProveedorOrden, buscarProductoOrden, imprimirOrden, guardarYConfirmar);
+        EstiloHibrido.botonesSecundarios(altaProveedorOrden);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", altaProveedorOrden);
         EstiloHibrido.estilizarAccionOperacion(buscarProveedorOrden, "buscar.svg");
         EstiloHibrido.estilizarAccionOperacion(buscarProductoOrden, "buscar.svg");
         EstiloHibrido.estilizarAccionOperacion(imprimirOrden, "imprimir_recibo.svg");
@@ -1493,7 +1530,7 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         estadoEditor.setFont(estadoEditor.getFont().deriveFont(java.awt.Font.BOLD));
         estadoEditor.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         datos.add(estadoEditor, "w pref!, alignx left, aligny center");
-        datos.add(campoOrden("Proveedor: *", conBusqueda(jcbProveedor, buscarProveedorOrden)), "span 2, growx");
+        datos.add(campoOrden("Proveedor: *", conBusqueda(jcbProveedor, buscarProveedorOrden, altaProveedorOrden)), "span 2, growx");
         ((javax.swing.text.AbstractDocument) observaciones.getDocument()).setDocumentFilter(new javax.swing.text.DocumentFilter() {
             @Override public void replace(FilterBypass fb, int offset, int length, String texto,
                     javax.swing.text.AttributeSet atributos) throws javax.swing.text.BadLocationException {
@@ -1601,11 +1638,19 @@ public class FormOrdenesCompra extends javax.swing.JPanel {
         return new java.awt.Color(rgb);
     }
 
-    private JPanel conBusqueda(JComboBox<?> combo, JButton buscar) {
+    private JPanel conBusqueda(JComboBox<?> combo, JButton buscar, JButton... adicionales) {
         JPanel fila = new JPanel(new BorderLayout(8, 0));
         fila.setOpaque(false);
         fila.add(combo, BorderLayout.CENTER);
-        fila.add(buscar, BorderLayout.EAST);
+        if (adicionales.length == 0) {
+            fila.add(buscar, BorderLayout.EAST);
+        } else {
+            JPanel acciones = new JPanel(new MigLayout("insets 0, gapx 8, hidemode 3", "[]"));
+            acciones.setOpaque(false);
+            acciones.add(buscar);
+            for (JButton boton : adicionales) acciones.add(boton);
+            fila.add(acciones, BorderLayout.EAST);
+        }
         return fila;
     }
 

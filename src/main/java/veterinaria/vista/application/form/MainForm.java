@@ -347,6 +347,16 @@ public class MainForm extends JLayeredPane {
 
         // Añadir eventos a los menús y submenús
         menu.addMenuEvent((int index, int subIndex, MenuAction action) -> {
+            // El alta contextual conserva una OC sin guardar: no descartarla desde el menú.
+            if (formularioActual instanceof FormProveedores proveedores && proveedores.altaDesdeOrdenActiva()) {
+                action.cancel();
+                if (index != 7 || subIndex != 1) {
+                    JOptionPane.showMessageDialog(this,
+                            "Guardá o cancelá el alta del proveedor para volver a la orden de compra.",
+                            "Orden de compra en edición", JOptionPane.INFORMATION_MESSAGE);
+                }
+                return;
+            }
             switch (index) {
                 case 0: //Home
                     Application.showForm(new FormBienvenida());
@@ -417,6 +427,7 @@ public class MainForm extends JLayeredPane {
     }
 
     public void showForm(Component component) {
+        formularioActual = component;
         panelBody.removeAll(); // Limpiar el contenido anterior
         TableLayoutSupport.prepare(component);
 
@@ -495,6 +506,7 @@ public class MainForm extends JLayeredPane {
 
     private Menu menu;
     private JPanel panelBody;
+    private Component formularioActual;
     private JButton menuButton;
     private NotificationBell notificationBell;
     private JLabel avatarPerfil;

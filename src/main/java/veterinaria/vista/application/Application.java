@@ -183,6 +183,15 @@ public class Application extends javax.swing.JFrame {
         app.mainForm.setSelectedMenu(index, subIndex);
     }
 
+    /** Navegación contextual sin disparar el evento que crea otra instancia del formulario. */
+    public static void mostrarFormularioEnMenu(Component component, int index, int subIndex) {
+        if (app == null || app.mainForm == null || sesionUsuario == null
+                || sesionUsuario.getUsuario() == null
+                || !sesionUsuario.puede(component.getClass().getSimpleName())) return;
+        showForm(component);
+        app.mainForm.getMenu().marcarSeleccion(index, subIndex);
+    }
+
     private static void configurarTextosDialogosEnEspañol() {
         UIManager.put("OptionPane.yesButtonText", "SI");
         UIManager.put("OptionPane.noButtonText", "NO");
