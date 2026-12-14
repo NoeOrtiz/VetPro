@@ -2362,7 +2362,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
 
                 if (!ok) {
                     JOptionPane.showMessageDialog(this,
-                            "No se pudo registrar el ingreso. Verifique que el registro esté en estado Pendiente.",
+                            "No se pudo registrar el ingreso. Actualice el listado e intente nuevamente.",
                             "Acción no permitida",
                             JOptionPane.WARNING_MESSAGE);
                     return;
@@ -2378,6 +2378,9 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                 return;
             } catch (HospitalizacionService.HospitalizacionActivaException e) {
                 JOptionPane.showMessageDialog(this, e.getMessage(), "Hospitalización existente", JOptionPane.WARNING_MESSAGE);
+                return;
+            } catch (HospitalizacionService.IngresoNoPermitidoException e) {
+                JOptionPane.showMessageDialog(this, e.getMessage(), "Ingreso no permitido", JOptionPane.WARNING_MESSAGE);
                 return;
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(this,
@@ -2522,6 +2525,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
             actualizarBotonesPorSeleccion();
         } catch (HospitalizacionService.HospitalizacionActivaException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Hospitalización existente", JOptionPane.WARNING_MESSAGE);
+        } catch (HospitalizacionService.IngresoNoPermitidoException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Ingreso no permitido", JOptionPane.WARNING_MESSAGE);
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "Error al guardar la Hospitalización: " + e.getMessage(), "Advertencia", JOptionPane.WARNING_MESSAGE);
         }

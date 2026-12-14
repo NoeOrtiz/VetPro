@@ -76,10 +76,19 @@ public class HospitalizacionService {
     private boolean modalidadPermitida(EntityManager em,Hospitalizacion h) {
         return h.esObservacion() || ("Internación".equals(h.getModalidad()) && "1".equals(config(em,"HOSPITALIZACION_PERMITIR_INTERNACION","0")));
     }
-    private boolean capacidadDisponible(EntityManager em,Hospitalizacion h) {
-        if(!h.esObservacion()) return true;
+    public static final class IngresoNoPermitidoException extends IllegalStateException {
+        public IngresoNoPermitidoException(String mensaje) { super(mensaje); }
+    }
+
+    private void validarCapacidadDisponible(EntityManager em,Hospitalizacion h) {
+        if(!h.esObservacion()) return;
         int cap=Math.max(1,Math.min(50,Integer.parseInt(config(em,"HOSPITALIZACION_CAPACIDAD_OBSERVACION","1"))));
-        return em.createQuery("SELECT COUNT(h) FROM Hospitalizacion h WHERE LOWER(h.estado)='internado' AND h.modalidad IN :tipos",Long.class).setParameter("tipos",Hospitalizacion.MODALIDADES_OBSERVACION).getSingleResult()<cap;
+        long ocupadas=em.createQuery("SELECT COUNT(h) FROM Hospitalizacion h WHERE LOWER(h.estado)='internado' AND h.modalidad IN :tipos",Long.class)
+                .setParameter("tipos",Hospitalizacion.MODALIDADES_OBSERVACION).getSingleResult();
+        if(ocupadas>=cap) throw new IngresoNoPermitidoException(
+                "No hay plazas disponibles para observación.\n"
+                +"Ocupadas: "+ocupadas+" | Capacidad configurada: "+cap+".\n"
+                +"Verifique los pacientes en observación y la capacidad real habilitada de la clínica.");
     }
     private boolean pacienteValido(Hospitalizacion h) {
         return h!=null && h.getMascota()!=null && h.getCliente()!=null && h.getMascota().getIdMascota()!=null
@@ -123,7 +132,8 @@ public class HospitalizacionService {
             Mascota m=em.find(Mascota.class,h.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE);
             if(m==null || m.getCliente()==null || !java.util.Objects.equals(m.getCliente().getIdCliente(),h.getCliente().getIdCliente()) ) return false;
             validarSinOtraActiva(em,m.getIdMascota(),null);
-            if(!modalidadPermitida(em,h) || !capacidadDisponible(em,h)) return false;
+            if(!modalidadPermitida(em,h)) throw new IngresoNoPermitidoException("La modalidad de atención no está habilitada en la configuración de la clínica.");
+            validarCapacidadDisponible(em,h);
             var actor=em.getReference(Usuario.class,SesionUsuario.getInstancia().getUsuario().getIdUsuario());
             Usuario profesional=profesionalIngreso(em,h.getVeterinario());
             if(profesional==null)return false;
@@ -291,22 +301,31 @@ public class HospitalizacionService {
     }
 
     public boolean registrarIngresoPendiente(Integer idHospitalizacion,String diagnostico,Integer idUsuarioGestion,Integer idProfesional) {
-        if(idHospitalizacion==null || !puedeRegistrarIngreso() || diagnostico==null || diagnostico.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario()))return false;
+        if(!puedeRegistrarIngreso()) throw new IngresoNoPermitidoException("El usuario no tiene permiso para registrar ingresos clínicos.");
+        if(idHospitalizacion==null) throw new IngresoNoPermitidoException("No se identificó la hospitalización seleccionada.");
+        if(diagnostico==null || diagnostico.isBlank()) throw new IngresoNoPermitidoException("Ingrese el diagnóstico del paciente.");
+        if(!java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario())) throw new IngresoNoPermitidoException("La sesión cambió. Vuelva a seleccionar el ingreso.");
         EntityManager em=JPAUtil.getEntityManager();
         try{
             em.getTransaction().begin();bloquear(em);
             Hospitalizacion h=em.find(Hospitalizacion.class,idHospitalizacion,LockModeType.PESSIMISTIC_WRITE);
-            if(h==null || EstadoHospitalizacion.fromEtiqueta(h.getEstado())!=EstadoHospitalizacion.PENDIENTE || !horarioDeIngresoAlcanzado(h) || h.getMascota()==null || !capacidadDisponible(em,h))return false;
-            em.find(Mascota.class,h.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE);
+            if(h==null) throw new IngresoNoPermitidoException("La hospitalización ya no está disponible.");
+            if(EstadoHospitalizacion.fromEtiqueta(h.getEstado())!=EstadoHospitalizacion.PENDIENTE)
+                throw new IngresoNoPermitidoException("El ingreso ya no está pendiente. Estado actual: "+h.estadoVisible()+". Actualice el listado.");
+            if(!horarioDeIngresoAlcanzado(h)) throw new IngresoNoPermitidoException("Todavía no se alcanzó la fecha y hora programadas para este ingreso.");
+            if(h.getMascota()==null) throw new IngresoNoPermitidoException("La hospitalización no tiene un paciente asociado.");
+            if(em.find(Mascota.class,h.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE)==null)
+                throw new IngresoNoPermitidoException("El paciente asociado ya no está disponible.");
             validarSinOtraActiva(em,h.getMascota().getIdMascota(),h.getIdHospitalizacion());
+            validarCapacidadDisponible(em,h);
             if(h.getSlot()!=null){
                 AgendaSlot s=slotDAO.findByIdForUpdate(em,h.getSlot().getIdSlot());
-                if(s==null || s.getEstadoSlot()!=AgendaSlot.EstadoSlot.RESERVADO)return false;
+                if(s==null || s.getEstadoSlot()!=AgendaSlot.EstadoSlot.RESERVADO) throw new IngresoNoPermitidoException("El horario asociado ya no está reservado. Revise la programación del ingreso.");
                 s.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);h.setSlot(null);
             }
             var actor=em.getReference(Usuario.class,idUsuarioGestion);
             Usuario elegido=idProfesional==null?null:em.find(Usuario.class,idProfesional);
-            Usuario profesional=profesionalIngreso(em,elegido);if(profesional==null)return false;
+            Usuario profesional=profesionalIngreso(em,elegido);if(profesional==null) throw new IngresoNoPermitidoException("El profesional que registra el ingreso no está activo o no está habilitado como veterinario.");
             String antes=resumenAuditoria(h);
             h.setVeterinarioPrevisto(h.getVeterinarioPrevisto());
             h.setVeterinario(profesional);h.setUsuarioGestion(actor);h.setUsuarioIngreso(actor);h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
