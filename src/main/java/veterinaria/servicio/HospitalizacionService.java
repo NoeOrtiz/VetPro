@@ -37,6 +37,9 @@ public class HospitalizacionService {
         return permiso("GUARDAR") && s!=null && s.getRol()!=null
                 && (esVeterinario() || "Administrador".equalsIgnoreCase(s.getRol().getNombreRol()));
     }
+    public boolean puedeRegistrarAlta() {
+        return puedeRegistrarIngreso();
+    }
     private Usuario profesionalIngreso(EntityManager em, Usuario previsto) {
         Integer id=esVeterinario()?SesionUsuario.getInstancia().getUsuario().getIdUsuario():previsto==null?null:previsto.getIdUsuario();
         Usuario u=id==null?null:em.find(Usuario.class,id);
@@ -250,7 +253,7 @@ public class HospitalizacionService {
         }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
 public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fechaHoraAlta, String tratamiento, Integer idUsuarioGestion) {
-    if (idHospitalizacion == null || !permiso("GUARDAR") || !esVeterinario() || fechaHoraAlta == null || fechaHoraAlta.isAfter(LocalDateTime.now()) || tratamiento == null || tratamiento.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario())) return false;
+    if (idHospitalizacion == null || !puedeRegistrarAlta() || fechaHoraAlta == null || fechaHoraAlta.isAfter(LocalDateTime.now()) || tratamiento == null || tratamiento.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario())) return false;
 
     EntityManager em = JPAUtil.getEntityManager();
     try {
@@ -278,6 +281,11 @@ public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fech
             managed.setSlot(null);
         }
 
+        // El administrador registra las indicaciones del profesional responsable, sin sustituirlo.
+        if (!esVeterinario() && managed.getVeterinario() == null) {
+            em.getTransaction().rollback();
+            return false;
+        }
         managed.setFechaAlta(fechaHoraAlta);
         managed.setTratamiento(tratamiento);
         managed.setEstado(EstadoHospitalizacion.ALTA.getEtiqueta());

@@ -806,7 +806,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         btnRegistrarIngresoHospitalizacion.setEnabled(p&&ingresoVigente&&hospitalizacionService.puedeRegistrarIngreso());
         String fechaProgramada=java.util.Objects.toString(tableHospitalizaciones.getModel().getValueAt(tableHospitalizaciones.convertRowIndexToModel(f),4),"");
         btnRegistrarIngresoHospitalizacion.setToolTipText(!p?"Seleccioná un ingreso pendiente":!hospitalizacionService.puedeRegistrarIngreso()?"No tenés permiso para registrar el ingreso":!ingresoVigente?"Disponible desde el "+fechaProgramada:null);
-        btnAltaPacienteHospitalizacion.setEnabled(i&&permiso("GUARDAR")&&hospitalizacionService.esVeterinario());btnCancelarHospitalizacion.setEnabled(p&&permiso("ELIMINAR"));
+        btnAltaPacienteHospitalizacion.setEnabled(i&&hospitalizacionService.puedeRegistrarAlta());btnCancelarHospitalizacion.setEnabled(p&&permiso("ELIMINAR"));
     }
     private void initListeners(){
         jcbFiltroEstado.addActionListener(e->aplicarFiltros());
@@ -2179,11 +2179,12 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                     ? (hospitalizacion.getCliente().getPersona().getNombre() + " " + hospitalizacion.getCliente().getPersona().getApellido())
                     : "-";
 
-            String msg = "Se dará el alta médica a:\n"
+            String msg = "Se registrará el alta médica de:\n"
                     + "Mascota: " + nombreMascota + "\n"
                     + "Cliente: " + nombreCliente + "\n"
-                    + "Fecha/Hora Alta: " + fechaHoraAlta.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")) + "\n\n"
-                    + "¿Desea confirmar?";
+                    + "Fecha/Hora Alta: " + fechaHoraAlta.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")) + "\n"
+                    + "Veterinario responsable: " + nombreCompletoUsuario(hospitalizacion.getVeterinario()) + "\n\n"
+                    + (hospitalizacionService.esVeterinario() ? "¿Desea confirmar?" : "¿Confirma que el alta y las indicaciones fueron autorizadas por el veterinario responsable?");
 
             int resp = JOptionPane.showConfirmDialog(this, msg, "Confirmar alta médica", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (resp != JOptionPane.YES_OPTION) {
@@ -2200,7 +2201,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
 
                 if (!ok) {
                     JOptionPane.showMessageDialog(this,
-                            "No se pudo dar el alta. Verifique que el registro esté en estado Internado.",
+                            "No se pudo registrar el alta. Verifique el estado del paciente, el profesional responsable y que la fecha y hora sean válidas.",
                             "Acción no permitida",
                             JOptionPane.WARNING_MESSAGE);
                     return;
@@ -2510,7 +2511,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
 
     private void btnAltaPacienteHospitalizacionActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAltaPacienteHospitalizacionActionPerformed
         String estadoSel = getEstadoSeleccionado();
-        if (!hospitalizacionService.esVeterinario() || !permiso("GUARDAR")) return;
+        if (!hospitalizacionService.puedeRegistrarAlta()) return;
         if (estadoSel == null) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro para dar el alta.");
             return;
@@ -2530,7 +2531,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
             jpAltaPaciente.setVisible(true);
             jpButtonPanel.setVisible(true);
             // En alta, habilitar fecha alta (si aplica)
-            configurarRestriccionFechaAlta();resumenAlta.setText("Paciente: "+hospitalizacion.getMascota().getNombre()+" | "+hospitalizacion.getModalidad());btnLimpiar.setVisible(false);btnGuardar.setText("Dar alta médica");btnGuardar.setEnabled(permiso("GUARDAR"));
+            configurarRestriccionFechaAlta();spFechaHoraAlta.setValue(new Date());resumenAlta.setText("Paciente: "+hospitalizacion.getMascota().getNombre()+" | Veterinario responsable: "+nombreCompletoUsuario(hospitalizacion.getVeterinario()));btnLimpiar.setVisible(false);btnGuardar.setText("Dar alta médica");btnGuardar.setEnabled(permiso("GUARDAR"));
             spFechaHoraAlta.setEnabled(true);
             taTratamiento.setEnabled(true);
         }
