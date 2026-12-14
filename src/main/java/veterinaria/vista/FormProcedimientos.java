@@ -891,7 +891,10 @@ private void syncObservacionesPorEstado() {
         btnEditar.setEnabled(editar && estado==EstadoProcedimiento.PENDIENTE);
         Procedimiento registro=seleccion?registrosProcedimientos.get((Integer)tableProcedimientos.getValueAt(fila,1)):null;
         boolean castracion=registro!=null && registro.esQuirurgico();
-        btnDerivar.setEnabled(clinico && sesion.puede("FormHospitalizaciones.GUARDAR") && (estado==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA || (!castracion && estado==EstadoProcedimiento.EN_PREPARACION)));
+        btnDerivar.setEnabled(clinico && registro!=null && registro.getHospitalizacion()==null && sesion.puede("FormHospitalizaciones.GUARDAR")
+                && (estado==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA || (!castracion && estado==EstadoProcedimiento.EN_PREPARACION)));
+        btnDerivar.setToolTipText(registro!=null && registro.getHospitalizacion()!=null
+                ?"El procedimiento ya tiene una hospitalización vinculada.":"Registrar observación clínica adicional en Hospitalización.");
         EstadoProcedimiento siguiente=estado==EstadoProcedimiento.PENDIENTE?EstadoProcedimiento.EN_PREPARACION:
             estado==EstadoProcedimiento.EN_PREPARACION&&castracion?EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO:
             estado==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO&&castracion?EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA:null;
@@ -906,21 +909,108 @@ private void syncObservacionesPorEstado() {
         Integer id=(Integer)tableProcedimientos.getValueAt(fila,1);
         var p=procedimientoControlador.buscarProcedimientoPorId(id);
         if(p==null)return;
-        JTextArea motivo=new JTextArea(3,32);motivo.setLineWrap(true);motivo.setWrapStyleWord(true);
+        var estado=EstadoProcedimiento.fromEtiqueta(p.getEstado());
+        if(p.getHospitalizacion()!=null || estado==null ||
+                (estado!=EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA && (p.esQuirurgico()||estado!=EstadoProcedimiento.EN_PREPARACION))){
+            JOptionPane.showMessageDialog(this,"El procedimiento ya fue derivado o cambió de estado. Se actualizará el listado.","Derivación no disponible",JOptionPane.WARNING_MESSAGE);
+            cargarProcedimientosEnTabla();paginas.limpiarSeleccion();actualizarAcciones();return;
+        }
+        final int max=240;
+        JPanel contenido=new JPanel(new BorderLayout(0,10));
+        contenido.setBorder(BorderFactory.createEmptyBorder(12,16,12,16));
+        JPanel cabecera=new JPanel(new java.awt.GridLayout(0,1,0,3));cabecera.setOpaque(false);
+        JLabel titulo=new JLabel("Derivar a observación — "+p.getMascota().getNombre());
+        EstiloHibrido.tituloPrincipal(titulo);cabecera.add(titulo);
+        JLabel referencia=new JLabel("Procedimiento N.º "+id+"  ·  "+p.getProcedimiento());
+        referencia.setForeground(UIManager.getColor("Label.disabledForeground"));cabecera.add(referencia);
+        contenido.add(cabecera,BorderLayout.NORTH);
+
+        JPanel cuerpo=new JPanel(new java.awt.GridBagLayout());cuerpo.setOpaque(false);
+        JPanel datos=new JPanel(new java.awt.GridBagLayout());
+        datos.putClientProperty("FlatLaf.styleClass","tarjeta");
+        datos.setBorder(BorderFactory.createEmptyBorder(8,10,8,10));
+        agregarDatoAccion(datos,0,"Profesional",p.getUsuarioAtiende());
+        if(p.getAnestesiologo()!=null)agregarDatoAccion(datos,1,"Anestesiólogo",p.getAnestesiologo());
+        agregarFilaAccion(cuerpo,0,datos,0);
+        JPanel estados=new JPanel(new java.awt.GridLayout(1,2,8,0));estados.setOpaque(false);
+        estados.add(tarjetaEstadoAccion("Procedimiento",estado));
+        JPanel destino=new JPanel(new BorderLayout(0,3));destino.putClientProperty("FlatLaf.styleClass","tarjeta");
+        destino.setBorder(BorderFactory.createEmptyBorder(7,10,7,10));
+        JLabel lblDestino=new JLabel("Hospitalización");lblDestino.setForeground(UIManager.getColor("Label.disabledForeground"));
+        JLabel valorDestino=new JLabel("En observación");valorDestino.setFont(valorDestino.getFont().deriveFont(Font.BOLD));
+        java.awt.Color color=UIManager.getColor("App.status.info.foreground");
+        if(color==null)color=com.formdev.flatlaf.FlatLaf.isLafDark()?new java.awt.Color(0x9AC6F5):new java.awt.Color(0x185481);
+        valorDestino.setForeground(color);destino.add(lblDestino,BorderLayout.NORTH);destino.add(valorDestino,BorderLayout.CENTER);
+        estados.add(destino);agregarFilaAccion(cuerpo,1,estados,7);
+
         JComboBox<ProfesionalAccion> profesional=new JComboBox<>();
-        if(sesion.esProfesionalVeterinario())profesional.addItem(new ProfesionalAccion(sesion.getUsuario().getIdUsuario(),nombreVisibleUsuario(sesion.getUsuario())));
-        else{profesional.addItem(new ProfesionalAccion(null,"Seleccione veterinario"));for(Usuario u:usuarioDAO.obtenerUsuariosVeterinarios())profesional.addItem(new ProfesionalAccion(u.getIdUsuario(),nombreVisibleUsuario(u)));}
-        JPanel panel=new JPanel(new MigLayout("insets 6,fillx,wrap 1,gapy 6","[grow,fill]"));
-        panel.add(new JLabel("<html><b>"+htmlSeguro(p.getMascota().getNombre())+"</b> — "+htmlSeguro(p.getProcedimiento())+"<br>Se vinculará la observación al procedimiento existente.</html>"));
-        panel.add(new JLabel("Veterinario responsable: *"));panel.add(profesional,"h 34!");
-        panel.add(new JLabel("Motivo clínico de observación adicional: *"));panel.add(new JScrollPane(motivo),"h 82!");
-        if(JOptionPane.showConfirmDialog(this,panel,"Derivar a Hospitalización",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION)return;
-        try{
+        boolean vet=sesion.esProfesionalVeterinario();
+        if(vet)profesional.addItem(new ProfesionalAccion(sesion.getUsuario().getIdUsuario(),nombreVisibleUsuario(sesion.getUsuario())));
+        else {
+            profesional.addItem(new ProfesionalAccion(null,"Seleccione veterinario"));
+            for(Usuario u:usuarioDAO.obtenerUsuariosVeterinarios())profesional.addItem(new ProfesionalAccion(u.getIdUsuario(),nombreVisibleUsuario(u)));
+        }
+        profesional.setEnabled(!vet);profesional.setPreferredSize(new Dimension(280,34));
+        agregarFilaAccion(cuerpo,2,new JLabel("Veterinario responsable de la observación: *"),9);
+        agregarFilaAccion(cuerpo,3,profesional,3);
+        JTextArea motivo=new JTextArea(3,26);motivo.setLineWrap(true);motivo.setWrapStyleWord(true);
+        motivo.setMargin(new java.awt.Insets(6,8,6,8));
+        JLabel contador=new JLabel("0 / "+max);contador.setForeground(UIManager.getColor("Label.disabledForeground"));
+        JPanel etiqueta=new JPanel(new BorderLayout());etiqueta.setOpaque(false);
+        etiqueta.add(new JLabel("Motivo clínico de la derivación: *"),BorderLayout.WEST);etiqueta.add(contador,BorderLayout.EAST);
+        agregarFilaAccion(cuerpo,4,etiqueta,9);
+        JScrollPane entrada=new JScrollPane(motivo);entrada.setPreferredSize(new Dimension(320,80));
+        entrada.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        agregarFilaAccion(cuerpo,5,entrada,3);
+        JLabel ayuda=new JLabel("<html>Se registrará una hospitalización vinculada para cuidados adicionales.<br>El procedimiento conservará su estado actual.</html>");
+        ayuda.setFont(ayuda.getFont().deriveFont(11f));ayuda.setForeground(UIManager.getColor("Label.disabledForeground"));
+        agregarFilaAccion(cuerpo,6,ayuda,9);
+
+        JPanel superior=new JPanel(new BorderLayout());superior.setOpaque(false);superior.add(cuerpo,BorderLayout.NORTH);
+        JScrollPane zona=new JScrollPane(superior);zona.setBorder(BorderFactory.createEmptyBorder());
+        zona.setOpaque(false);zona.getViewport().setOpaque(false);
+        zona.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        zona.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        zona.setPreferredSize(new Dimension(460,cuerpo.getPreferredSize().height+2));
+        contenido.add(zona,BorderLayout.CENTER);
+        JButton volver=new JButton("Volver"),confirmar=new JButton("Derivar a observación");
+        EstiloHibrido.estilizarAccionOperacion(volver,"cancelar_usuario.svg");
+        EstiloHibrido.botonesPrimarios(confirmar);EstiloHibrido.iconosBoton("registrar_ingreso.svg",confirmar);
+        EstiloHibrido.alturaAcciones(volver,confirmar);
+        volver.setPreferredSize(new Dimension(105,34));confirmar.setPreferredSize(new Dimension(Math.max(180,confirmar.getPreferredSize().width),34));
+        JPanel botones=new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT,8,0));botones.setOpaque(false);
+        botones.add(volver);botones.add(confirmar);contenido.add(botones,BorderLayout.SOUTH);
+        JDialog dialogo=new JDialog(SwingUtilities.getWindowAncestor(this),"Derivar a Hospitalización",java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);dialogo.setContentPane(contenido);
+        dialogo.getRootPane().registerKeyboardAction(e->dialogo.dispose(),KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE,0),JComponent.WHEN_IN_FOCUSED_WINDOW);
+        Runnable validar=()->{
             var elegido=(ProfesionalAccion)profesional.getSelectedItem();
-            Integer hospitalizacion=new veterinaria.servicio.HospitalizacionService().derivarDesdeProcedimiento(id,elegido==null?null:elegido.id(),motivo.getText());
-            cargarProcedimientosEnTabla();paginas.limpiarSeleccion();actualizarAcciones();
-            JOptionPane.showMessageDialog(this,"Observación vinculada a Hospitalización N.º "+hospitalizacion+".","Derivación registrada",JOptionPane.INFORMATION_MESSAGE);
-        }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"No se pudo derivar",JOptionPane.WARNING_MESSAGE);}
+            int n=motivo.getText().strip().length();contador.setText(n+" / "+max);
+            confirmar.setEnabled(elegido!=null&&elegido.id()!=null&&n>0&&n<=max);
+        };
+        profesional.addActionListener(e->validar.run());
+        motivo.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
+            public void insertUpdate(javax.swing.event.DocumentEvent e){validar.run();}
+            public void removeUpdate(javax.swing.event.DocumentEvent e){validar.run();}
+            public void changedUpdate(javax.swing.event.DocumentEvent e){validar.run();}
+        });
+        volver.addActionListener(e->dialogo.dispose());
+        confirmar.addActionListener(e->{
+            var elegido=(ProfesionalAccion)profesional.getSelectedItem();
+            Integer hospitalizacion;
+            try {
+                hospitalizacion=new veterinaria.servicio.HospitalizacionService().derivarDesdeProcedimiento(id,elegido==null?null:elegido.id(),motivo.getText());
+            }catch(Exception ex){JOptionPane.showMessageDialog(dialogo,ex.getMessage(),"No se pudo derivar",JOptionPane.WARNING_MESSAGE);return;}
+            dialogo.dispose();cargarProcedimientosEnTabla();paginas.limpiarSeleccion();actualizarAcciones();tableProcedimientos.repaint();
+            JOptionPane.showMessageDialog(this,"<html><b>Derivación registrada correctamente.</b><br><br>Paciente: "+htmlSeguro(p.getMascota().getNombre())+
+                "<br>Hospitalización N.º "+hospitalizacion+"<br>Estado de hospitalización: En observación<br><br>El seguimiento adicional se realiza desde Hospitalización.</html>",
+                "Paciente derivado",JOptionPane.INFORMATION_MESSAGE);
+        });
+        validar.run();dialogo.pack();java.awt.Rectangle area=EstiloHibrido.areaUtilDialogo(dialogo);
+        dialogo.setSize(Math.min(dialogo.getWidth(),Math.max(1,area.width-24)),Math.min(dialogo.getHeight(),Math.max(1,area.height-24)));
+        dialogo.setResizable(false);EstiloHibrido.centrarDialogo(dialogo);
+        SwingUtilities.invokeLater(()->{if(vet)motivo.requestFocusInWindow();else profesional.requestFocusInWindow();});
+        dialogo.setVisible(true);
     }
     private void avanzarSeleccionado(){
         int f=obtenerFilaMarcadaView();if(f<0||!btnAvanzarProcedimiento.isEnabled())return;
@@ -964,8 +1054,9 @@ private void syncObservacionesPorEstado() {
         JPanel datos=new JPanel(new java.awt.GridBagLayout());
         datos.putClientProperty("FlatLaf.styleClass","tarjeta");
         datos.setBorder(BorderFactory.createEmptyBorder(8,10,8,10));
-        agregarDatoAccion(datos,0,"Profesional previsto",p.getUsuarioAtiende());
-        if(p.getAnestesiologo()!=null)agregarDatoAccion(datos,1,"Anestesiólogo previsto",p.getAnestesiologo());
+        agregarDatoAccion(datos,0,"Profesional",p.getUsuarioAtiende());
+        if(p.getAnestesiologo()!=null)agregarDatoAccion(datos,1,"Anestesiólogo",p.getAnestesiologo());
+        datos.setToolTipText("Equipo asignado al procedimiento. El veterinario que confirma se registra por separado.");
         agregarFilaAccion(cuerpo,0,datos,0);
         JPanel estados=new JPanel(new java.awt.GridLayout(1,2,8,0));estados.setOpaque(false);
         estados.add(tarjetaEstadoAccion("Estado actual",esperado));
@@ -1190,16 +1281,16 @@ private void syncObservacionesPorEstado() {
         filtroEstado.setPrototypeDisplayValue("En recuperación");
         derecha.add(new JLabel("Estado:"));derecha.add(filtroEstado,"w 145!,h 34!");derecha.add(btnNuevo,"w 165!,h 34!");
         filtros.add(busqueda,BorderLayout.CENTER);filtros.add(derecha,BorderLayout.EAST);jpHeader.add(filtros);
-        JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 6","[grow][][][][][][]"));
+        JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 5","[grow][][][][][][][]"));
+        acciones.setOpaque(false);
         acciones.add(new JPanel(),"growx");
-        for(JButton boton:new JButton[]{verFicha,btnEditar,btnAvanzarProcedimiento,btnAltaProcedimiento,btnCancelarProcedimiento,btnImprimirFicha})acciones.add(boton,"h 34!");
+        for(JButton boton:new JButton[]{verFicha,btnEditar,btnAvanzarProcedimiento,btnDerivar,btnAltaProcedimiento,btnCancelarProcedimiento,btnImprimirFicha})acciones.add(boton,"h 34!");
         jpHeader.add(acciones);
         btnAvanzarProcedimiento.addActionListener(e->avanzarSeleccionado());
         btnAltaProcedimiento.addActionListener(e->{if(btnAltaProcedimiento.isEnabled())abrirAccion(EstadoProcedimiento.DADO_DE_ALTA);});
         btnCancelarProcedimiento.addActionListener(e->{if(btnCancelarProcedimiento.isEnabled())abrirAccion(EstadoProcedimiento.CANCELADO);});
         btnImprimirFicha.addActionListener(e->imprimirSeleccionado());
         EstiloHibrido.estilizarAccionOperacion(btnDerivar,"registrar_ingreso.svg");EstiloHibrido.alturaAcciones(btnDerivar);
-        JPanel derivacion=new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT,0,0));derivacion.setOpaque(false);derivacion.add(btnDerivar);jpHeader.add(derivacion);
         btnDerivar.addActionListener(e->derivarSeleccionado());
         filtroEstado.addActionListener(e->aplicarFiltroEstado());
         limpiarBusqueda.addActionListener(e->{txtBusqueda.setText("");paginas.limpiarSeleccion();actualizarAcciones();});
