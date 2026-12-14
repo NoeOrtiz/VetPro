@@ -21,6 +21,14 @@ public enum EstadoLaboratorio {
         return etiqueta;
     }
 
+    /** Etiqueta de presentación; no modifica los estados persistidos. */
+    public static String etiquetaVisible(String valor) {
+        EstadoLaboratorio estado = fromEtiqueta(valor);
+        if (estado == COMPLETADO) return "Finalizado";
+        if (estado == PROCESADO) return "Muestra extraída";
+        return valor == null ? "" : valor;
+    }
+
     @Override
     public String toString() {
         return etiqueta;

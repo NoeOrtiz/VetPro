@@ -110,7 +110,7 @@ public class InformeLaboratorioDialog extends JDialog {
             sb.append("Fecha de recepción del análisis: ").append("\n");
         }
 
-        sb.append("Estado: ").append(n(lab.getEstado())).append("\n\n");
+        sb.append("Estado: ").append(n(veterinaria.util.enums.EstadoLaboratorio.etiquetaVisible(lab.getEstado()))).append("\n\n");
 
         sb.append("Motivo de extracción: ").append(n(lab.getMotivoExtraccion())).append("\n");
         sb.append("Tipo de análisis: ").append(n(lab.getTipoAnalisis())).append("\n\n");

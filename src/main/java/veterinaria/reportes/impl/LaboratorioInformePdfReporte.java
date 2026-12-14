@@ -30,7 +30,7 @@ public class LaboratorioInformePdfReporte extends AbstractPdfReporte {
         float x = pdf.getMargin(), y = pdf.getY(), w = pdf.getUsableWidth();
         pdf.roundRect(x, y-18, w, 23, 5, PdfStyle.ACCENT_SOFT, null, 0);
         pdf.text(PdfStyle.TXT_BOLD_FONT, 11, x+9, y-10,
-                "Extracción N.º " + dato(lab.getIdLaboratorio()) + "   |   Estado: " + dato(lab.getEstado()), PdfStyle.ACCENT_DARK);
+                "Extracción N.º " + dato(lab.getIdLaboratorio()) + "   |   Estado: " + dato(veterinaria.util.enums.EstadoLaboratorio.etiquetaVisible(lab.getEstado())), PdfStyle.ACCENT_DARK);
         pdf.down(33);
 
         seccion(pdf, "PACIENTE");
@@ -46,7 +46,7 @@ public class LaboratorioInformePdfReporte extends AbstractPdfReporte {
         fila(pdf, new String[]{"FECHA EXTRACCIÓN", "FECHA ENVÍO", "FECHA RECEPCIÓN"},
                 new String[]{extraccion, fecha(lab.getFechaEnvio()), fecha(lab.getFechaRecepcion())});
         fila(pdf, new String[]{"ESTADO", "MOTIVO", "TIPO DE ANÁLISIS"},
-                new String[]{dato(lab.getEstado()), dato(lab.getMotivoExtraccion()), dato(lab.getTipoAnalisis())});
+                new String[]{dato(veterinaria.util.enums.EstadoLaboratorio.etiquetaVisible(lab.getEstado())), dato(lab.getMotivoExtraccion()), dato(lab.getTipoAnalisis())});
         pdf.down(10);
 
         seccion(pdf, "INFORME / DIAGNÓSTICO");

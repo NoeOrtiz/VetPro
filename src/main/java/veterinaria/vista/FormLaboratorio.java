@@ -77,6 +77,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     private JPanel filtrosListado, accionesListado;
     private final java.util.Map<JButton, Boolean> permisosAccion = new java.util.HashMap<>();
     private boolean cargandoListado;
+    private final java.util.Map<Integer, Laboratorio> pedidosVisibles = new java.util.HashMap<>();
     private final JButton limpiarBusqueda = new JButton("Limpiar");
     private final JTextField clienteVisible = new JTextField();
     private final JTextField veterinarioVisible = new JTextField(), horarioVisible = new JTextField();
@@ -323,7 +324,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         jcbFiltrarEstado.addItem("Muestra extraída");
         jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_ENVIADO);
         jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_RECIBIDO);
-        jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_COMPLETADO);
+        jcbFiltrarEstado.addItem(EstadoLaboratorio.etiquetaVisible(Constantes.ESTADO_LABORATORIO_COMPLETADO));
         jcbFiltrarEstado.addItem(Constantes.ESTADO_LABORATORIO_CANCELADO);
         jcbFiltrarEstado.setSelectedItem("Activos");
     }
@@ -371,6 +372,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         return -1;
     }
     private void initTableSelectionListener() {
+        tablePedidosLaboratorio.putClientProperty("vetpro.seleccion.rapida", Boolean.TRUE);
         new ManejoTablas().asegurarSeleccionUnica(tablePedidosLaboratorio);
         veterinaria.util.GestorTablas.instalarSeleccion(tablePedidosLaboratorio, this::actualizarBotoneraSegunSeleccion);
         tablePedidosLaboratorio.getRowSorter().addRowSorterListener(e -> SwingUtilities.invokeLater(this::actualizarBotoneraSegunSeleccion));
@@ -385,7 +387,9 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         if (cargandoListado || !jpPedidosLaboratorio.isVisible()) return;
         int fila = filaSeleccionadaLaboratorio();
         if (fila < 0) return;
-        Laboratorio lab = laboratorioControlador.obtenerLaboratorioPorId((Integer) tablePedidosLaboratorio.getValueAt(fila, 1));
+        // La selección no debe bloquear el EDT con consultas a MySQL.
+        // Las operaciones efectivas vuelven a consultar y validar el pedido.
+        Laboratorio lab = pedidosVisibles.get((Integer) tablePedidosLaboratorio.getValueAt(fila, 1));
         if (lab == null || !puedeGestionarLaboratorio(lab)) return;
         String estado = lab.getEstado();
         boolean pendiente = Constantes.ESTADO_LABORATORIO_PENDIENTE.equals(estado);
@@ -407,7 +411,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         if (recibida) btnRecibirLaboratorio.setText("Generar informe");
     }
     private String estadoVisible(String estado) {
-        return Constantes.ESTADO_LABORATORIO_PROCESADO.equalsIgnoreCase(estado) ? "Muestra extraída" : safe(estado);
+        return EstadoLaboratorio.etiquetaVisible(estado);
     }
 
     private List<Laboratorio> obtenerLaboratoriosVisibles() {
@@ -451,6 +455,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         paginas.limpiarSeleccion();
         DefaultTableModel model = (DefaultTableModel) tablePedidosLaboratorio.getModel();
         model.setRowCount(0);
+        pedidosVisibles.clear();
         List<Laboratorio> laboratorios = obtenerLaboratoriosVisibles();
         String estadoFiltro = (jcbFiltrarEstado != null && jcbFiltrarEstado.getSelectedItem() != null)
                 ? String.valueOf(jcbFiltrarEstado.getSelectedItem())
@@ -497,6 +502,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
                 laboratorio.getFechaRecepcion(),
                 estadoVisible(laboratorio.getEstado()), profesional
             };
+            pedidosVisibles.put(laboratorio.getIdLaboratorio(), laboratorio);
             model.addRow(fila);
         }
         // Si hay texto en búsqueda, mantenerlo aplicado luego de recargar el modelo
@@ -1145,7 +1151,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
                     g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
                     String tipo = switch (estado) {
                         case "Pendiente", "En extracción" -> "warning";
-                        case "Completado", "Confirmado" -> "ok";
+                        case "Finalizado", "Confirmado" -> "ok";
                         case "Cancelado" -> "danger";
                         default -> "info";
                     };
@@ -2060,12 +2066,12 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
             return;
         }
 
-        JOptionPane.showMessageDialog(this, "Informe guardado. El estudio está completado y disponible en la historia clínica.", "Completado", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, "Informe guardado. El estudio está finalizado y disponible en la historia clínica.", "Finalizado", JOptionPane.INFORMATION_MESSAGE);
 
         taDiagnostico.setText("");
         laboratorioInformeId = null;
         mostrarSoloPedidosLaboratorio();
-        if (!"Todos".equals(jcbFiltrarEstado.getSelectedItem())) jcbFiltrarEstado.setSelectedItem(Constantes.ESTADO_LABORATORIO_COMPLETADO);
+        if (!"Todos".equals(jcbFiltrarEstado.getSelectedItem())) jcbFiltrarEstado.setSelectedItem(EstadoLaboratorio.etiquetaVisible(Constantes.ESTADO_LABORATORIO_COMPLETADO));
         cargarLaboratorioEnTabla();
         tablePedidosLaboratorio.clearSelection();
         ocultarBotonesHeaderPorDefecto();
