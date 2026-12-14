@@ -65,6 +65,7 @@ public final class RegistroProcedimientoDialog extends JDialog {
         JPanel intervencion=seccion("Intervención");
         agregarPar(intervencion,1,"Fecha programada",fecha,"Hora programada",hora);
         agregarPar(intervencion,2,"Motivo",p.getMotivo(),"Atención",modalidad(p));
+        if(p.getDuracionEstimadaMin()!=null)agregarCampo(intervencion,3,0,2,"Duración estimada",p.getDuracionEstimadaMin()+" min");
         agregar(cuerpo,intervencion,1,7);
         JPanel equipo=seccion("Equipo profesional");
         agregarPar(equipo,1,"Profesional previsto",p.getUsuarioAtiende(),"Anestesiólogo previsto",p.getAnestesiologo());

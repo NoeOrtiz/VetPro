@@ -92,6 +92,10 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
     private final JComboBox<String> filtroEstado = new JComboBox<>();
     private JPanel campoMotivo, campoAnestesia, campoCancelacion;
     private final JTextField estadoProgramacion=new JTextField("Pendiente");
+    private final JButton btnDerivar=new JButton("Derivar a observación");
+    private final java.util.Map<Integer,Procedimiento> registrosProcedimientos=new java.util.HashMap<>();
+    private java.util.List<veterinaria.servicio.CatalogoProcedimientosService.Tipo> catalogo=java.util.List.of();
+    private final JLabel duracionVisible=new JLabel(" ");
     private final JButton btnAvanzarProcedimiento=new JButton("Registrar ingreso"), btnAltaProcedimiento=new JButton("Dar alta médica"),
         btnCancelarProcedimiento=new JButton("Cancelar procedimiento"), btnImprimirFicha=new JButton("Imprimir ficha");
     private final java.util.Map<String,veterinaria.entidad.ProfesionalExterno> anestesiologosExternos=new java.util.LinkedHashMap<>();
@@ -110,6 +114,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         jpRegistrarProcedimientos.setVisible(false);
         jpBotones.setVisible(false);
         cargarCombosBoxs();
+        cargarCatalogo();
         cargarComboUsuarioAtiendeSegunProcedimiento();
         cargarEstadosProcedimiento();
         configurarSpinnerHora(null);
@@ -273,35 +278,39 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         actualizarVisibilidadCamposPorProcedimiento((String) jcbProcedimiento.getSelectedItem());
     }
 
-    private boolean esProcedimientoCastracion(String procedimientoSeleccionado) {
-        return procedimientoSeleccionado != null
-                && PROCEDIMIENTO_CASTRACION.equalsIgnoreCase(procedimientoSeleccionado.trim());
+    private void cargarCatalogo(){
+        catalogo=veterinaria.servicio.CatalogoProcedimientosService.listar();
+        DefaultComboBoxModel<String> modelo=new DefaultComboBoxModel<>();
+        modelo.addElement("Seleccionar procedimiento");
+        for(var t:catalogo)if(t.activo())modelo.addElement(t.nombre());
+        jcbProcedimiento.setModel(modelo);
     }
-
-    private void actualizarVisibilidadCamposPorProcedimiento(String procedimientoSeleccionado) {
-        boolean mostrarCampos = esProcedimientoCastracion(procedimientoSeleccionado);
-
-        lbMotivo.setVisible(mostrarCampos);
-        jcbMotivo.setVisible(mostrarCampos);
-        lbAnestesiologo.setVisible(mostrarCampos);
-        jcbAnestesiologo.setVisible(mostrarCampos);
-
-        jcbMotivo.setEnabled(mostrarCampos && !modoEdicion);
-        jcbAnestesiologo.setEnabled(mostrarCampos && (!modoEdicion || EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado())==EstadoProcedimiento.PENDIENTE || EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado())==EstadoProcedimiento.EN_PREPARACION));
-        if(campoMotivo!=null) campoMotivo.setVisible(mostrarCampos);
-        if(campoAnestesia!=null) campoAnestesia.setVisible(mostrarCampos);
-
-        if (!mostrarCampos) {
-            if (jcbMotivo.getItemCount() > 0) {
-                jcbMotivo.setSelectedIndex(0);
-            }
-            if (jcbAnestesiologo.getItemCount() > 0) {
-                jcbAnestesiologo.setSelectedIndex(0);
-            }
-        }
-
-        revalidate();
-        repaint();
+    private veterinaria.servicio.CatalogoProcedimientosService.Tipo tipo(String nombre){
+        return catalogo.stream().filter(t->t.nombre().equalsIgnoreCase(java.util.Objects.toString(nombre,""))).findFirst().orElse(null);
+    }
+    private boolean esProcedimientoCastracion(String nombre) {
+        if(modoEdicion&&procedimiento!=null&&procedimiento.getIdProcedimiento()!=null&&java.util.Objects.equals(procedimiento.getProcedimiento(),nombre))return procedimiento.esQuirurgico();
+        var t=tipo(nombre);return t!=null?t.quirurgico():"Castración".equalsIgnoreCase(nombre);
+    }
+    private boolean necesitaAnestesia(String nombre){
+        if(modoEdicion&&procedimiento!=null&&procedimiento.getIdProcedimiento()!=null&&java.util.Objects.equals(procedimiento.getProcedimiento(),nombre))return procedimiento.necesitaAnestesia();
+        var t=tipo(nombre);return t!=null?t.anestesia():"Castración".equalsIgnoreCase(nombre);
+    }
+    private int duracionEstimada(){
+        if(modoEdicion&&procedimiento!=null&&procedimiento.getDuracionEstimadaMin()!=null)return procedimiento.getDuracionEstimadaMin();
+        var t=tipo((String)jcbProcedimiento.getSelectedItem());return t==null?0:t.minutos();
+    }
+    private void actualizarVisibilidadCamposPorProcedimiento(String nombre) {
+        boolean cirugia=esProcedimientoCastracion(nombre),anestesia=necesitaAnestesia(nombre);
+        lbMotivo.setVisible(cirugia);jcbMotivo.setVisible(cirugia);
+        lbAnestesiologo.setVisible(anestesia);jcbAnestesiologo.setVisible(anestesia);
+        jcbMotivo.setEnabled(cirugia);jcbAnestesiologo.setEnabled(anestesia);
+        if(campoMotivo!=null)campoMotivo.setVisible(cirugia);
+        if(campoAnestesia!=null)campoAnestesia.setVisible(anestesia);
+        if(!cirugia && jcbMotivo.getItemCount()>0)jcbMotivo.setSelectedIndex(0);
+        if(!anestesia && jcbAnestesiologo.getItemCount()>0)jcbAnestesiologo.setSelectedIndex(0);
+        duracionVisible.setText(duracionEstimada()>0?"Duración estimada: "+duracionEstimada()+" min.":" ");
+        revalidate();repaint();
     }
 
     private void actualizarUsuarioAtiendePorProcedimiento(String procedimientoSeleccionado, String valorSeleccionado) {
@@ -421,6 +430,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         mascotaSeleccionada=null;
         hospitalizacionActivaSeleccionada = null;
         actualizarPacienteVisible();
+        cargarCatalogo();
         jcbProcedimiento.setSelectedIndex(0);
         jcbMotivo.setSelectedIndex(0);
         actualizarUsuarioAtiendePorProcedimiento((String) jcbProcedimiento.getSelectedItem(), null);
@@ -656,6 +666,8 @@ private void syncObservacionesPorEstado() {
         DefaultTableModel model = (DefaultTableModel) tableProcedimientos.getModel();
         model.setRowCount(0);
         List<Procedimiento> procedimientos = procedimientoControlador.obtenerTodosLosProcedimientos();
+        registrosProcedimientos.clear();
+        for(Procedimiento registro:procedimientos)registrosProcedimientos.put(registro.getIdProcedimiento(),registro);
 
         for (Procedimiento procedimiento : procedimientos) {
             String fechaIngreso = (procedimiento.getFechaIngreso() != null) ? procedimiento.getFechaIngreso().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "—";
@@ -739,6 +751,7 @@ private void syncObservacionesPorEstado() {
                 //jdcFechaDeIngreso.setDate(fechaAlta);
                 // Hora de visita
                 configurarSpinnerHora(procedimiento.getHora());
+                if(!existeEnModelo((DefaultComboBoxModel<String>)jcbProcedimiento.getModel(),procedimiento.getProcedimiento()))jcbProcedimiento.addItem(procedimiento.getProcedimiento());
                 jcbProcedimiento.setSelectedItem(procedimiento.getProcedimiento());
                 actualizarUsuarioAtiendePorProcedimiento(procedimiento.getProcedimiento(), procedimiento.getUsuarioAtiende());
                 jcbMotivo.setSelectedItem(procedimiento.getMotivo());
@@ -876,7 +889,9 @@ private void syncObservacionesPorEstado() {
         boolean editar=activo && sesion!=null && sesion.puede("FormProcedimientos.EDITAR");
         boolean clinico=editar && sesion.puedeOperacionClinica("FormProcedimientos.EDITAR");
         btnEditar.setEnabled(editar && estado==EstadoProcedimiento.PENDIENTE);
-        boolean castracion=seleccion && esProcedimientoCastracion(java.util.Objects.toString(tableProcedimientos.getValueAt(fila,4),""));
+        Procedimiento registro=seleccion?registrosProcedimientos.get((Integer)tableProcedimientos.getValueAt(fila,1)):null;
+        boolean castracion=registro!=null && registro.esQuirurgico();
+        btnDerivar.setEnabled(clinico && sesion.puede("FormHospitalizaciones.GUARDAR") && (estado==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA || (!castracion && estado==EstadoProcedimiento.EN_PREPARACION)));
         EstadoProcedimiento siguiente=estado==EstadoProcedimiento.PENDIENTE?EstadoProcedimiento.EN_PREPARACION:
             estado==EstadoProcedimiento.EN_PREPARACION&&castracion?EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO:
             estado==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO&&castracion?EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA:null;
@@ -885,6 +900,27 @@ private void syncObservacionesPorEstado() {
         btnAltaProcedimiento.setEnabled(clinico&&(estado==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA||(!castracion&&estado==EstadoProcedimiento.EN_PREPARACION)));
         btnCancelarProcedimiento.setEnabled(clinico&&activo&&(estado==EstadoProcedimiento.PENDIENTE||estado==EstadoProcedimiento.EN_PREPARACION));
         btnImprimirFicha.setEnabled(seleccion&&sesion!=null&&sesion.puede("FormProcedimientos.IMPRIMIR"));
+    }
+    private void derivarSeleccionado(){
+        int fila=obtenerFilaMarcadaView();if(fila<0||!btnDerivar.isEnabled())return;
+        Integer id=(Integer)tableProcedimientos.getValueAt(fila,1);
+        var p=procedimientoControlador.buscarProcedimientoPorId(id);
+        if(p==null)return;
+        JTextArea motivo=new JTextArea(3,32);motivo.setLineWrap(true);motivo.setWrapStyleWord(true);
+        JComboBox<ProfesionalAccion> profesional=new JComboBox<>();
+        if(sesion.esProfesionalVeterinario())profesional.addItem(new ProfesionalAccion(sesion.getUsuario().getIdUsuario(),nombreVisibleUsuario(sesion.getUsuario())));
+        else{profesional.addItem(new ProfesionalAccion(null,"Seleccione veterinario"));for(Usuario u:usuarioDAO.obtenerUsuariosVeterinarios())profesional.addItem(new ProfesionalAccion(u.getIdUsuario(),nombreVisibleUsuario(u)));}
+        JPanel panel=new JPanel(new MigLayout("insets 6,fillx,wrap 1,gapy 6","[grow,fill]"));
+        panel.add(new JLabel("<html><b>"+htmlSeguro(p.getMascota().getNombre())+"</b> — "+htmlSeguro(p.getProcedimiento())+"<br>Se vinculará la observación al procedimiento existente.</html>"));
+        panel.add(new JLabel("Veterinario responsable: *"));panel.add(profesional,"h 34!");
+        panel.add(new JLabel("Motivo clínico de observación adicional: *"));panel.add(new JScrollPane(motivo),"h 82!");
+        if(JOptionPane.showConfirmDialog(this,panel,"Derivar a Hospitalización",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION)return;
+        try{
+            var elegido=(ProfesionalAccion)profesional.getSelectedItem();
+            Integer hospitalizacion=new veterinaria.servicio.HospitalizacionService().derivarDesdeProcedimiento(id,elegido==null?null:elegido.id(),motivo.getText());
+            cargarProcedimientosEnTabla();paginas.limpiarSeleccion();actualizarAcciones();
+            JOptionPane.showMessageDialog(this,"Observación vinculada a Hospitalización N.º "+hospitalizacion+".","Derivación registrada",JOptionPane.INFORMATION_MESSAGE);
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"No se pudo derivar",JOptionPane.WARNING_MESSAGE);}
     }
     private void avanzarSeleccionado(){
         int f=obtenerFilaMarcadaView();if(f<0||!btnAvanzarProcedimiento.isEnabled())return;
@@ -899,7 +935,7 @@ private void syncObservacionesPorEstado() {
         Integer id=(Integer)tableProcedimientos.getValueAt(fila,1);
         var esperado=EstadoProcedimiento.fromEtiqueta(java.util.Objects.toString(tableProcedimientos.getModel().getValueAt(tableProcedimientos.convertRowIndexToModel(fila),9),""));
         var p=procedimientoControlador.buscarProcedimientoPorId(id);
-        if(p==null || esperado!=EstadoProcedimiento.fromEtiqueta(p.getEstado()) || esperado==null || !esperado.permiteTransicion(destino,esProcedimientoCastracion(p.getProcedimiento()))){
+        if(p==null || esperado!=EstadoProcedimiento.fromEtiqueta(p.getEstado()) || esperado==null || !esperado.permiteTransicion(destino,p.esQuirurgico())){
             JOptionPane.showMessageDialog(this,"El procedimiento cambió. Se actualizará el listado.","Acción no disponible",JOptionPane.WARNING_MESSAGE);cargarProcedimientosEnTabla();return;
         }
         String accion=switch(destino){
@@ -1099,6 +1135,7 @@ private void syncObservacionesPorEstado() {
             "Elegir horario de procedimiento","Agenda de procedimientos",nombreVisibleUsuario(vet),
             this::diaHabilitadoProcedimientos,
             dia->agendaProcedimientos.listarParaEdicion(dia,vet,actual).stream()
+                .filter(s->java.time.Duration.between(s.getHoraInicio(),s.getHoraFin()).toMinutes()>=duracionEstimada())
                 .filter(s->java.util.Objects.equals(actual,s.getIdSlot()) || !s.getFecha().atTime(s.getHoraInicio()).isBefore(java.time.LocalDateTime.now())).toList(),
             s->actual!=null&&actual.equals(s.getIdSlot()),horarioSeleccionado);
         if(elegido==null)return;
@@ -1150,6 +1187,9 @@ private void syncObservacionesPorEstado() {
         btnAltaProcedimiento.addActionListener(e->{if(btnAltaProcedimiento.isEnabled())abrirAccion(EstadoProcedimiento.DADO_DE_ALTA);});
         btnCancelarProcedimiento.addActionListener(e->{if(btnCancelarProcedimiento.isEnabled())abrirAccion(EstadoProcedimiento.CANCELADO);});
         btnImprimirFicha.addActionListener(e->imprimirSeleccionado());
+        EstiloHibrido.estilizarAccionOperacion(btnDerivar,"registrar_ingreso.svg");EstiloHibrido.alturaAcciones(btnDerivar);
+        JPanel derivacion=new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT,0,0));derivacion.setOpaque(false);derivacion.add(btnDerivar);jpHeader.add(derivacion);
+        btnDerivar.addActionListener(e->derivarSeleccionado());
         filtroEstado.addActionListener(e->aplicarFiltroEstado());
         limpiarBusqueda.addActionListener(e->{txtBusqueda.setText("");paginas.limpiarSeleccion();actualizarAcciones();});
         verFicha.addActionListener(e->{int i=obtenerFilaMarcadaView();if(i>=0)mostrarFicha((Integer)tableProcedimientos.getValueAt(i,1));});
@@ -1204,7 +1244,7 @@ private void syncObservacionesPorEstado() {
         horarioVisible.putClientProperty("JTextField.placeholderText","Sin horario seleccionado");
         horarioVisible.putClientProperty("FlatLaf.style","background: $TextField.background");
         EstiloHibrido.botonesPrimarios(elegirHorario);EstiloHibrido.iconosBoton("agendar_internacion.svg",elegirHorario);EstiloHibrido.alturaAcciones(elegirHorario);
-        agenda.add(campo("Turno: *",horarioVisible));agenda.add(elegirHorario,"aligny bottom,h 34!");jpRegistrarProcedimientos.add(agenda);
+        agenda.add(campo("Turno: *",horarioVisible));agenda.add(elegirHorario,"aligny bottom,h 34!");agenda.add(duracionVisible,"aligny bottom");jpRegistrarProcedimientos.add(agenda);
         elegirHorario.addActionListener(e->abrirAgendaProcedimiento());
         jcbUsuarioAtiende.addActionListener(e->{if(!cargandoHorario && (!modoEdicion || EstadoProcedimiento.PENDIENTE==EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado()))){limpiarHorario();}actualizarBotonHorario();});
         jcbEstado.addActionListener(e->actualizarBotonHorario());
@@ -1741,7 +1781,7 @@ private void syncObservacionesPorEstado() {
             JOptionPane.showMessageDialog(this, "Debe seleccionar el usuario que atiende.");
             return false;
         }
-        if (esProcedimientoCastracion((String) jcbProcedimiento.getSelectedItem())
+        if (necesitaAnestesia((String) jcbProcedimiento.getSelectedItem())
                 && getEstadoSeleccionado()!=EstadoProcedimiento.CANCELADO) {
             EstadoProcedimiento previo=modoEdicion && procedimiento!=null?EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado()):null;
             var externo=anestesiologosExternos.get(jcbAnestesiologo.getSelectedItem());
@@ -1808,8 +1848,9 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
         boolean esCastracion = esProcedimientoCastracion((String) jcbProcedimiento.getSelectedItem());
         procedimiento.setMotivo(esCastracion ? (String) jcbMotivo.getSelectedItem() : null);
         procedimiento.setUsuarioAtiende((String) jcbUsuarioAtiende.getSelectedItem());
-        var externo=esCastracion?anestesiologosExternos.get(jcbAnestesiologo.getSelectedItem()):null;
-        if(!esCastracion){procedimiento.setAnestesiologoExterno(null);procedimiento.setAnestesiologo(null);}
+        boolean anestesia=necesitaAnestesia((String)jcbProcedimiento.getSelectedItem());
+        var externo=anestesia?anestesiologosExternos.get(jcbAnestesiologo.getSelectedItem()):null;
+        if(!anestesia){procedimiento.setAnestesiologoExterno(null);procedimiento.setAnestesiologo(null);}
         else if(externo!=null){procedimiento.setAnestesiologoExterno(externo);procedimiento.setAnestesiologo(veterinaria.servicio.TratamientoProfesionalService.nombreExterno(externo));}
         // Si se cierra un registro legado, conservar el texto original y no inventar la asociación.
         EstadoProcedimiento estado = getEstadoSeleccionado();
@@ -1849,7 +1890,7 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
                 JOptionPane.showMessageDialog(this,"<html><b>Procedimiento actualizado correctamente.</b><br>Los cambios quedaron registrados.</html>","Actualización confirmada",JOptionPane.INFORMATION_MESSAGE);
             }
         } catch (veterinaria.persistencia.ProcedimientoDAO.ProcedimientoDuplicadoException e) {
-            String aviso="<html><div style='width:340px'><b>El paciente ya tiene una castración registrada.</b><br><br>"
+            String aviso="<html><div style='width:340px'><b>El paciente ya tiene un procedimiento registrado.</b><br><br>"
                 +"<b>Paciente:</b> "+htmlSeguro(mascotaSeleccionada.getNombre())+"<br>"
                 +"<b>Procedimiento existente:</b><br>"+htmlSeguro(e.getDetalle())
                 +"<br><br>No se creó un nuevo registro. Volverás al listado para consultar o editar el procedimiento existente.</div></html>";

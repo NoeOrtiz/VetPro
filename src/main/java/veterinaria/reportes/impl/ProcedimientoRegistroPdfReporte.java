@@ -45,11 +45,12 @@ public class ProcedimientoRegistroPdfReporte extends AbstractPdfReporte {
                 p.getHospitalizacion()==null?"Ambulatoria":"Hospitalización N.º "+p.getHospitalizacion().getIdHospitalizacion());
         fila(pdf,r,"Fecha programada",p.getFechaIngreso()==null?null:p.getFechaIngreso().format(FECHA),
                 "Hora programada",p.getHora()==null?null:p.getHora().format(HORA));
+        if(p.getDuracionEstimadaMin()!=null)bloque(pdf,r,"Duración estimada",p.getDuracionEstimadaMin()+" min");
         bloque(pdf,r,"Motivo",p.getMotivo());
         pdf.down(5);
 
         seccion(pdf,r,"EQUIPO PROFESIONAL");
-        boolean quirurgico="Castración".equalsIgnoreCase(p.getProcedimiento());
+        boolean quirurgico=p.esQuirurgico();
         if(quirurgico || p.getAnestesiologo()!=null || p.getAnestesiologoExterno()!=null){
             fila(pdf,r,quirurgico?"Cirujano previsto":"Profesional previsto",p.getUsuarioAtiende(),"Anestesiólogo previsto",p.getAnestesiologo());
             if(p.getAnestesiologoExterno()!=null)

@@ -53,6 +53,18 @@ public class Procedimiento implements Serializable {
     @Column(name = "procedimiento")
     private String procedimiento;
 
+    @Column(name="duracionEstimadaMin") private Integer duracionEstimadaMin;
+    @Column(name="tipoQuirurgico") private Boolean tipoQuirurgico;
+    @Column(name="requiereAnestesia") private Boolean requiereAnestesia;
+    public Integer getDuracionEstimadaMin(){return duracionEstimadaMin;}
+    public Boolean getTipoQuirurgico(){return tipoQuirurgico;}
+    public Boolean getRequiereAnestesia(){return requiereAnestesia;}
+    public boolean esQuirurgico(){return tipoQuirurgico!=null?tipoQuirurgico:"Castración".equalsIgnoreCase(procedimiento);}
+    public boolean necesitaAnestesia(){return requiereAnestesia!=null?requiereAnestesia:"Castración".equalsIgnoreCase(procedimiento);}
+    public void fijarTipo(Integer minutos,Boolean quirurgico,Boolean anestesia){
+        duracionEstimadaMin=minutos;tipoQuirurgico=quirurgico;requiereAnestesia=anestesia;
+    }
+
     @Column(name = "motivo")
     private String motivo;
     

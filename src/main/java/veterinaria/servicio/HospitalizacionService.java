@@ -130,6 +130,44 @@ public class HospitalizacionService {
         return permiso("ELIMINAR") && s != null && s.puedeOperacionClinica("FormHospitalizaciones.ELIMINAR");
     }
 
+    /** Derivación clínica atómica. No modifica el estado quirúrgico ni crea otra cirugía. */
+    public Integer derivarDesdeProcedimiento(Integer id,Integer idProfesional,String motivo){
+        var sesion=SesionUsuario.getInstancia();
+        if(!puedeRegistrarIngreso() || !sesion.puede("FormProcedimientos") || !sesion.puedeOperacionClinica("FormProcedimientos.EDITAR"))
+            throw new SecurityException("No tiene permiso para derivar pacientes.");
+        String detalle=java.util.Objects.toString(motivo,"").strip();
+        if(detalle.isEmpty()||detalle.length()>240)throw new IllegalArgumentException("Ingrese un motivo clínico (hasta 240 caracteres).");
+        var em=JPAUtil.getEntityManager();
+        try{
+            em.getTransaction().begin();bloquear(em);
+            var p=em.find(Procedimiento.class,id,LockModeType.PESSIMISTIC_WRITE);
+            if(p==null)throw new IllegalArgumentException("No se encontró el procedimiento.");
+            var estado=EstadoProcedimiento.fromEtiqueta(p.getEstado());
+            if(estado!=EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA && (p.esQuirurgico()||estado!=EstadoProcedimiento.EN_PREPARACION))
+                throw new IllegalArgumentException("La derivación no corresponde a la etapa actual.");
+            if(p.getHospitalizacion()!=null)throw new IllegalArgumentException("Ya tiene Hospitalización N.º "+p.getHospitalizacion().getIdHospitalizacion()+" vinculada.");
+            var m=em.find(Mascota.class,p.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE);
+            if(m==null||!m.isActivo()||m.getCliente()==null)throw new IllegalArgumentException("El paciente no está disponible.");
+            var actor=em.find(Usuario.class,sesion.getUsuario().getIdUsuario());
+            var elegido=idProfesional==null?null:em.find(Usuario.class,idProfesional);
+            var profesional=profesionalIngreso(em,elegido);
+            if(actor==null||!actor.isActivo()||profesional==null)throw new IllegalArgumentException("Identifique al veterinario responsable.");
+            validarSinOtraActiva(em,m.getIdMascota(),null);
+            Hospitalizacion h=new Hospitalizacion();
+            h.setMascota(m);h.setCliente(m.getCliente());h.setModalidad("Observación");h.setMotivo("Observación clínica adicional");
+            h.setDiagnostico(detalle);h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());
+            h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
+            h.setVeterinario(profesional);h.setUsuarioGestion(actor);h.setUsuarioIngreso(actor);
+            validarCapacidadDisponible(em,h);
+            em.persist(h);em.flush();p.setHospitalizacion(h);
+            auditar(em,"INGRESO_DERIVACION",h,null);
+            AuditoriaService.registrarEnTransaccion(em,"DERIVAR","Procedimiento",id,"HospitalizacionService","Derivación a observación","Ambulatorio","Hospitalización N.º "+h.getIdHospitalizacion()+" | "+detalle);
+            var eventos=em.createQuery("SELECT e FROM HistoriaEvento e WHERE e.refTabla='procedimiento' AND e.refId=:id",HistoriaEvento.class).setParameter("id",id).getResultList();
+            for(var e:eventos)e.setObservaciones(java.util.Objects.toString(e.getObservaciones(),"")+"\nDerivación a Hospitalización N.º "+h.getIdHospitalizacion()+" | "+detalle);
+            em.getTransaction().commit();return h.getIdHospitalizacion();
+        }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
+    }
+
     public boolean registrarIngresoUrgencia(Hospitalizacion h) {
         if(!puedeRegistrarIngreso() || !pacienteValido(h) || h.getDiagnostico()==null || h.getDiagnostico().isBlank()) return false;
         EntityManager em=JPAUtil.getEntityManager();
