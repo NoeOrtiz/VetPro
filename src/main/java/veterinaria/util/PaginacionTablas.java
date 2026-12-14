@@ -120,7 +120,7 @@ public final class PaginacionTablas {
         });
         tabla.getModel().addTableModelListener(e -> {
             if (e.getType() == TableModelEvent.INSERT || e.getType() == TableModelEvent.DELETE) {
-                SwingUtilities.invokeLater(() -> actualizar());
+                programarRecalculo();
             }
         });
         actualizar();

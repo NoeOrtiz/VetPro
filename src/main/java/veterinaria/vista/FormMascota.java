@@ -66,6 +66,7 @@ public class FormMascota extends javax.swing.JPanel {
     private boolean combosInicializados = false;
     private boolean listenersInicializados = false;
     private final Map<Integer, Cliente> cacheClientesPorId = new HashMap<>();
+    private final Map<Integer, String> motivosBajaListado = new HashMap<>();
 
     public FormMascota() {
         initComponents();
@@ -84,6 +85,7 @@ public class FormMascota extends javax.swing.JPanel {
         tableMascotas.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS);
         if (tableMascotas instanceof veterinaria.vista.table.AutoTable) {
             ((veterinaria.vista.table.AutoTable) tableMascotas).setAjustarAnchoAutomaticamente(true);
+            ((veterinaria.vista.table.AutoTable) tableMascotas).setIgnorarActualizacionesCheckbox(true);
         }
         tableMascotas.setAutoCreateColumnsFromModel(false);
         tableMascotas.getColumnModel().getColumn(9).setHeaderValue("Fecha de Nac.");
@@ -113,6 +115,7 @@ public class FormMascota extends javax.swing.JPanel {
         // Visibilidad del botón Imprimir según selección (checkbox col 0)
         tableMascotas.getModel().addTableModelListener(e -> {
             if (e.getType() == TableModelEvent.UPDATE && (e.getColumn() == 0 || e.getColumn() == TableModelEvent.ALL_COLUMNS)) {
+                tableMascotas.repaint();
                 SwingUtilities.invokeLater(this::actualizarBotonImprimir);
             }
         });
@@ -937,6 +940,7 @@ public class FormMascota extends javax.swing.JPanel {
         actualizarBotonImprimir();
         DefaultTableModel modelo = (DefaultTableModel) tableMascotas.getModel();
         modelo.setRowCount(0);
+        motivosBajaListado.clear();
 
         for (Mascota mascota : mascotas) {
             if (filtroEstadoMascota != null) {
@@ -978,6 +982,7 @@ public class FormMascota extends javax.swing.JPanel {
                 formatearPesoTabla(mascota.getPeso()),
                 mascota.isActivo() ? "Activo" : "Inactivo"
             };
+            motivosBajaListado.put(mascota.getIdMascota(), mascota.getMotivoBaja());
             modelo.addRow(fila);
         }
         tableMascotas.getColumnModel().getColumn(1).setMinWidth(0);
@@ -1232,9 +1237,8 @@ public class FormMascota extends javax.swing.JPanel {
             boolean activo = "Activo".equals(String.valueOf(tableMascotas.getValueAt(fila, 12)));
             boolean fallecimiento = false;
             if (!activo) {
-                Mascota seleccionada = obtenerMascotaSeleccionadaDesdeTabla();
-                fallecimiento = seleccionada != null && seleccionada.getMotivoBaja() != null
-                        && "Fallecimiento".equalsIgnoreCase(seleccionada.getMotivoBaja().trim());
+                String motivo = motivosBajaListado.get((Integer) tableMascotas.getValueAt(fila, 1));
+                fallecimiento = motivo != null && "Fallecimiento".equalsIgnoreCase(motivo.trim());
             }
             btnEliminar.setText(activo ? "Desactivar" :
                     (esAdministradorMascota()

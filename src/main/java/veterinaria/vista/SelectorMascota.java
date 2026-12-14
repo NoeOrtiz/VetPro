@@ -28,6 +28,20 @@ final class SelectorMascota {
     private SelectorMascota() {
     }
 
+    /** Una sola notificación para la carga completa, sin reconstruir columnas ni renderizadores. */
+    private static final class ModeloResultados extends DefaultTableModel {
+        ModeloResultados() {
+            super(new String[]{"Mascota", "Especie", "Dueño", "DNI del dueño", "Castrado/a", "Estado"}, 0);
+        }
+        @Override public boolean isCellEditable(int fila, int columna) { return false; }
+        void agregarResultados(List<Object[]> filas) {
+            if (filas.isEmpty()) return;
+            int inicio = getRowCount();
+            for (Object[] fila : filas) dataVector.add(convertToVector(fila));
+            fireTableRowsInserted(inicio, getRowCount()-1);
+        }
+    }
+
     static void abrir(Component origen, String busqueda, Consumer<Mascota> alSeleccionar) {
         abrir(origen, busqueda, m -> true, alSeleccionar);
     }
@@ -45,13 +59,7 @@ final class SelectorMascota {
                 "Nombre de la mascota, dueño o DNI");
         contenido.add(filtro, BorderLayout.NORTH);
 
-        DefaultTableModel modelo = new DefaultTableModel(
-                new String[]{"Mascota", "Especie", "Dueño", "DNI del dueño", "Castrado/a", "Estado"}, 0) {
-            @Override
-            public boolean isCellEditable(int fila, int columna) {
-                return false;
-            }
-        };
+        ModeloResultados modelo = new ModeloResultados();
         JTable tabla = new JTable(modelo);
         tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         tabla.setRowHeight(32);
@@ -134,16 +142,19 @@ final class SelectorMascota {
                 try {
                     List<Mascota> mascotas = get();
                     if (mascotas != null) resultados.addAll(mascotas);
+                    List<Object[]> filas = new java.util.ArrayList<>(resultados.size());
                     for (Mascota mascota : resultados) {
                         Cliente cliente = mascota.getCliente();
                         var persona = cliente == null ? null : cliente.getPersona();
                         String duenio = persona == null ? "" :
                                 (Objects.toString(persona.getNombre(), "") + " " + Objects.toString(persona.getApellido(), "")).trim();
-                        modelo.addRow(new Object[]{mascota.getNombre() + " (#" + mascota.getIdMascota() + ")",
+                        filas.add(new Object[]{mascota.getNombre() + " (#" + mascota.getIdMascota() + ")",
                             mascota.getEspecie(), duenio, persona == null ? "" : persona.getDni(),
                             mascota.getCastrado()==null||mascota.getCastrado().isBlank()?"Sin registrar":mascota.getCastrado(),
                             mascota.isActivo() ? "Activa" : "Inactiva"});
                     }
+                    modelo.agregarResultados(filas);
+                    paginas.actualizar();
                     estado.setText(resultados.isEmpty() ? "No hay mascotas registradas." : "");
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();

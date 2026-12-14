@@ -562,8 +562,10 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         javax.swing.SwingUtilities.invokeLater(() -> paginacionConsultas.activarTamanoAdaptable());
 
         tableVisitas.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS);
-        if (tableVisitas instanceof veterinaria.vista.table.AutoTable)
-            ((veterinaria.vista.table.AutoTable) tableVisitas).setAjustarAnchoAutomaticamente(false);
+        if (tableVisitas instanceof veterinaria.vista.table.AutoTable tablaAuto) {
+            tablaAuto.setAjustarAnchoAutomaticamente(false);
+            tablaAuto.setIgnorarActualizacionesCheckbox(true);
+        }
         tableVisitas.getColumnModel().getColumn(0).setCellRenderer(
                 new veterinaria.vista.table.TableGradientCheckBoxRenderer());
         // Dar prioridad a Cliente y Motivo: Paciente suele ser un nombre corto.
@@ -1358,7 +1360,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                                 && (manual || !veterinaria.util.GestorTablas.haySeleccion(tableVisitas))) {
                             if (manual && paginacionConsultas != null)
                                 paginacionConsultas.limpiarSeleccion();
-                            cargarVisitasEnTabla();
+                            cargarVisitasEnTabla(nuevas);
                         }
                     }
                 } catch (Exception ex) {
@@ -1374,7 +1376,10 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
     }
 
     private void cargarVisitasEnTabla() {
+        cargarVisitasEnTabla(visitaControlador.obtenerTodasLasVisitas());
+    }
 
+    private void cargarVisitasEnTabla(List<Visita> datos) {
         cargandoTabla = true;
 
         try {
@@ -1382,7 +1387,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
             DefaultTableModel model = (DefaultTableModel) tableVisitas.getModel();
             model.setRowCount(0);
 
-            List<Visita> visitas = visitaControlador.obtenerTodasLasVisitas();
+            List<Visita> visitas = new java.util.ArrayList<>(datos);
             ultimaFirmaConsultas = firmaConsultas(visitas);
             actualizarResumenCola(visitas);
             visitas.sort(java.util.Comparator
@@ -2129,7 +2134,9 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
             tableVisitas.getModel().addTableModelListener(new TableModelListener() {
                 @Override
                 public void tableChanged(TableModelEvent e) {
-                    // Si cambia el checkbox (col 0) o cualquier carga de tabla, refrescar
+                    if (e.getType() == TableModelEvent.UPDATE && e.getColumn() == 0) {
+                        tableVisitas.repaint();
+                    }
                     actualizarBotonImprimir();
                 }
             });
