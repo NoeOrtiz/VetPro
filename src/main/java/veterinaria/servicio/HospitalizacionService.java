@@ -90,6 +90,12 @@ public class HospitalizacionService {
                 +"Ocupadas: "+ocupadas+" | Capacidad configurada: "+cap+".\n"
                 +"Verifique los pacientes en observación y la capacidad real habilitada de la clínica.");
     }
+    private void validarMotivoClinicoNuevo(Hospitalizacion h) {
+        String motivo = java.text.Normalizer.normalize(h.getMotivo(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        if(motivo.contains("castracion") || motivo.contains("cirug") || motivo.contains("ciruji") || motivo.contains("quirurg"))
+            throw new IngresoNoPermitidoException("La programación y recuperación quirúrgica habitual se registran en Procedimientos. Use Hospitalización solo para observación clínica adicional.");
+    }
     private boolean pacienteValido(Hospitalizacion h) {
         return h!=null && h.getMascota()!=null && h.getCliente()!=null && h.getMascota().getIdMascota()!=null
             && h.getMotivo()!=null && !h.getMotivo().isBlank() && !h.getMotivo().toLowerCase().startsWith("seleccion");
@@ -131,6 +137,7 @@ public class HospitalizacionService {
             em.getTransaction().begin(); bloquear(em);
             Mascota m=em.find(Mascota.class,h.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE);
             if(m==null || m.getCliente()==null || !java.util.Objects.equals(m.getCliente().getIdCliente(),h.getCliente().getIdCliente()) ) return false;
+            validarMotivoClinicoNuevo(h);
             validarSinOtraActiva(em,m.getIdMascota(),null);
             if(!modalidadPermitida(em,h)) throw new IngresoNoPermitidoException("La modalidad de atención no está habilitada en la configuración de la clínica.");
             validarCapacidadDisponible(em,h);
@@ -157,6 +164,7 @@ public class HospitalizacionService {
                 em.getTransaction().rollback();
                 return false;
             }
+            validarMotivoClinicoNuevo(h);
             validarSinOtraActiva(em, paciente.getIdMascota(), null);
             h.setMascota(paciente);
             h.setCliente(paciente.getCliente());
@@ -208,6 +216,7 @@ public class HospitalizacionService {
                 return false;
             }
 
+            if(!java.util.Objects.equals(managed.getMotivo(),h.getMotivo())) validarMotivoClinicoNuevo(h);
             validarSinOtraActiva(em, h.getMascota().getIdMascota(), managed.getIdHospitalizacion());
             String antes=resumenAuditoria(managed);
             boolean cambio = managed.getSlot() == null || !idNuevoSlot.equals(managed.getSlot().getIdSlot());
@@ -388,11 +397,10 @@ public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fech
             for (Procedimiento p : procedimientos) {
                 if (p == null) continue;
                 EstadoProcedimiento ep = EstadoProcedimiento.fromEtiqueta(p.getEstado());
-                if (ep == EstadoProcedimiento.CANCELADO) {
-                    continue;
+                if (ep == EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO || ep == EstadoProcedimiento.EN_PREPARACION) {
+                    throw new IngresoNoPermitidoException("El paciente tiene un procedimiento en preparación o cirugía. Finalice esa etapa en Procedimientos antes del alta.");
                 }
-                p.setEstado(EstadoProcedimiento.DADO_DE_ALTA.getEtiqueta());
-                em.merge(p);
+                // El alta clínica no cambia automáticamente el estado del procedimiento.
             }
         }
 

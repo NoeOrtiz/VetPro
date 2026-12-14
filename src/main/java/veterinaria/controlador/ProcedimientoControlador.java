@@ -16,11 +16,6 @@ public class ProcedimientoControlador {
     
     public void crearProcedimiento(Procedimiento procedimiento) {
         procedimientoDAO.crear(procedimiento);
-        try {
-            historiaEventoControlador.registrarDesdeProcedimiento(procedimiento);
-        } catch (Exception ex) {
-            AppLog.ignored(ProcedimientoControlador.class, "No se pudo registrar el evento de historia clínica desde procedimiento", ex);
-        }
     }
 
     public Procedimiento buscarProcedimientoPorId(Integer idProcedimiento) {

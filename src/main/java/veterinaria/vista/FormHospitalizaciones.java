@@ -660,12 +660,10 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     private void llenarComboBoxMotivos() {
         jcbMotivo.removeAllItems();
         jcbMotivo.addItem("Seleccione un motivo");
-        jcbMotivo.addItem("Programar cirujia - Castración");
+        jcbMotivo.addItem("Observación clínica");
         jcbMotivo.addItem("Deshidratación");
         jcbMotivo.addItem("Fluidoterapia / observación");
         jcbMotivo.addItem("Infecciones");
-        jcbMotivo.addItem("Dolor posquirúrgico");
-        jcbMotivo.addItem("Recuperación de Cirugia");
         jcbMotivo.addItem("Observación por Intoxicación");
         jcbMotivo.addItem("ACV");
         jcbMotivo.addItem("Accidente o trauma");
@@ -680,7 +678,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         limpiarComboMascotas();
         mascotaSeleccionada = null;
         actualizarResumenPaciente();
-        jcbMotivo.setSelectedIndex(0);
+        llenarComboBoxMotivos();
         configurarSpinnerHora(null);
         jdcFechaDeIngreso.setDate(null);
         spFechaHoraAlta.setValue(new Date());
@@ -1249,7 +1247,11 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                 }
 
                 configurarSpinnerHora(hospitalizacion.getHora());
-                jcbMotivo.setSelectedItem(hospitalizacion.getMotivo());
+                llenarComboBoxMotivos();
+                String motivoHistorico = hospitalizacion.getMotivo();
+                if (motivoHistorico != null && ((javax.swing.DefaultComboBoxModel<String>)jcbMotivo.getModel()).getIndexOf(motivoHistorico)<0)
+                    jcbMotivo.addItem(motivoHistorico);
+                jcbMotivo.setSelectedItem(motivoHistorico);
                 taDiagnosticoHospitalizacion.setText(hospitalizacion.getDiagnostico() != null ? hospitalizacion.getDiagnostico() : "");
                 taTratamiento.setText(hospitalizacion.getTratamiento() != null ? hospitalizacion.getTratamiento() : "");
 

@@ -21,6 +21,8 @@ public class ClassConfig extends JPanel {
     private final PanelRubros panelRubros = new PanelRubros();
     private final PanelConfigHistoriaClinica panelHistoriaClinica = new PanelConfigHistoriaClinica();
 
+    private final PanelConfigHospitalizacion panelHospitalizacion = new PanelConfigHospitalizacion();
+
     public ClassConfig() {
         setLayout(new BorderLayout(0, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
@@ -39,6 +41,7 @@ public class ClassConfig extends JPanel {
         tabs.addTab("Tipos de Cita", panelTiposCitaPeluqueria);
         tabs.addTab("Rubros / Stock", panelRubros);
         tabs.addTab("Historia Clínica", panelHistoriaClinica);
+        tabs.addTab("Hospitalización", panelHospitalizacion);
 
         tabs.addChangeListener(e -> {
             cargarSolapaSeleccionada();
@@ -66,6 +69,9 @@ public class ClassConfig extends JPanel {
                 break;
             case 6:
                 panelHistoriaClinica.cargar();
+                break;
+            case 7:
+                panelHospitalizacion.cargar();
                 break;
             default:
                 break;

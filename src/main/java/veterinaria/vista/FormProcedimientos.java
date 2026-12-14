@@ -92,6 +92,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         cargarProcedimientosEnTabla();
         ocultarCampoVeterinarioSiExiste();
 
+        lbObservacion.setText("Motivo de cancelación: *");
         // Observaciones solo visible cuando el estado sea CANCELADO
         jcbObservaciones.setEnabled(false);
         jcbObservaciones.setVisible(false);
@@ -226,8 +227,9 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
             // Edición: restringir
             txtDueño.setEnabled(false);
             jcbPaciente.setEnabled(false);
-            jdcFechaDeIngreso.setEnabled(false);
-            spinnerHora.setEnabled(false);
+            boolean pendiente = EstadoProcedimiento.PENDIENTE == EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado());
+            jdcFechaDeIngreso.setEnabled(pendiente);
+            spinnerHora.setEnabled(pendiente);
             jcbProcedimiento.setEnabled(false);
 
             jcbUsuarioAtiende.setEnabled(true);
@@ -469,6 +471,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         // Ajuste dinámico del profesional que atiende y de los campos visibles según el procedimiento
         jcbProcedimiento.addActionListener(e -> {
             String procedimientoSeleccionado = (String) jcbProcedimiento.getSelectedItem();
+            if(!modoEdicion && esProcedimientoCastracion(procedimientoSeleccionado)) jcbEstado.setSelectedItem(EstadoProcedimiento.PENDIENTE.getEtiqueta());
             actualizarUsuarioAtiendePorProcedimiento(procedimientoSeleccionado, null);
             actualizarVisibilidadCamposPorProcedimiento(procedimientoSeleccionado);
         });
@@ -500,6 +503,7 @@ private void syncObservacionesPorEstado() {
 
         // Habilitar SOLO si corresponde
         jcbObservaciones.setEnabled(esCancelado);
+        jcbObservaciones.setEditable(esCancelado);
 
         if (!esCancelado) {
             if (jcbObservaciones.getItemCount() > 0) {
@@ -849,7 +853,7 @@ private void syncObservacionesPorEstado() {
     }
 
     private void configurarPresentacion() {
-        lbInternaciones.setText("Procedimientos");
+        lbInternaciones.setText("Gestión de procedimientos");
         EstiloHibrido.tituloPrincipal(lbInternaciones);
         EstiloHibrido.titulos(lbRegistarIngresos, lbListaDePacientes);
         lbBusqueda.setText("Buscar paciente");
@@ -1282,6 +1286,7 @@ private void syncObservacionesPorEstado() {
 
     private void btnNuevoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNuevoActionPerformed
         modoEdicion = false;
+        procedimiento = new Procedimiento();
         limpiarCamposFormulario();
         aplicarModoFormulario();
         jpHeader.setVisible(false);
@@ -1357,7 +1362,15 @@ private void syncObservacionesPorEstado() {
     }//GEN-LAST:event_btnEditarActionPerformed
 
     
+    private String motivoCancelacion() {
+        Object valor=jcbObservaciones.isEditable()?jcbObservaciones.getEditor().getItem():jcbObservaciones.getSelectedItem();
+        return valor==null?"":valor.toString().strip();
+    }
+
     private boolean validarFormulario() {
+        try { spinnerHora.commitEdit(); } catch (java.text.ParseException ex) {
+            JOptionPane.showMessageDialog(this,"Ingrese una hora válida en formato HH:mm."); return false;
+        }
         if (mascotaSeleccionada == null) {
             JOptionPane.showMessageDialog(this, "Debe seleccionar una mascota.");
             return false;
@@ -1391,8 +1404,9 @@ private void syncObservacionesPorEstado() {
         }
         // Si está cancelado, observación es obligatoria (básico)
         if (estado == EstadoProcedimiento.CANCELADO) {
-            if (!jcbObservaciones.isEnabled() || jcbObservaciones.getSelectedIndex() == 0) {
-                JOptionPane.showMessageDialog(this, "Debe seleccionar una observación para el procedimiento cancelado.");
+            String motivo = motivoCancelacion();
+            if (!jcbObservaciones.isEnabled() || motivo.isBlank() || motivo.toLowerCase(java.util.Locale.ROOT).startsWith("seleccionar") || motivo.length()>250) {
+                JOptionPane.showMessageDialog(this, "Ingrese un motivo de cancelación válido (hasta 250 caracteres).");
                 return false;
             }
         }
@@ -1420,12 +1434,21 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
         procedimiento.setObservaciones((String) jcbObservaciones.getSelectedItem());
 
         if (jcbObservaciones.isEnabled()) {
-            procedimiento.setObservaciones((String) jcbObservaciones.getSelectedItem());
+            procedimiento.setObservaciones(motivoCancelacion());
         } else {
             procedimiento.setObservaciones(null); // No guarda observaciones si no está habilitado
         }
 
-        procedimiento.setHospitalizacion(hospitalizacionActivaSeleccionada);
+        // Mantener el vínculo histórico aunque el paciente ya haya recibido el alta.
+        if (procedimiento.getIdProcedimiento()==null) {
+            procedimiento.setHospitalizacion(estado==EstadoProcedimiento.PENDIENTE?null:hospitalizacionActivaSeleccionada);
+        } else if (procedimiento.getHospitalizacion()==null && hospitalizacionActivaSeleccionada!=null
+                && estado!=EstadoProcedimiento.PENDIENTE && estado!=EstadoProcedimiento.CANCELADO) {
+            int vincular=JOptionPane.showConfirmDialog(this,
+                    "El paciente tiene una hospitalización activa. ¿Vincular este procedimiento a ese episodio de observación?",
+                    "Vincular a hospitalización",JOptionPane.YES_NO_OPTION);
+            if(vincular==JOptionPane.YES_OPTION) procedimiento.setHospitalizacion(hospitalizacionActivaSeleccionada);
+        }
 
         StringBuilder resumen = new StringBuilder();
         resumen.append("Resumen del procedimiento\n\n");
@@ -1472,10 +1495,13 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
                 JOptionPane.showMessageDialog(this, "Procedimiento actualizada con éxito.");
             }
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "Error al registrar la Procedimiento: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Procedimiento no guardado", JOptionPane.WARNING_MESSAGE);
+            return;
         }
         jpBotones.setVisible(false);
         cargarProcedimientosEnTabla();
+        btnNuevo.setEnabled(sesion!=null && sesion.puede("FormProcedimientos.NUEVO"));
+        btnEditar.setEnabled(sesion!=null && sesion.puede("FormProcedimientos.EDITAR"));
         modoEdicion = false;
         limpiarCamposFormulario();
         aplicarModoFormulario();

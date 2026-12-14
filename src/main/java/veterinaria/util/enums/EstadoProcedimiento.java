@@ -4,6 +4,7 @@ package veterinaria.util.enums;
 public enum EstadoProcedimiento {
 
     SELECCIONAR_ESTADO("Seleccionar Estado"),
+    PENDIENTE("Pendiente"),
     EN_PREPARACION("En Preparación"),
     EN_PROCEDIMIENTO_QUIRURGICO("En Procedimiento Quirúrgico"),
     EN_RECUPERACION_POSTQUIRURGICA("En Recuperación Postquirúrgica"),
