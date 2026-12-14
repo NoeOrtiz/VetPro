@@ -92,6 +92,12 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
             limpiarBusqueda = new JButton("Limpiar"), verFicha = new JButton("Ver ficha");
     private final JComboBox<String> filtroEstado = new JComboBox<>();
     private JPanel campoMotivo, campoAnestesia, campoCancelacion;
+    private final JTextField horarioVisible=new JTextField();
+    private final JButton elegirHorario=new JButton("Elegir horario");
+    private veterinaria.entidad.AgendaSlot horarioSeleccionado;
+    private boolean cargandoHorario;
+    private final veterinaria.servicio.AgendaSlotService agendaProcedimientos=new veterinaria.servicio.AgendaSlotService();
+    private final veterinaria.servicio.ConfiguracionService configAgenda=new veterinaria.servicio.ConfiguracionService();
 
     public FormProcedimientos() {
         initComponents();
@@ -217,7 +223,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
             jcbProcedimiento.setEnabled(false);
             buscarMascota.setEnabled(false);quitarMascota.setEnabled(false);
 
-            jcbUsuarioAtiende.setEnabled(true);
+            jcbUsuarioAtiende.setEnabled(pendiente);
             jcbEstado.setEnabled(true);
             actualizarVisibilidadCamposPorProcedimiento((String) jcbProcedimiento.getSelectedItem());
         } catch (Exception ignore) {
@@ -432,6 +438,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         jcbEstado.setSelectedIndex(0);
         jcbObservaciones.setSelectedIndex(0);
         configurarSpinnerHora(null);
+        limpiarHorario();actualizarBotonHorario();
         syncObservacionesPorEstado();
 
     }
@@ -719,6 +726,7 @@ private void syncObservacionesPorEstado() {
                 // Asegura coherencia visual: marcar la fila editada
                 marcarFilaUnica(filaSeleccionada);
 
+                cargandoHorario=true;
                 mascotaSeleccionada = procedimiento.getMascota();
                 actualizarPacienteVisible();
 
@@ -759,6 +767,8 @@ private void syncObservacionesPorEstado() {
                     }
                 }
 
+                horarioSeleccionado=procedimiento.getSlot();mostrarHorario(procedimiento.getFechaIngreso(),procedimiento.getHora(),horarioSeleccionado);
+                cargandoHorario=false;actualizarBotonHorario();
                 lbRegistarIngresos.setText("Editar procedimiento");
                 bRetorno = true;
             } else {
@@ -893,6 +903,45 @@ private void syncObservacionesPorEstado() {
         JDialog dialogo=new JDialog(SwingUtilities.getWindowAncestor(this),"Registro de procedimiento",java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);dialogo.setContentPane(contenido);cerrar.addActionListener(e->dialogo.dispose());dialogo.pack();EstiloHibrido.centrarDialogo(dialogo);dialogo.setVisible(true);
     }
+    private boolean agendaEditable() {
+        return !modoEdicion || EstadoProcedimiento.PENDIENTE==EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado());
+    }
+    private void actualizarBotonHorario() {
+        elegirHorario.setEnabled(agendaEditable() && jcbUsuarioAtiende!=null && jcbUsuarioAtiende.getSelectedIndex()>0
+            && getEstadoSeleccionado()!=EstadoProcedimiento.CANCELADO);
+    }
+    private void limpiarHorario() {
+        horarioSeleccionado=null;horarioVisible.setText("");jdcFechaDeIngreso.setDate(null);
+    }
+    private void mostrarHorario(java.time.LocalDate fecha,java.time.LocalTime hora,veterinaria.entidad.AgendaSlot slot) {
+        var df=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        var hf=java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+        horarioVisible.setText(fecha==null||hora==null?"":fecha.format(df)+"  |  "+hora.format(hf)+(slot==null?"":" - "+slot.getHoraFin().format(hf)));
+    }
+    private boolean diaHabilitadoProcedimientos(LocalDate dia) {
+        String dias=configAgenda.getString("PROCEDIMIENTOS_DIAS_HABILITADOS",
+            configAgenda.getString(veterinaria.servicio.ConfiguracionService.KEY_DIAS_HABILITADOS_HOSPITALIZACION,
+            veterinaria.servicio.ConfiguracionService.DEFAULT_DIAS_HABILITADOS_HOSPITALIZACION));
+        return java.util.Arrays.stream(dias.split(",")).anyMatch(d->d.strip().equals(String.valueOf(dia.getDayOfWeek().getValue())));
+    }
+    private void abrirAgendaProcedimiento() {
+        String nombre=java.util.Objects.toString(jcbUsuarioAtiende.getSelectedItem(),"");
+        var candidatos=usuarioDAO.obtenerUsuariosVeterinarios().stream().filter(u->veterinaria.persistencia.ProcedimientoDAO.coincideProfesional(u,nombre)).toList();
+        if(candidatos.size()!=1){JOptionPane.showMessageDialog(this,"No se pudo identificar un veterinario activo para ese profesional.","Agenda de procedimientos",JOptionPane.WARNING_MESSAGE);return;}
+        Usuario vet=candidatos.get(0);
+        Long actual=modoEdicion && procedimiento.getSlot()!=null?procedimiento.getSlot().getIdSlot():null;
+        var elegido=veterinaria.vista.componentes.AgendaExtraccionDialog.elegirServicio(this,
+            "Elegir horario de procedimiento","Agenda de procedimientos",nombreVisibleUsuario(vet),
+            this::diaHabilitadoProcedimientos,
+            dia->agendaProcedimientos.listarParaEdicion(dia,vet,actual).stream()
+                .filter(s->java.util.Objects.equals(actual,s.getIdSlot()) || !s.getFecha().atTime(s.getHoraInicio()).isBefore(java.time.LocalDateTime.now())).toList(),
+            s->actual!=null&&actual.equals(s.getIdSlot()),horarioSeleccionado);
+        if(elegido==null)return;
+        horarioSeleccionado=elegido;
+        jdcFechaDeIngreso.setDate(Date.from(elegido.getFecha().atStartOfDay(ZoneId.systemDefault()).toInstant()));
+        configurarSpinnerHora(elegido.getHoraInicio());mostrarHorario(elegido.getFecha(),elegido.getHoraInicio(),elegido);
+    }
+
     private void configurarPresentacion() {
         lbInternaciones.setText("Gestión de procedimientos");EstiloHibrido.tituloPrincipal(lbInternaciones,lbRegistarIngresos);
         btnNuevo.setText("Nuevo procedimiento");btnLimpiar.setText("Limpiar campos");
@@ -910,8 +959,8 @@ private void syncObservacionesPorEstado() {
         jpHeader.removeAll();jpHeader.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 7","[grow,fill]"));jpHeader.add(lbInternaciones);
         filtroEstado.addItem("Activos");filtroEstado.addItem("Todos");
         for(EstadoProcedimiento e:EstadoProcedimiento.values())if(e!=EstadoProcedimiento.SELECCIONAR_ESTADO)filtroEstado.addItem(e.getEtiqueta());
-        JPanel filtros=new JPanel(new MigLayout("insets 0,fillx,gapx 6","[][grow,fill][][][150:190,fill][]"));
-        filtros.add(new JLabel("Buscar paciente:"));filtros.add(txtBusqueda,"h 34!");filtros.add(limpiarBusqueda,"h 34!");filtros.add(new JLabel("Estado:"));filtros.add(filtroEstado,"h 34!");filtros.add(btnNuevo,"h 34!");jpHeader.add(filtros);
+        JPanel filtros=new JPanel(new MigLayout("insets 0,fillx,gapx 8","[][0:360:600,grow,fill][][][140:155:170,fill]12[165!,fill]"));
+        filtros.add(new JLabel("Buscar paciente:"));filtros.add(txtBusqueda,"h 34!");filtros.add(limpiarBusqueda,"h 34!");filtros.add(new JLabel("Estado:"));filtros.add(filtroEstado,"h 34!");filtros.add(btnNuevo,"h 34!,w 165!");jpHeader.add(filtros);
         JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 6","[grow][][]"));acciones.add(new JPanel(),"growx");acciones.add(verFicha,"h 34!");acciones.add(btnEditar,"h 34!");jpHeader.add(acciones);
         filtroEstado.addActionListener(e->aplicarFiltroEstado());
         limpiarBusqueda.addActionListener(e->{txtBusqueda.setText("");paginas.limpiarSeleccion();actualizarAcciones();});
@@ -955,10 +1004,20 @@ private void syncObservacionesPorEstado() {
         paciente.add(campo("Paciente: *",pacienteVisible));paciente.add(campo("Cliente: *",txtDueño));
         JPanel botones=new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT,4,0));botones.setOpaque(false);botones.add(buscarMascota);botones.add(quitarMascota);paciente.add(botones,"aligny bottom,wrap");paciente.add(resumenPaciente,"span 3,growx");jpRegistrarProcedimientos.add(paciente);
         JPanel datos=tarjeta("Intervención","[grow,fill][grow,fill][grow,fill]");
-        datos.add(campo("Procedimiento: *",jcbProcedimiento));datos.add(campo("Fecha: *",jdcFechaDeIngreso));datos.add(campo("Hora: *",spinnerHora),"wrap");
-        datos.add(campo("Estado: *",jcbEstado));lbMotivo.setText("Motivo: *");campoMotivo=campo(lbMotivo,jcbMotivo);datos.add(campoMotivo,"span 2,growx,wrap");jpRegistrarProcedimientos.add(datos);
+        datos.add(campo("Procedimiento: *",jcbProcedimiento));datos.add(campo("Estado: *",jcbEstado));
+        lbMotivo.setText("Motivo: *");campoMotivo=campo(lbMotivo,jcbMotivo);datos.add(campoMotivo,"wrap");jpRegistrarProcedimientos.add(datos);
         JPanel equipo=tarjeta("Equipo profesional","[grow,fill][grow,fill]");
         equipo.add(campo(lbUsuarioAtiende,jcbUsuarioAtiende));campoAnestesia=campo(lbAnestesiologo,jcbAnestesiologo);equipo.add(campoAnestesia,"wrap");jpRegistrarProcedimientos.add(equipo);
+        JPanel agenda=tarjeta("Fecha y horario","[0:300:320,fill][150!,fill][grow]");
+        horarioVisible.setEditable(false);horarioVisible.setFocusable(false);
+        horarioVisible.putClientProperty("JTextField.placeholderText","Sin horario seleccionado");
+        horarioVisible.putClientProperty("FlatLaf.style","background: $TextField.background");
+        EstiloHibrido.botonesPrimarios(elegirHorario);EstiloHibrido.iconosBoton("agendar_internacion.svg",elegirHorario);EstiloHibrido.alturaAcciones(elegirHorario);
+        agenda.add(campo("Turno: *",horarioVisible));agenda.add(elegirHorario,"aligny bottom,h 34!");jpRegistrarProcedimientos.add(agenda);
+        elegirHorario.addActionListener(e->abrirAgendaProcedimiento());
+        jcbUsuarioAtiende.addActionListener(e->{if(!cargandoHorario && (!modoEdicion || EstadoProcedimiento.PENDIENTE==EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado()))){limpiarHorario();}actualizarBotonHorario();});
+        jcbEstado.addActionListener(e->actualizarBotonHorario());
+        actualizarBotonHorario();
         JPanel cancelar=tarjeta("Cancelación","[grow,fill]");cancelar.add(campo(lbObservacion,jcbObservaciones),"growx");campoCancelacion=cancelar;jpRegistrarProcedimientos.add(cancelar);
         jpBotones.removeAll();jpBotones.setLayout(new MigLayout("insets 0,fillx,gapx 8","[grow][][][]"));jpBotones.add(new JPanel(),"growx");jpBotones.add(btnLimpiar,"h 34!");jpBotones.add(btnCancelar,"w 150!,h 34!");jpBotones.add(btnGuardar,"w 150!,h 34!");
         removeAll();setLayout(new BorderLayout());setBorder(BorderFactory.createEmptyBorder(8,12,8,12));
@@ -1391,8 +1450,7 @@ private void syncObservacionesPorEstado() {
         jpListaProcedimientos.setVisible(false);
 
         // Defaults para evitar NPE y agilizar carga (clínica chica)
-        jdcFechaDeIngreso.setDate(new Date());
-        spinnerHora.setValue(new Date());
+        limpiarHorario();actualizarBotonHorario();
 
         jpListaProcedimientos.setEnabled(false);
         lbRegistarIngresos.setText("Nuevo procedimiento");
@@ -1475,8 +1533,8 @@ private void syncObservacionesPorEstado() {
             JOptionPane.showMessageDialog(this, "Debe seleccionar una mascota.");
             return false;
         }
-        if (jdcFechaDeIngreso.getDate() == null) {
-            JOptionPane.showMessageDialog(this, "Debe seleccionar la fecha.");
+        if (jdcFechaDeIngreso.getDate() == null || (!modoEdicion && horarioSeleccionado==null)) {
+            JOptionPane.showMessageDialog(this, "Debe elegir un horario disponible en la agenda.");
             return false;
         }
         if (jcbProcedimiento.getSelectedItem() == null || ((String) jcbProcedimiento.getSelectedItem()).startsWith("Seleccionar")) {
@@ -1523,7 +1581,8 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
         procedimiento.setMascota(mascotaSeleccionada);
         procedimiento.setCliente(mascotaSeleccionada.getCliente());
         procedimiento.setFechaIngreso(jdcFechaDeIngreso.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate());
-        procedimiento.setHora(((Date) spinnerHora.getValue()).toInstant().atZone(ZoneId.systemDefault()).toLocalTime());
+        procedimiento.setHora(((Date) spinnerHora.getValue()).toInstant().atZone(ZoneId.systemDefault()).toLocalTime().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
+        procedimiento.setSlot(horarioSeleccionado);
         procedimiento.setProcedimiento((String) jcbProcedimiento.getSelectedItem());
         boolean esCastracion = esProcedimientoCastracion((String) jcbProcedimiento.getSelectedItem());
         procedimiento.setMotivo(esCastracion ? (String) jcbMotivo.getSelectedItem() : null);

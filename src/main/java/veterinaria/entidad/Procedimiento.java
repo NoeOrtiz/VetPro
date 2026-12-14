@@ -37,6 +37,13 @@ public class Procedimiento implements Serializable {
     @JoinColumn(name = "idHospitalizacion", nullable = true)
     private Hospitalizacion hospitalizacion;
 
+    @javax.persistence.OneToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "idSlot", unique = true)
+    private AgendaSlot slot;
+
+    public AgendaSlot getSlot() { return slot; }
+    public void setSlot(AgendaSlot slot) { this.slot=slot; }
+
     @Column(name = "fechaIngreso")
     private LocalDate fechaIngreso;
 

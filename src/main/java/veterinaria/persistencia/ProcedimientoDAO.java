@@ -21,6 +21,7 @@ public class ProcedimientoDAO {
             em.getTransaction().begin();
             bloquearAgenda(em);
             validar(em,procedimiento,null);
+            gestionarReserva(em,procedimiento,null);
             em.persist(procedimiento);em.flush();
             sincronizarHistoria(em,procedimiento);
             veterinaria.servicio.AuditoriaService.registrarEnTransaccion(em,"CREATE","Procedimiento",procedimiento.getIdProcedimiento(),"ProcedimientoDAO","Registro de procedimiento",null,resumenAuditoria(procedimiento));
@@ -55,6 +56,7 @@ public class ProcedimientoDAO {
             if(anterior==null)throw new IllegalArgumentException("No se encontró el procedimiento.");
             validar(em,procedimiento,anterior);
             String antes=resumenAuditoria(anterior);
+            gestionarReserva(em,procedimiento,anterior);
             Procedimiento guardado=em.merge(procedimiento);
             sincronizarHistoria(em,guardado);
             veterinaria.servicio.AuditoriaService.registrarEnTransaccion(em,EstadoProcedimiento.CANCELADO==EstadoProcedimiento.fromEtiqueta(guardado.getEstado())?"CANCELAR":"UPDATE","Procedimiento",guardado.getIdProcedimiento(),"ProcedimientoDAO","Actualización de procedimiento",antes,resumenAuditoria(guardado));
@@ -64,6 +66,54 @@ public class ProcedimientoDAO {
 
     private void bloquearAgenda(EntityManager em) {
         em.createNativeQuery("INSERT INTO configuracion (clave,valor,descripcion) VALUES ('HOSPITALIZACION_MUTEX','1','Control transaccional de ingresos') ON DUPLICATE KEY UPDATE valor=valor").executeUpdate();
+    }
+
+    private void gestionarReserva(EntityManager em,Procedimiento p,Procedimiento anterior) {
+        EstadoProcedimiento estado=EstadoProcedimiento.fromEtiqueta(p.getEstado());
+        EstadoProcedimiento previo=anterior==null?null:EstadoProcedimiento.fromEtiqueta(anterior.getEstado());
+        Long viejo=anterior==null||anterior.getSlot()==null?null:anterior.getSlot().getIdSlot();
+        Long nuevo=p.getSlot()==null?null:p.getSlot().getIdSlot();
+        boolean terminal=estado==EstadoProcedimiento.CANCELADO || estado==EstadoProcedimiento.DADO_DE_ALTA;
+        boolean reprograma=anterior==null || !Objects.equals(anterior.getFechaIngreso(),p.getFechaIngreso())
+                || !Objects.equals(anterior.getHora(),p.getHora()) || !Objects.equals(anterior.getUsuarioAtiende(),p.getUsuarioAtiende());
+        if(anterior!=null && previo!=EstadoProcedimiento.PENDIENTE && (!Objects.equals(viejo,nuevo) || reprograma))
+            throw new IllegalArgumentException("No se puede modificar el horario o profesional de una atención iniciada.");
+        if(reprograma && nuevo==null && !terminal)
+            throw new IllegalArgumentException("Seleccione un horario disponible en la agenda.");
+        if(nuevo!=null) {
+            var slot=em.find(veterinaria.entidad.AgendaSlot.class,nuevo,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if(slot==null || !Objects.equals(slot.getFecha(),p.getFechaIngreso()) || !Objects.equals(slot.getHoraInicio(),p.getHora()))
+                throw new IllegalArgumentException("El horario seleccionado ya no es válido.");
+            var vet=slot.getVeterinario();
+            if(vet==null || !vet.isActivo() || !vet.isProfesionalVeterinario() || !coincideProfesional(vet,p.getUsuarioAtiende()))
+                throw new IllegalArgumentException("El horario no corresponde al profesional seleccionado.");
+            if(!Objects.equals(viejo,nuevo)) {
+                if(slot.getEstadoSlot()!=veterinaria.entidad.AgendaSlot.EstadoSlot.LIBRE || slot.getFecha().atTime(slot.getHoraInicio()).isBefore(LocalDateTime.now()))
+                    throw new IllegalArgumentException("El horario ya no está disponible. Elegí otro turno.");
+                long ocupados=em.createQuery("SELECT COUNT(p) FROM Procedimiento p WHERE p.slot.idSlot=:id",Long.class).setParameter("id",nuevo).getSingleResult()
+                    +em.createQuery("SELECT COUNT(h) FROM Hospitalizacion h WHERE h.slot.idSlot=:id",Long.class).setParameter("id",nuevo).getSingleResult()
+                    +em.createQuery("SELECT COUNT(l) FROM Laboratorio l WHERE l.slot.idSlot=:id",Long.class).setParameter("id",nuevo).getSingleResult()
+                    +em.createQuery("SELECT COUNT(t) FROM Peluqueria t WHERE t.slot.idSlot=:id",Long.class).setParameter("id",nuevo).getSingleResult();
+                if(ocupados>0)throw new IllegalArgumentException("El horario ya fue reservado por otra atención.");
+            }
+            if(!terminal) {slot.setEstadoSlot(veterinaria.entidad.AgendaSlot.EstadoSlot.RESERVADO);p.setSlot(slot);}
+        }
+        if(viejo!=null && (terminal || !Objects.equals(viejo,nuevo))) {
+            var slot=em.find(veterinaria.entidad.AgendaSlot.class,viejo,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if(slot!=null)slot.setEstadoSlot(veterinaria.entidad.AgendaSlot.EstadoSlot.LIBRE);
+        }
+        if(terminal)p.setSlot(null);
+    }
+
+    private static String normalizarProfesional(String texto) {
+        return java.text.Normalizer.normalize(Objects.toString(texto,""),java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}","").toLowerCase(java.util.Locale.ROOT).replaceAll("^dr(a)?\\.?\\s+","").strip();
+    }
+    public static boolean coincideProfesional(veterinaria.entidad.Usuario u,String nombre) {
+        if(u==null || u.getPersona()==null || nombre==null)return false;
+        String n=Objects.toString(u.getPersona().getNombre(),""), a=Objects.toString(u.getPersona().getApellido(),"");
+        String buscado=normalizarProfesional(nombre);
+        return buscado.equals(normalizarProfesional(n+" "+a)) || buscado.equals(normalizarProfesional(a+" "+n));
     }
 
     private void validar(EntityManager em,Procedimiento p,Procedimiento anterior) {

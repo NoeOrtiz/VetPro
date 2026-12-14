@@ -53,6 +53,7 @@ public class AgendaSlotDAO {
                     "AND s.idSlot NOT IN (SELECT t.slot.idSlot FROM Peluqueria t WHERE t.slot IS NOT NULL) " +
                     "AND s.idSlot NOT IN (SELECT l.slot.idSlot FROM Laboratorio l WHERE l.slot IS NOT NULL) " +
                     "AND s.idSlot NOT IN (SELECT h.slot.idSlot FROM Hospitalizacion h WHERE h.slot IS NOT NULL) " +
+                    "AND s.idSlot NOT IN (SELECT p.slot.idSlot FROM Procedimiento p WHERE p.slot IS NOT NULL) " +
                     "ORDER BY s.horaInicio",
                     AgendaSlot.class
             );
@@ -97,7 +98,8 @@ public class AgendaSlotDAO {
                 + "AND ("
                 + "EXISTS (SELECT 1 FROM Peluqueria p WHERE p.slot = s) "
                 + "OR EXISTS (SELECT 1 FROM Laboratorio l WHERE l.slot = s) "
-                + "OR EXISTS (SELECT 1 FROM Hospitalizacion h WHERE h.slot = s)"
+                + "OR EXISTS (SELECT 1 FROM Hospitalizacion h WHERE h.slot = s) "
+                + "OR EXISTS (SELECT 1 FROM Procedimiento p WHERE p.slot = s)"
                 + ") "
                 + "AND s.estadoSlot <> :res"
         )
@@ -114,7 +116,8 @@ public class AgendaSlotDAO {
                 + "AND s.estadoSlot = :res "
                 + "AND NOT EXISTS (SELECT 1 FROM Peluqueria p WHERE p.slot = s) "
                 + "AND NOT EXISTS (SELECT 1 FROM Laboratorio l WHERE l.slot = s) "
-                + "AND NOT EXISTS (SELECT 1 FROM Hospitalizacion h WHERE h.slot = s)"
+                + "AND NOT EXISTS (SELECT 1 FROM Hospitalizacion h WHERE h.slot = s) "
+                + "AND NOT EXISTS (SELECT 1 FROM Procedimiento p WHERE p.slot = s)"
         )
                 .setParameter("lib", AgendaSlot.EstadoSlot.LIBRE)
                 .setParameter("res", AgendaSlot.EstadoSlot.RESERVADO)
@@ -148,7 +151,8 @@ public class AgendaSlotDAO {
                     + "AND s.estadoSlot = :e "
                     + "AND NOT EXISTS (SELECT 1 FROM Peluqueria p WHERE p.slot = s) "
                     + "AND NOT EXISTS (SELECT 1 FROM Laboratorio l WHERE l.slot = s) "
-                    + "AND NOT EXISTS (SELECT 1 FROM Hospitalizacion h WHERE h.slot = s)",
+                    + "AND NOT EXISTS (SELECT 1 FROM Hospitalizacion h WHERE h.slot = s) "
+                + "AND NOT EXISTS (SELECT 1 FROM Procedimiento p WHERE p.slot = s)",
                     Long.class
             ).setParameter("f", fecha)
              .setParameter("v", vet)
@@ -180,7 +184,8 @@ public class AgendaSlotDAO {
                 + "AND s.estadoSlot = :e "
                 + "AND NOT EXISTS (SELECT 1 FROM Peluqueria p WHERE p.slot = s) "
                 + "AND NOT EXISTS (SELECT 1 FROM Laboratorio l WHERE l.slot = s) "
-                + "AND NOT EXISTS (SELECT 1 FROM Hospitalizacion h WHERE h.slot = s)"
+                + "AND NOT EXISTS (SELECT 1 FROM Hospitalizacion h WHERE h.slot = s) "
+                + "AND NOT EXISTS (SELECT 1 FROM Procedimiento p WHERE p.slot = s)"
         )
                 .setParameter("d", desdeInclusive)
                 .setParameter("e", AgendaSlot.EstadoSlot.LIBRE)
