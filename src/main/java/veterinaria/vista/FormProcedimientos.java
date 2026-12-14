@@ -914,13 +914,26 @@ private void syncObservacionesPorEstado() {
         boolean conNota=cancelar||destino==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA||destino==EstadoProcedimiento.DADO_DE_ALTA;
         String etiquetaNota=cancelar?"Motivo de cancelación: *":destino==EstadoProcedimiento.DADO_DE_ALTA?"Indicaciones médicas y cuidados: *":"Resultado de la intervención: *";
         int max=cancelar?250:2000;
-        JPanel contenido=new JPanel(new MigLayout("insets 16,fillx,wrap 1,gapy 8","[430:500,fill]"));
-        JLabel titulo=new JLabel(accion+" — "+p.getMascota().getNombre());EstiloHibrido.tituloPrincipal(titulo);contenido.add(titulo);
-        JPanel datos=tarjeta("Datos del procedimiento N.º "+id,"[grow,fill]");
-        datos.add(new JLabel("<html><b>Paciente:</b> "+htmlSeguro(p.getMascota().getNombre())+"<br><b>Procedimiento:</b> "+htmlSeguro(p.getProcedimiento())+
-            "<br><b>Profesional previsto:</b> "+htmlSeguro(p.getUsuarioAtiende())+(p.getAnestesiologo()==null?"":"<br><b>Anestesiólogo previsto:</b> "+htmlSeguro(p.getAnestesiologo()))+
-            "<br><br><b>Estado actual:</b> "+htmlSeguro(esperado.etiquetaBreve())+"<br><b>Nuevo estado:</b> "+htmlSeguro(destino.etiquetaBreve())+"</html>"),"growx,wrap");
-        contenido.add(datos);
+        // Un encabezado, un resumen compacto y un pie fijo: sin filas de altura expansible.
+        JPanel contenido=new JPanel(new BorderLayout(0,10));
+        contenido.setBorder(BorderFactory.createEmptyBorder(12,16,12,16));
+        JPanel cabecera=new JPanel(new java.awt.GridLayout(0,1,0,3));cabecera.setOpaque(false);
+        JLabel titulo=new JLabel(accion+" — "+p.getMascota().getNombre());EstiloHibrido.tituloPrincipal(titulo);cabecera.add(titulo);
+        JLabel referencia=new JLabel("Procedimiento N.º "+id+"  ·  "+p.getProcedimiento());
+        referencia.setForeground(UIManager.getColor("Label.disabledForeground"));cabecera.add(referencia);
+        contenido.add(cabecera,BorderLayout.NORTH);
+
+        JPanel cuerpo=new JPanel(new java.awt.GridBagLayout());cuerpo.setOpaque(false);
+        JPanel datos=new JPanel(new java.awt.GridBagLayout());
+        datos.putClientProperty("FlatLaf.styleClass","tarjeta");
+        datos.setBorder(BorderFactory.createEmptyBorder(8,10,8,10));
+        agregarDatoAccion(datos,0,"Profesional previsto",p.getUsuarioAtiende());
+        if(p.getAnestesiologo()!=null)agregarDatoAccion(datos,1,"Anestesiólogo previsto",p.getAnestesiologo());
+        agregarFilaAccion(cuerpo,0,datos,0);
+        JPanel estados=new JPanel(new java.awt.GridLayout(1,2,8,0));estados.setOpaque(false);
+        estados.add(tarjetaEstadoAccion("Estado actual",esperado));
+        estados.add(tarjetaEstadoAccion("Nuevo estado",destino));
+        agregarFilaAccion(cuerpo,1,estados,7);
         JComboBox<ProfesionalAccion> profesional=new JComboBox<>();
         boolean vet=sesion.esProfesionalVeterinario();
         if(vet)profesional.addItem(new ProfesionalAccion(sesion.getUsuario().getIdUsuario(),nombreVisibleUsuario(sesion.getUsuario())));
@@ -929,17 +942,47 @@ private void syncObservacionesPorEstado() {
             for(Usuario u:usuarioDAO.obtenerUsuariosVeterinarios())profesional.addItem(new ProfesionalAccion(u.getIdUsuario(),nombreVisibleUsuario(u)));
         }
         profesional.setEnabled(!vet);
-        contenido.add(new JLabel(cancelar?"Profesional que autoriza (si corresponde):":"Veterinario que confirma esta etapa: *"));
-        contenido.add(profesional,"h 34!");
-        JTextArea nota=new JTextArea(4,38);nota.setLineWrap(true);nota.setWrapStyleWord(true);
-        if(conNota){contenido.add(new JLabel(etiquetaNota));contenido.add(new JScrollPane(nota),"growx,h 90!");}
-        contenido.add(new JLabel("<html>Se conservarán el turno y el equipo programados.<br>Se registrarán la fecha y hora reales y el usuario de esta operación.</html>"));
+        profesional.setPreferredSize(new Dimension(280,34));
+        JLabel lblProfesional=new JLabel(cancelar?"Profesional que autoriza (opcional):":"Veterinario que confirma esta etapa: *");
+        agregarFilaAccion(cuerpo,2,lblProfesional,9);
+        agregarFilaAccion(cuerpo,3,profesional,3);
+        JTextArea nota=new JTextArea(3,26);nota.setLineWrap(true);nota.setWrapStyleWord(true);
+        nota.setMargin(new java.awt.Insets(6,8,6,8));
+        JLabel contador=new JLabel("0 / "+max);contador.setForeground(UIManager.getColor("Label.disabledForeground"));
+        if(conNota){
+            JPanel etiqueta=new JPanel(new BorderLayout());etiqueta.setOpaque(false);
+            etiqueta.add(new JLabel(etiquetaNota),BorderLayout.WEST);etiqueta.add(contador,BorderLayout.EAST);
+            agregarFilaAccion(cuerpo,4,etiqueta,9);
+            JScrollPane entrada=new JScrollPane(nota);entrada.setPreferredSize(new Dimension(320,80));
+            entrada.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            entrada.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+            agregarFilaAccion(cuerpo,5,entrada,3);
+        }
+        JPanel pie=new JPanel(new BorderLayout(0,8));pie.setOpaque(false);
+        JLabel ayuda=new JLabel("Se registran fecha, hora y usuario. El turno se conserva.");
+        ayuda.setFont(ayuda.getFont().deriveFont(11f));ayuda.setForeground(UIManager.getColor("Label.disabledForeground"));
+        pie.add(ayuda,BorderLayout.NORTH);
         JButton volver=new JButton("Volver"), confirmar=new JButton(accion);
-        EstiloHibrido.estilizarAccionOperacion(volver,"cancelar_usuario.svg");EstiloHibrido.botonesPrimarios(confirmar);EstiloHibrido.alturaAcciones(volver,confirmar);
-        JPanel botones=new JPanel(new MigLayout("insets 0,fillx,gapx 8","[grow][120!][190!]"));botones.setOpaque(false);botones.add(volver,"skip 1,h 34!");botones.add(confirmar,"h 34!");contenido.add(botones);
+        EstiloHibrido.estilizarAccionOperacion(volver,"cancelar_usuario.svg");
+        if(cancelar)EstiloHibrido.botonesPeligro(confirmar);else EstiloHibrido.botonesPrimarios(confirmar);
+        EstiloHibrido.iconosBoton(cancelar?"desactivar_usuario.svg":"revisar_aprobacion.svg",confirmar);
+        EstiloHibrido.alturaAcciones(volver,confirmar);
+        JPanel botones=new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT,8,0));botones.setOpaque(false);
+        volver.setPreferredSize(new Dimension(105,34));
+        confirmar.setPreferredSize(new Dimension(Math.max(156,confirmar.getPreferredSize().width),34));
+        botones.add(volver);botones.add(confirmar);pie.add(botones,BorderLayout.SOUTH);
+        contenido.add(pie,BorderLayout.SOUTH);
+        JPanel cuerpoSuperior=new JPanel(new BorderLayout());cuerpoSuperior.setOpaque(false);cuerpoSuperior.add(cuerpo,BorderLayout.NORTH);
+        JScrollPane zona=new JScrollPane(cuerpoSuperior);zona.setBorder(BorderFactory.createEmptyBorder());zona.setOpaque(false);zona.getViewport().setOpaque(false);
+        zona.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        zona.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        zona.setPreferredSize(new Dimension(460,cuerpo.getPreferredSize().height+2));
+        contenido.add(zona,BorderLayout.CENTER);
         JDialog dialogo=new JDialog(SwingUtilities.getWindowAncestor(this),accion,java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);dialogo.setContentPane(contenido);
+        dialogo.getRootPane().registerKeyboardAction(e->dialogo.dispose(),KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE,0),JComponent.WHEN_IN_FOCUSED_WINDOW);
         Runnable validar=()->{var elegido=(ProfesionalAccion)profesional.getSelectedItem();String texto=nota.getText().strip();
+            contador.setText(texto.length()+" / "+max);
             confirmar.setEnabled((cancelar||(elegido!=null&&elegido.id()!=null))&&(!conNota||(!texto.isEmpty()&&texto.length()<=max)));};
         profesional.addActionListener(e->validar.run());
         nota.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
@@ -956,7 +999,45 @@ private void syncObservacionesPorEstado() {
             dialogo.dispose();cargarProcedimientosEnTabla();paginas.limpiarSeleccion();actualizarAcciones();tableProcedimientos.repaint();
             JOptionPane.showMessageDialog(this,"<html><b>Operación registrada correctamente.</b><br>Paciente: "+htmlSeguro(p.getMascota().getNombre())+"<br>Estado: "+htmlSeguro(destino.etiquetaBreve())+"</html>","Procedimiento actualizado",JOptionPane.INFORMATION_MESSAGE);
         });
-        validar.run();dialogo.pack();dialogo.setResizable(false);EstiloHibrido.centrarDialogo(dialogo);dialogo.setVisible(true);
+        validar.run();dialogo.pack();
+        java.awt.Rectangle area=EstiloHibrido.areaUtilDialogo(dialogo);
+        dialogo.setSize(Math.min(dialogo.getWidth(),Math.max(1,area.width-24)),Math.min(dialogo.getHeight(),Math.max(1,area.height-24)));
+        dialogo.setResizable(false);EstiloHibrido.centrarDialogo(dialogo);
+        SwingUtilities.invokeLater(()->{if(!vet&&!cancelar)profesional.requestFocusInWindow();else if(conNota)nota.requestFocusInWindow();else confirmar.requestFocusInWindow();});
+        dialogo.setVisible(true);
+    }
+    private void agregarFilaAccion(JPanel panel,int fila,JComponent componente,int margen){
+        java.awt.GridBagConstraints g=new java.awt.GridBagConstraints();
+        g.gridx=0;g.gridy=fila;g.weightx=1;g.fill=java.awt.GridBagConstraints.HORIZONTAL;
+        g.anchor=java.awt.GridBagConstraints.NORTHWEST;g.insets=new java.awt.Insets(margen,0,0,0);
+        panel.add(componente,g);
+    }
+    private void agregarDatoAccion(JPanel panel,int fila,String etiqueta,String valor){
+        java.awt.GridBagConstraints g=new java.awt.GridBagConstraints();
+        g.gridx=0;g.gridy=fila;g.anchor=java.awt.GridBagConstraints.NORTHWEST;g.insets=new java.awt.Insets(2,0,2,8);
+        JLabel label=new JLabel(etiqueta+":");label.setFont(label.getFont().deriveFont(Font.BOLD));panel.add(label,g);
+        JTextArea texto=new JTextArea(java.util.Objects.toString(valor,"—"));texto.setEditable(false);texto.setFocusable(false);
+        texto.setOpaque(false);texto.setBorder(null);texto.setMargin(new java.awt.Insets(0,0,0,0));texto.setFont(label.getFont().deriveFont(Font.PLAIN));
+        texto.setLineWrap(true);texto.setWrapStyleWord(true);texto.setColumns(26);
+        // Calcular altura sobre el ancho real de la columna, evitando el tamaño expansivo de JLabel HTML.
+        texto.setSize(260,Short.MAX_VALUE);texto.setPreferredSize(new Dimension(260,Math.max(texto.getFontMetrics(texto.getFont()).getHeight(),texto.getPreferredSize().height)));
+        g.gridx=1;g.weightx=1;g.fill=java.awt.GridBagConstraints.HORIZONTAL;g.insets=new java.awt.Insets(2,0,2,0);panel.add(texto,g);
+    }
+    private JPanel tarjetaEstadoAccion(String etiqueta,EstadoProcedimiento estado){
+        JPanel tarjeta=new JPanel(new BorderLayout(0,3));tarjeta.putClientProperty("FlatLaf.styleClass","tarjeta");
+        tarjeta.setBorder(BorderFactory.createEmptyBorder(7,10,7,10));
+        JLabel titulo=new JLabel(etiqueta);titulo.setForeground(UIManager.getColor("Label.disabledForeground"));
+        JLabel valor=new JLabel(estado.etiquetaBreve());valor.setFont(valor.getFont().deriveFont(Font.BOLD));
+        String tipo=switch(estado){
+            case PENDIENTE,EN_PREPARACION -> "warning";
+            case CANCELADO -> "error";
+            case DADO_DE_ALTA -> "ok";
+            default -> "info";
+        };
+        java.awt.Color color=UIManager.getColor("App.status."+tipo+".foreground");
+        if(color==null&&"info".equals(tipo))color=com.formdev.flatlaf.FlatLaf.isLafDark()?new java.awt.Color(0x9AC6F5):new java.awt.Color(0x185481);
+        if(color!=null)valor.setForeground(color);
+        tarjeta.add(titulo,BorderLayout.NORTH);tarjeta.add(valor,BorderLayout.CENTER);return tarjeta;
     }
     private void imprimirSeleccionado(){
         int fila=obtenerFilaMarcadaView();
