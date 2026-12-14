@@ -4,6 +4,14 @@ package veterinaria.vista;
 import veterinaria.util.ui.TableLayoutSupport;
 import veterinaria.util.ui.EstiloHibrido;
 import java.awt.Component;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.Font;
+import javax.swing.*;
+import net.miginfocom.swing.MigLayout;
+import veterinaria.util.PaginacionTablas;
+import veterinaria.vista.table.TableGradientCell;
+import veterinaria.vista.table.TableGradientCheckBoxRenderer;
 import java.awt.event.ItemEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -77,6 +85,13 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
      * En edición se restringen campos editables.
      */
     private boolean modoEdicion = false;
+    private PaginacionTablas paginas;
+    private final JTextField pacienteVisible = new JTextField();
+    private final JLabel resumenPaciente = new JLabel();
+    private final JButton buscarMascota = new JButton("Buscar mascota"), quitarMascota = new JButton("Quitar selección"),
+            limpiarBusqueda = new JButton("Limpiar"), verFicha = new JButton("Ver ficha");
+    private final JComboBox<String> filtroEstado = new JComboBox<>();
+    private JPanel campoMotivo, campoAnestesia, campoCancelacion;
 
     public FormProcedimientos() {
         initComponents();
@@ -99,7 +114,8 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         lbObservacion.setVisible(false);
 
         // Ajusta el ancho de las columnas basado en el texto de los encabezados
-        UtilidadesTabla.ajustarAnchoColumnas(tableProcedimientos);
+        aplicarFiltroEstado();
+        actualizarAcciones();
 
         /*List<Integer> indicesColumnasConTooltip = Arrays.asList(3, 4, 5, 6, 7, 8, 9); // Agrega más índices si es necesario
         operarTablas.mouseTooltipText(tableProcedimientos, indicesColumnasConTooltip);*/
@@ -110,40 +126,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
      */
     @Override
     public void abrirDetallePorId(Integer refId) {
-        if (refId == null) return;
-
-        // Asegurar listado visible
-        jpListaProcedimientos.setVisible(true);
-        jpRegistrarProcedimientos.setVisible(false);
-
-        Integer viewRow = buscarFilaPorId(refId);
-        if (viewRow == null) {
-            JOptionPane.showMessageDialog(this,
-                    "No se encontró el procedimiento #" + refId + " en la lista.",
-                    "No encontrado",
-                    JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-
-        try {
-            int modelRow = tableProcedimientos.convertRowIndexToModel(viewRow);
-            tableProcedimientos.getModel().setValueAt(true, modelRow, 0);
-            tableProcedimientos.setRowSelectionInterval(viewRow, viewRow);
-            tableProcedimientos.scrollRectToVisible(tableProcedimientos.getCellRect(viewRow, 0, true));
-        } catch (Exception ignore) {
-        }
-
-        if (editarProcedimientoSeleccionado()) {
-            jpRegistrarProcedimientos.setVisible(true);
-            jpBotones.setVisible(true);
-            jpListaProcedimientos.setVisible(false);
-
-            // Bloquear acciones
-            btnNuevo.setEnabled(false);
-            btnGuardar.setEnabled(false);
-            btnEditar.setEnabled(false);
-            bloquearLecturaFormulario();
-        }
+        if(refId!=null) mostrarFicha(refId);
     }
 
     private Integer buscarFilaPorId(Integer idProcedimiento) {
@@ -220,6 +203,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
                 jcbProcedimiento.setEnabled(true);
                 jcbUsuarioAtiende.setEnabled(true);
                 jcbEstado.setEnabled(true);
+                buscarMascota.setEnabled(true);quitarMascota.setEnabled(mascotaSeleccionada!=null);
                 actualizarVisibilidadCamposPorProcedimiento((String) jcbProcedimiento.getSelectedItem());
                 return;
             }
@@ -231,6 +215,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
             jdcFechaDeIngreso.setEnabled(pendiente);
             spinnerHora.setEnabled(pendiente);
             jcbProcedimiento.setEnabled(false);
+            buscarMascota.setEnabled(false);quitarMascota.setEnabled(false);
 
             jcbUsuarioAtiende.setEnabled(true);
             jcbEstado.setEnabled(true);
@@ -295,6 +280,8 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
 
         jcbMotivo.setEnabled(mostrarCampos && !modoEdicion);
         jcbAnestesiologo.setEnabled(mostrarCampos);
+        if(campoMotivo!=null) campoMotivo.setVisible(mostrarCampos);
+        if(campoAnestesia!=null) campoAnestesia.setVisible(mostrarCampos);
 
         if (!mostrarCampos) {
             if (jcbMotivo.getItemCount() > 0) {
@@ -435,8 +422,9 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
 
     private void limpiarCamposFormulario() {
         jcbPaciente.setSelectedIndex(0);
-        txtDueño.setText("");
+        mascotaSeleccionada=null;
         hospitalizacionActivaSeleccionada = null;
+        actualizarPacienteVisible();
         jcbProcedimiento.setSelectedIndex(0);
         jcbMotivo.setSelectedIndex(0);
         actualizarUsuarioAtiendePorProcedimiento((String) jcbProcedimiento.getSelectedItem(), null);
@@ -456,7 +444,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
 
         // Filtro de búsqueda por columnas (Paciente, Cliente, Motivo, Cirujano, etc.)
         List<Integer> columnasObjetivo = Arrays.asList(1, 2, 3, 6, 7);
-        operarTablas.aplicarFiltroYResaltado(tableProcedimientos, txtBusqueda, columnasObjetivo);
+        // Búsqueda y resaltado mediante PaginacionTablas.
 
         // Listener para habilitar/deshabilitar jcbObservaciones según el estado
         jcbEstado.addItemListener(e -> {
@@ -466,7 +454,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         });
 
         // Selección de mascota para registrar procedimiento
-        jcbPaciente.addActionListener(e -> enPacienteSeleccionado());
+        // SelectorMascota identifica al paciente por ID.
 
         // Ajuste dinámico del profesional que atiende y de los campos visibles según el procedimiento
         jcbProcedimiento.addActionListener(e -> {
@@ -477,7 +465,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         });
 
         // Filtro rápido de tabla por paciente (combo superior)
-        jcbPacienteFiltro.addActionListener(e -> enFiltroPacienteSeleccionado());
+        // El buscador general incluye paciente y cliente.
 
         // Mantener un único checkbox seleccionado en la tabla
         actualizarTabla();
@@ -504,6 +492,7 @@ private void syncObservacionesPorEstado() {
         // Habilitar SOLO si corresponde
         jcbObservaciones.setEnabled(esCancelado);
         jcbObservaciones.setEditable(esCancelado);
+        if(campoCancelacion!=null) campoCancelacion.setVisible(esCancelado);
 
         if (!esCancelado) {
             if (jcbObservaciones.getItemCount() > 0) {
@@ -593,13 +582,12 @@ private void syncObservacionesPorEstado() {
         tableProcedimientos.getModel().addTableModelListener(e -> {
             if (e.getColumn() == 0 && !isUpdating) {
                 isUpdating = true;
-                int rowCount = tableProcedimientos.getRowCount();
-                for (int i = 0; i < rowCount; i++) {
-                    if (i != e.getFirstRow() && Boolean.TRUE.equals(tableProcedimientos.getValueAt(i, 0))) {
-                        tableProcedimientos.setValueAt(false, i, 0);
-                    }
+                var modelo=tableProcedimientos.getModel();
+                if(e.getFirstRow()>=0 && e.getFirstRow()<modelo.getRowCount() && Boolean.TRUE.equals(modelo.getValueAt(e.getFirstRow(),0))) {
+                    for(int i=0;i<modelo.getRowCount();i++) if(i!=e.getFirstRow() && Boolean.TRUE.equals(modelo.getValueAt(i,0))) modelo.setValueAt(false,i,0);
                 }
                 isUpdating = false;
+                SwingUtilities.invokeLater(this::actualizarAcciones);
             }
         });
     }
@@ -655,6 +643,7 @@ private void syncObservacionesPorEstado() {
                     return;
                 }
                 marcarFilaUnica(viewRow);
+                actualizarAcciones();
             }
         });
     }
@@ -665,9 +654,9 @@ private void syncObservacionesPorEstado() {
         List<Procedimiento> procedimientos = procedimientoControlador.obtenerTodosLosProcedimientos();
 
         for (Procedimiento procedimiento : procedimientos) {
-            String fechaIngreso = (procedimiento.getFechaIngreso() != null) ? procedimiento.getFechaIngreso().toString() : "Fecha de ingreso no disponible";
-            String hora = (procedimiento.getHora() != null) ? procedimiento.getHora().toString() : "Hora no disponible";
-            String fechaHora = fechaIngreso + " a las " + hora;
+            String fechaIngreso = (procedimiento.getFechaIngreso() != null) ? procedimiento.getFechaIngreso().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "—";
+            String hora = (procedimiento.getHora() != null) ? procedimiento.getHora().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) : "—";
+            String fechaHora = fechaIngreso + " " + hora;
             //String fechaAlta = (hospitalizacion.getFechaAlta() != null) ? hospitalizacion.getFechaAlta().toString() : "Aún hospitalizado";
             //String fechaRango = fechaIngreso + " - " + fechaAlta;
             String nombreMascota = (procedimiento.getMascota() != null) ? procedimiento.getMascota().getNombre() : "Sin mascota";
@@ -695,6 +684,8 @@ private void syncObservacionesPorEstado() {
             model.addRow(fila);
         }
         actualizarTabla();
+        if(paginas!=null) paginas.actualizar();
+        actualizarAcciones();
     }
 
     private void configurarSpinnerHora(LocalTime value) {
@@ -729,9 +720,7 @@ private void syncObservacionesPorEstado() {
                 marcarFilaUnica(filaSeleccionada);
 
                 mascotaSeleccionada = procedimiento.getMascota();
-                jcbPaciente.setSelectedItem(mascotaSeleccionada.getNombre());
-                String nombreApellido = mascotaSeleccionada.getCliente().getPersona().getNombre() + " " + mascotaSeleccionada.getCliente().getPersona().getApellido();
-                txtDueño.setText(nombreApellido);
+                actualizarPacienteVisible();
 
                 // Cargar fecha desde BD (si existe)
                 if (procedimiento.getFechaIngreso() != null) {
@@ -770,6 +759,7 @@ private void syncObservacionesPorEstado() {
                     }
                 }
 
+                lbRegistarIngresos.setText("Editar procedimiento");
                 bRetorno = true;
             } else {
                 JOptionPane.showMessageDialog(null, "No se encontró la Procedimiento seleccionada.", "Advertencia", JOptionPane.WARNING_MESSAGE);
@@ -852,23 +842,129 @@ private void syncObservacionesPorEstado() {
         return false;
     }
 
+    private void actualizarPacienteVisible() {
+        Mascota m=mascotaSeleccionada;
+        pacienteVisible.setText(m==null?"":m.getNombre());
+        Cliente cliente=m==null?null:m.getCliente();
+        txtDueño.setText(cliente==null?"":cliente.getPersona()==null?java.util.Objects.toString(cliente.getRazonSocial(),""):
+                cliente.getPersona().getNombre()+" "+cliente.getPersona().getApellido());
+        resumenPaciente.setText(m==null?"": "Especie: "+m.getEspecie()+"   |   Raza: "+m.getRaza()+"   |   Sexo: "+m.getSexo()+"   |   Castrado/a: "+java.util.Objects.toString(m.getCastrado(),"Sin registrar"));
+        resumenPaciente.setVisible(m!=null);quitarMascota.setEnabled(!modoEdicion && m!=null);
+    }
+    private void aplicarFiltroEstado() {
+        if(paginas==null)return;
+        String filtro=java.util.Objects.toString(filtroEstado.getSelectedItem(),"Activos");
+        paginas.limpiarSeleccion();
+        paginas.establecerFiltroAdicional(i->{
+            EstadoProcedimiento estado=EstadoProcedimiento.fromEtiqueta(java.util.Objects.toString(tableProcedimientos.getModel().getValueAt(i,9),""));
+            return "Todos".equals(filtro) || ("Activos".equals(filtro)?estado!=EstadoProcedimiento.DADO_DE_ALTA && estado!=EstadoProcedimiento.CANCELADO:estado!=null && filtro.equals(estado.getEtiqueta()));
+        });actualizarAcciones();
+    }
+    private void actualizarAcciones() {
+        int fila=obtenerFilaMarcadaView();
+        boolean seleccion=fila>=0;
+        EstadoProcedimiento estado=seleccion?EstadoProcedimiento.fromEtiqueta(java.util.Objects.toString(tableProcedimientos.getModel().getValueAt(tableProcedimientos.convertRowIndexToModel(fila),9),"")):null;
+        verFicha.setEnabled(seleccion && sesion!=null && sesion.puede("FormProcedimientos"));
+        btnEditar.setEnabled(seleccion && estado!=EstadoProcedimiento.DADO_DE_ALTA && estado!=EstadoProcedimiento.CANCELADO && sesion!=null && sesion.puede("FormProcedimientos.EDITAR"));
+    }
+    private JPanel tarjeta(String titulo,String cols) {
+        JPanel p=new JPanel(new MigLayout("insets 12,fillx,gapy 5,hidemode 3",cols));
+        p.putClientProperty("FlatLaf.styleClass","tarjeta");
+        JLabel l=new JLabel(titulo);l.setFont(l.getFont().deriveFont(Font.BOLD));p.add(l,"span,wrap");return p;
+    }
+    private JPanel campo(String titulo,JComponent comp) {return campo(new JLabel(titulo),comp);}
+    private JPanel campo(JLabel titulo,JComponent comp) {
+        JPanel p=new JPanel(new MigLayout("insets 0,fillx,wrap 1,gapy 3,hidemode 3","[grow,fill]"));
+        p.setOpaque(false);p.add(titulo);p.add(comp,"h 34!");return p;
+    }
+    private void mostrarFicha(Integer id) {
+        Procedimiento p=procedimientoControlador.buscarProcedimientoPorId(id);
+        if(p==null){JOptionPane.showMessageDialog(this,"No se encontró el procedimiento.");return;}
+        JPanel contenido=new JPanel(new MigLayout("insets 16,fillx,wrap 1,gapy 8","[grow,fill]"));
+        JLabel titulo=new JLabel("Procedimiento N.º "+id+" — "+p.getMascota().getNombre());EstiloHibrido.tituloPrincipal(titulo);contenido.add(titulo);
+        JPanel datos=tarjeta("Datos del procedimiento","[300,fill][300,fill]");
+        String[] nombres={"Paciente","Cliente","Fecha","Hora","Procedimiento","Motivo","Profesional","Anestesiólogo","Estado","Hospitalización","Usuario de gestión","Observaciones / cancelación"};
+        Object[] valores={p.getMascota().getNombre(),p.getCliente()==null?"":p.getCliente().getPersona()==null?p.getCliente().getRazonSocial():p.getCliente().getPersona().getNombre()+" "+p.getCliente().getPersona().getApellido(),
+                p.getFechaIngreso()==null?null:p.getFechaIngreso().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),p.getHora()==null?null:p.getHora().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),p.getProcedimiento(),p.getMotivo(),p.getUsuarioAtiende(),p.getAnestesiologo(),p.getEstado(),p.getHospitalizacion()==null?"Ambulatorio":"N.º "+p.getHospitalizacion().getIdHospitalizacion(),p.getUsuarioGestion(),p.getObservaciones()};
+        for(int i=0;i<nombres.length;i++){JTextArea t=new JTextArea(java.util.Objects.toString(valores[i],"—"));t.setEditable(false);t.setFocusable(false);t.setLineWrap(true);t.setWrapStyleWord(true);
+            JPanel celda=new JPanel(new MigLayout("insets 0,fillx,wrap 1","[grow,fill]"));celda.setOpaque(false);celda.add(new JLabel(nombres[i]));celda.add(t,"growx");datos.add(celda,i%2==1?"growx,wrap":"growx");}
+        contenido.add(datos,"growx");
+        JButton cerrar=new JButton("Cerrar");EstiloHibrido.botonesPrimarios(cerrar);EstiloHibrido.alturaAcciones(cerrar);contenido.add(cerrar,"alignx right,w 150!,h 34!");
+        JDialog dialogo=new JDialog(SwingUtilities.getWindowAncestor(this),"Registro de procedimiento",java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);dialogo.setContentPane(contenido);cerrar.addActionListener(e->dialogo.dispose());dialogo.pack();EstiloHibrido.centrarDialogo(dialogo);dialogo.setVisible(true);
+    }
     private void configurarPresentacion() {
-        lbInternaciones.setText("Gestión de procedimientos");
-        EstiloHibrido.tituloPrincipal(lbInternaciones);
-        EstiloHibrido.titulos(lbRegistarIngresos, lbListaDePacientes);
-        lbBusqueda.setText("Buscar paciente");
-        lbListaDePacientes.setText("Procedimientos registrados");
-        EstiloHibrido.botonesPrimarios(btnNuevo, btnGuardar);
-        EstiloHibrido.botonesSecundarios(btnEditar, btnCancelar);
-        EstiloHibrido.botonesSutiles(btnLimpiar);
-        EstiloHibrido.iconosBoton("limpiar_usuario.svg", btnLimpiar);
-        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
-        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
-        EstiloHibrido.alturaAcciones(btnNuevo, btnGuardar);
-        EstiloHibrido.alturaAcciones(btnEditar, btnCancelar);
-        EstiloHibrido.alturaAcciones(btnLimpiar);
-        tableProcedimientos.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
-        TableLayoutSupport.prepare(this);
+        lbInternaciones.setText("Gestión de procedimientos");EstiloHibrido.tituloPrincipal(lbInternaciones,lbRegistarIngresos);
+        btnNuevo.setText("Nuevo procedimiento");btnLimpiar.setText("Limpiar campos");
+        txtBusqueda.putClientProperty("JTextField.placeholderText","Paciente, cliente, procedimiento o profesional");
+        EstiloHibrido.botonesPrimarios(btnNuevo,btnGuardar,buscarMascota);
+        EstiloHibrido.botonesSecundarios(btnEditar,btnCancelar,verFicha);
+        EstiloHibrido.botonesSutiles(btnLimpiar,limpiarBusqueda,quitarMascota);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg",btnLimpiar,limpiarBusqueda,quitarMascota);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg",btnNuevo);
+        EstiloHibrido.iconosBoton("editar_usuario.svg",btnEditar);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGuardar);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg",btnCancelar);
+        EstiloHibrido.iconosBoton("buscar_primario.svg",buscarMascota);
+        EstiloHibrido.alturaAcciones(btnNuevo,btnGuardar,btnEditar,btnCancelar,verFicha,btnLimpiar,buscarMascota,quitarMascota,limpiarBusqueda);
+        jpHeader.removeAll();jpHeader.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 7","[grow,fill]"));jpHeader.add(lbInternaciones);
+        filtroEstado.addItem("Activos");filtroEstado.addItem("Todos");
+        for(EstadoProcedimiento e:EstadoProcedimiento.values())if(e!=EstadoProcedimiento.SELECCIONAR_ESTADO)filtroEstado.addItem(e.getEtiqueta());
+        JPanel filtros=new JPanel(new MigLayout("insets 0,fillx,gapx 6","[][grow,fill][][][150:190,fill][]"));
+        filtros.add(new JLabel("Buscar paciente:"));filtros.add(txtBusqueda,"h 34!");filtros.add(limpiarBusqueda,"h 34!");filtros.add(new JLabel("Estado:"));filtros.add(filtroEstado,"h 34!");filtros.add(btnNuevo,"h 34!");jpHeader.add(filtros);
+        JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 6","[grow][][]"));acciones.add(new JPanel(),"growx");acciones.add(verFicha,"h 34!");acciones.add(btnEditar,"h 34!");jpHeader.add(acciones);
+        filtroEstado.addActionListener(e->aplicarFiltroEstado());
+        limpiarBusqueda.addActionListener(e->{txtBusqueda.setText("");paginas.limpiarSeleccion();actualizarAcciones();});
+        verFicha.addActionListener(e->{int i=obtenerFilaMarcadaView();if(i>=0)mostrarFicha((Integer)tableProcedimientos.getValueAt(i,1));});
+        tableProcedimientos.setModel(new DefaultTableModel(new String[]{"Seleccionar","N.º","Paciente","Cliente","Fecha","Procedimiento","Motivo","Profesional","Anestesiólogo","Estado","Observaciones"},0){
+            @Override public Class<?> getColumnClass(int i){return i==0?Boolean.class:i==1?Integer.class:Object.class;}
+            @Override public boolean isCellEditable(int r,int i){return i==0;}
+        });
+        for(int i:new int[]{10,8,3})tableProcedimientos.removeColumn(tableProcedimientos.getColumnModel().getColumn(i));
+        if(tableProcedimientos instanceof veterinaria.vista.table.AutoTable t){t.setAjustarAnchoAutomaticamente(false);t.setAjustarAlturaAutomaticamente(false);t.setIgnorarActualizacionesCheckbox(true);}
+        tableProcedimientos.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);EstiloHibrido.tablaClientes(tableProcedimientos,-1);
+        int[] anchos={88,48,135,150,125,150,155,145};
+        for(int i=0;i<tableProcedimientos.getColumnCount();i++){var col=tableProcedimientos.getColumnModel().getColumn(i);col.setMinWidth(i==0?80:i==1?42:85);col.setPreferredWidth(anchos[i]);col.setCellRenderer(i==0?new TableGradientCheckBoxRenderer():new TableGradientCell(0));}
+        tableProcedimientos.getColumnModel().getColumn(7).setCellRenderer(new TableGradientCell(0){
+            private String estado,tipo;
+            @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean s,boolean f,int r,int col){
+                super.getTableCellRendererComponent(t,"",s,f,r,col);
+                EstadoProcedimiento e=EstadoProcedimiento.fromEtiqueta(java.util.Objects.toString(v,""));
+                estado=e==null?java.util.Objects.toString(v,""):switch(e){case EN_PREPARACION->"En preparación";case EN_PROCEDIMIENTO_QUIRURGICO->"En cirugía";case EN_RECUPERACION_POSTQUIRURGICA->"En recuperación";case DADO_DE_ALTA->"Dado de alta";default->e.getEtiqueta();};
+                tipo=e==EstadoProcedimiento.DADO_DE_ALTA?"ok":e==EstadoProcedimiento.CANCELADO?"error":e==EstadoProcedimiento.PENDIENTE||e==EstadoProcedimiento.EN_PREPARACION?"warning":"info";setToolTipText(java.util.Objects.toString(v,""));return this;
+            }
+            @Override protected void paintComponent(java.awt.Graphics g0){super.paintComponent(g0);if(estado==null||estado.isBlank())return;java.awt.Graphics2D g=(java.awt.Graphics2D)g0.create();try{
+                g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                var bg=UIManager.getColor("App.status."+tipo+".background");var fg=UIManager.getColor("App.status."+tipo+".foreground");boolean oscuro=com.formdev.flatlaf.FlatLaf.isLafDark();
+                if(bg==null)bg=new java.awt.Color(oscuro?0x1C3D5C:0xDFEDFA);if(fg==null)fg=new java.awt.Color(oscuro?0xA9D5F5:0x185481);
+                g.setFont(getFont());var fm=g.getFontMetrics();int w=fm.stringWidth(estado)+16,h=fm.getHeight()+6,x=(getWidth()-w)/2,y=(getHeight()-h)/2;g.setColor(bg);g.fillRoundRect(x,y,w,h,h,h);g.setColor(fg);g.drawString(estado,x+8,y+3+fm.getAscent());
+            }finally{g.dispose();}}
+        });
+        paginas=new PaginacionTablas(tableProcedimientos,txtBusqueda,30,1,2,3,4,5,6,7,8,9);paginas.preservarRenderizadoresPersonalizados();paginas.activarBusquedaPorPrefijo();
+        tableProcedimientos.getSelectionModel().addListSelectionListener(e->{if(!e.getValueIsAdjusting()) SwingUtilities.invokeLater(this::actualizarAcciones);});
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);scroll.setWheelScrollingEnabled(false);
+        jpListaProcedimientos.removeAll();jpListaProcedimientos.setLayout(new BorderLayout(0,6));jpListaProcedimientos.add(EstiloHibrido.tablaRedondeada(scroll),BorderLayout.CENTER);jpListaProcedimientos.add(paginas.getControles(),BorderLayout.SOUTH);
+        var a=EstiloHibrido.envolverColumnaAjustada(tableProcedimientos,2,txtBusqueda);var b=EstiloHibrido.envolverColumnaAjustada(tableProcedimientos,5,txtBusqueda);var cc=EstiloHibrido.envolverColumnaAjustada(tableProcedimientos,6,txtBusqueda);paginas.activarFilasMultilinea(i->Math.max(a.applyAsInt(i),Math.max(b.applyAsInt(i),cc.applyAsInt(i))));
+        for(JTextField t:new JTextField[]{pacienteVisible,txtDueño}){t.setEditable(false);t.setFocusable(false);t.putClientProperty("FlatLaf.style","background: $TextField.background");}
+        pacienteVisible.putClientProperty("JTextField.placeholderText","Seleccionar mascota");txtDueño.putClientProperty("JTextField.placeholderText","Cliente de la mascota");
+        buscarMascota.addActionListener(e->SelectorMascota.abrir(this,"",m->m!=null && m.isActivo() && m.getCliente()!=null && m.getCliente().isActivo(),m->{mascotaSeleccionada=m;hospitalizacionActivaSeleccionada=hospitalizacionControlador.buscarHospitalizacionActivaPorMascota(m.getIdMascota());actualizarPacienteVisible();jcbProcedimiento.requestFocusInWindow();}));
+        quitarMascota.addActionListener(e->{mascotaSeleccionada=null;hospitalizacionActivaSeleccionada=null;actualizarPacienteVisible();});
+        jpRegistrarProcedimientos.removeAll();jpRegistrarProcedimientos.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 6,hidemode 3","[grow,fill]"));
+        jpRegistrarProcedimientos.add(lbRegistarIngresos);
+        JPanel paciente=tarjeta("Paciente","[0:300:320,fill][0:300:320,fill][grow,fill]");
+        paciente.add(campo("Paciente: *",pacienteVisible));paciente.add(campo("Cliente: *",txtDueño));
+        JPanel botones=new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT,4,0));botones.setOpaque(false);botones.add(buscarMascota);botones.add(quitarMascota);paciente.add(botones,"aligny bottom,wrap");paciente.add(resumenPaciente,"span 3,growx");jpRegistrarProcedimientos.add(paciente);
+        JPanel datos=tarjeta("Intervención","[grow,fill][grow,fill][grow,fill]");
+        datos.add(campo("Procedimiento: *",jcbProcedimiento));datos.add(campo("Fecha: *",jdcFechaDeIngreso));datos.add(campo("Hora: *",spinnerHora),"wrap");
+        datos.add(campo("Estado: *",jcbEstado));lbMotivo.setText("Motivo: *");campoMotivo=campo(lbMotivo,jcbMotivo);datos.add(campoMotivo,"span 2,growx,wrap");jpRegistrarProcedimientos.add(datos);
+        JPanel equipo=tarjeta("Equipo profesional","[grow,fill][grow,fill]");
+        equipo.add(campo(lbUsuarioAtiende,jcbUsuarioAtiende));campoAnestesia=campo(lbAnestesiologo,jcbAnestesiologo);equipo.add(campoAnestesia,"wrap");jpRegistrarProcedimientos.add(equipo);
+        JPanel cancelar=tarjeta("Cancelación","[grow,fill]");cancelar.add(campo(lbObservacion,jcbObservaciones),"growx");campoCancelacion=cancelar;jpRegistrarProcedimientos.add(cancelar);
+        jpBotones.removeAll();jpBotones.setLayout(new MigLayout("insets 0,fillx,gapx 8","[grow][][][]"));jpBotones.add(new JPanel(),"growx");jpBotones.add(btnLimpiar,"h 34!");jpBotones.add(btnCancelar,"w 150!,h 34!");jpBotones.add(btnGuardar,"w 150!,h 34!");
+        removeAll();setLayout(new BorderLayout());setBorder(BorderFactory.createEmptyBorder(8,12,8,12));
+        JPanel cuerpo=new JPanel(new MigLayout("insets 0,fill,wrap 1,hidemode 3,gapy 6","[grow,fill]","[][][][grow,fill]"));cuerpo.setOpaque(false);
+        cuerpo.add(jpHeader,"growx");cuerpo.add(jpRegistrarProcedimientos,"growx");cuerpo.add(jpBotones,"growx");cuerpo.add(jpListaProcedimientos,"grow");add(cuerpo,BorderLayout.CENTER);
+        setMinimumSize(new Dimension(0,0));actualizarPacienteVisible();syncObservacionesPorEstado();
     }
 
     @SuppressWarnings("unchecked")
@@ -1299,6 +1395,9 @@ private void syncObservacionesPorEstado() {
         spinnerHora.setValue(new Date());
 
         jpListaProcedimientos.setEnabled(false);
+        lbRegistarIngresos.setText("Nuevo procedimiento");
+        btnGuardar.setEnabled(sesion!=null && sesion.puede("FormProcedimientos.GUARDAR"));
+        SwingUtilities.invokeLater(buscarMascota::requestFocusInWindow);
         btnNuevo.setEnabled(false);
         btnEditar.setEnabled(false);
     }//GEN-LAST:event_btnNuevoActionPerformed
@@ -1324,7 +1423,7 @@ private void syncObservacionesPorEstado() {
 
             // 1.1) No permitir editar si el estado está finalizado
             try {
-                Object estadoTabla = tableProcedimientos.getValueAt(filaSeleccionada, 9);
+                Object estadoTabla = tableProcedimientos.getModel().getValueAt(tableProcedimientos.convertRowIndexToModel(filaSeleccionada), 9);
                 EstadoProcedimiento estado = EstadoProcedimiento.fromEtiqueta(estadoTabla != null ? estadoTabla.toString() : null);
                 if (estado == EstadoProcedimiento.DADO_DE_ALTA || estado == EstadoProcedimiento.CANCELADO) {
                     JOptionPane.showMessageDialog(
@@ -1345,6 +1444,7 @@ private void syncObservacionesPorEstado() {
                 return; // El método ya informa si hubo algún problema
             }
 
+            btnGuardar.setEnabled(sesion!=null && sesion.puede("FormProcedimientos.EDITAR"));
             Application.actualizarEstadoUsuario("EditandoProcedimiento");
             jpRegistrarProcedimientos.setVisible(true);
             jpListaProcedimientos.setVisible(false);
@@ -1511,6 +1611,7 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
         JOptionPane.showMessageDialog(this, "Por favor, selecciona una mascota.");
     }
     jpListaProcedimientos.setVisible(true);
+    actualizarAcciones();
     }//GEN-LAST:event_btnGuardarActionPerformed
 
     private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
@@ -1529,8 +1630,8 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
         }
         jpRegistrarProcedimientos.setVisible(false);
         jpListaProcedimientos.setVisible(true);
-        btnNuevo.setEnabled(true);
-        btnEditar.setEnabled(true);
+        btnNuevo.setEnabled(sesion!=null && sesion.puede("FormProcedimientos.NUEVO"));
+        actualizarAcciones();
         jpHeader.setVisible(true);
         jpBotones.setVisible(false);
     }//GEN-LAST:event_btnCancelarActionPerformed
