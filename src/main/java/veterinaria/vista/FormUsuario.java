@@ -64,6 +64,8 @@ public class FormUsuario extends javax.swing.JPanel {
     private String originalEmail;
     private String originalNombreUsuario;
     private String originalRolNombre;
+    private boolean originalProfesional;
+    private final javax.swing.JCheckBox chkProfesionalVeterinario = new javax.swing.JCheckBox("Profesional veterinario");
     private ManejoTablas operarTablas = new ManejoTablas();
     private boolean rolesCargados = false;
     private final javax.swing.JComboBox<String> filtroEstado = new javax.swing.JComboBox<>(new String[]{"Todos", "Activos", "Inactivos"});
@@ -1049,6 +1051,7 @@ public class FormUsuario extends javax.swing.JPanel {
         jcbRol.addActionListener((ActionEvent e) -> {
             onRolSeleccionado();
             boolean rolOk = jcbRol.getSelectedIndex() > 0;
+            if (rolOk && Usuario.rolVeterinario(String.valueOf(jcbRol.getSelectedItem()))) chkProfesionalVeterinario.setSelected(true);
             habilitarDatosDeCuenta(rolOk);
             if (!rolOk) {
                 limpiarCamposCuenta();
@@ -1302,6 +1305,8 @@ public class FormUsuario extends javax.swing.JPanel {
             personaUsuario = personaDAO.obtenerPorId(usuario.getPersona().getIdPersona());
             rolUsuario = usuarioRolDAO.obtenerRol(usuario.getIdUsuario());
             seleccionarRolPorId(rolUsuario.getIdRol());
+            originalProfesional = usuario.isProfesionalVeterinario();
+            chkProfesionalVeterinario.setSelected(originalProfesional);
 
             txtNombre.setText(personaUsuario.getNombre());
             txtApellido.setText(personaUsuario.getApellido());
@@ -1550,7 +1555,8 @@ public class FormUsuario extends javax.swing.JPanel {
                 + "<b>CUIT/CUIL:</b> " + txtDNI.getText().trim() + "<br>"
                 + "<b>Teléfono:</b> " + txtTelefono.getText().trim() + "<br>"
                 + "<b>Dirección:</b> " + txtDireccion.getText().trim() + "<br>"
-                + "<b>Rol:</b> " + rolSeleccionado + "<br><br>"
+                + "<b>Rol:</b> " + rolSeleccionado + "<br>"
+                + "<b>Profesional veterinario:</b> " + (chkProfesionalVeterinario.isSelected() ? "Sí" : "No") + "<br><br>"
                 + "<b>Usuario:</b> " + txtUsuario.getText().trim() + "<br>"
                 + "<b>Email:</b> " + txtEmail.getText().trim()
                 + "</body></html>";
@@ -1591,6 +1597,7 @@ public class FormUsuario extends javax.swing.JPanel {
         cambiosCount += appendCambio(cambios, "Teléfono", originalTelefono, nuevoTelefono);
         cambiosCount += appendCambio(cambios, "Dirección", originalDireccion, nuevoDireccion);
         cambiosCount += appendCambio(cambios, "Rol", originalRolNombre, nuevoRolNombre);
+        cambiosCount += appendCambio(cambios, "Profesional veterinario", originalProfesional?"Sí":"No", chkProfesionalVeterinario.isSelected()?"Sí":"No");
         cambiosCount += appendCambio(cambios, "Usuario", originalNombreUsuario, nuevoNombreUsuario);
         cambiosCount += appendCambio(cambios, "Email", originalEmail, nuevoEmail);
 
@@ -1721,6 +1728,7 @@ public class FormUsuario extends javax.swing.JPanel {
         personaUsuario.setTelefono(txtTelefono.getText().trim());
         usuario.setNombreUsuario(txtUsuario.getText().trim());
         usuario.setEmail(txtEmail.getText().trim());
+        usuario.setProfesionalVeterinario(chkProfesionalVeterinario.isSelected());
 
         // En edición, null significa conservar el hash persistido.
         char[] claveIngresada = txtContraseña.getPassword();
@@ -1903,6 +1911,7 @@ public class FormUsuario extends javax.swing.JPanel {
     }
 
     private void habilitarDatosDeCuenta(boolean habilitar) {
+        chkProfesionalVeterinario.setEnabled(habilitar);
         txtContraseña.setEnabled(habilitar);
         txtEmail.setEnabled(habilitar);
     }
@@ -1933,6 +1942,7 @@ public class FormUsuario extends javax.swing.JPanel {
         txtContraseña.setText("");
         txtEmail.setText("");
         jcbRol.removeAllItems();
+        chkProfesionalVeterinario.setSelected(false);
         rolesMap.clear();
         rolesCargados = false;
         jcbRol.setEnabled(false);
@@ -2030,9 +2040,9 @@ public class FormUsuario extends javax.swing.JPanel {
                 "Usá al menos 8 caracteres, una mayúscula, un número y un símbolo. La contraseña se cambiará al ingresar.");
         java.awt.Color atenuado = javax.swing.UIManager.getColor("App.muted.foreground");
         if (atenuado != null) info.setForeground(atenuado);
-        javax.swing.JPanel espacioInfo = new javax.swing.JPanel();
-        espacioInfo.setOpaque(false);
-        jpDatosCuenta.add(espacioInfo);
+        chkProfesionalVeterinario.setOpaque(false);
+        chkProfesionalVeterinario.setToolTipText("Identifica al profesional clínico independientemente del rol de acceso.");
+        jpDatosCuenta.add(chkProfesionalVeterinario, "aligny bottom");
         jpAcceso.add(jpDatosCuenta, java.awt.BorderLayout.CENTER);
         // Reservar la misma columna derecha que ocupa la foto arriba:
         // así ambos conjuntos de campos comparten el mismo eje central.

@@ -87,7 +87,7 @@ public class SesionUsuario {
         return nombreApellido;
     }
 
-    private boolean isAdministrador() {
+    public boolean isAdministrador() {
         if (rol != null && rol.getIdRol() != null && rol.getIdRol() == 1) {
             return true;
         }
@@ -122,7 +122,9 @@ public class SesionUsuario {
     }
 
     public boolean tienePermiso(String nombrePermiso) {
-        if (permisos == null || nombrePermiso == null) return false;
+        if (usuario == null || nombrePermiso == null || nombrePermiso.isBlank()) return false;
+        if (isAdministrador()) return true;
+        if (permisos == null) return false;
         final Set<String> buscados = aliasesPermiso(nombrePermiso);
         return permisos.stream().anyMatch(rp ->
             rp != null &&
@@ -144,8 +146,17 @@ public class SesionUsuario {
         return false;
     }
 
+    public boolean esProfesionalVeterinario() {
+        return usuario != null && usuario.isActivo() && usuario.isProfesionalVeterinario();
+    }
+
+    /** Autorización clínica: permiso del módulo más condición clínica o administración. */
+    public boolean puedeOperacionClinica(String permiso) {
+        return usuario != null && usuario.isActivo() && puede(permiso) && (isAdministrador() || esProfesionalVeterinario());
+    }
+
     public boolean puede(String nombrePermiso) {
-        if (nombrePermiso == null) return false;
+        if (usuario == null || nombrePermiso == null) return false;
         String key = nombrePermiso.trim();
         if (key.isEmpty()) return false;
 

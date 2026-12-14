@@ -56,7 +56,7 @@ public class UsuarioDAO {
                     "SELECT DISTINCT u FROM Usuario u "
                     + " JOIN FETCH u.rol r "
                     + " LEFT JOIN FETCH u.persona p "
-                    + " WHERE lower(trim(r.nombreRol)) IN :roles AND u.activo = true "
+                    + " WHERE u.activo = true AND (u.profesionalVeterinario = true OR (u.profesionalVeterinario IS NULL AND lower(trim(r.nombreRol)) IN :roles)) "
                     + " ORDER BY p.apellido, p.nombre",
                     Usuario.class)
                     .setParameter("roles", Arrays.asList("veterinario", "veterinarios"))

@@ -52,6 +52,21 @@ public class Usuario {
     @Column(name = "activo", nullable = false)
     private boolean activo = true;
 
+    // NULL conserva la condición histórica de usuarios creados antes de V010.
+    @Column(name = "profesional_veterinario")
+    private Boolean profesionalVeterinario;
+
+    public boolean isProfesionalVeterinario() {
+        if (profesionalVeterinario != null) return profesionalVeterinario;
+        return rol != null && rolVeterinario(rol.getNombreRol());
+    }
+
+    public static boolean rolVeterinario(String nombre) {
+        return nombre != null && ("Veterinario".equalsIgnoreCase(nombre.trim()) || "Veterinarios".equalsIgnoreCase(nombre.trim()));
+    }
+
+    public void setProfesionalVeterinario(boolean valor) { profesionalVeterinario = valor; }
+
     public Usuario() {
     }
 
