@@ -1166,9 +1166,9 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         paginas.preservarRenderizadoresPersonalizados();
         paginas.activarTamanoAdaptable();
         paginas.activarBusquedaPorPrefijo();
-        var a = EstiloHibrido.envolverColumnaAjustada(tablePedidosLaboratorio, 3, txtBusqueda, false);
-        var b = EstiloHibrido.envolverColumnaAjustada(tablePedidosLaboratorio, 5, null, false);
-        var d = EstiloHibrido.envolverColumnaAjustada(tablePedidosLaboratorio, 6, null, false);
+        var a = EstiloHibrido.envolverColumnaAjustada(tablePedidosLaboratorio, 3, txtBusqueda);
+        var b = EstiloHibrido.envolverColumnaAjustada(tablePedidosLaboratorio, 5, null);
+        var d = EstiloHibrido.envolverColumnaAjustada(tablePedidosLaboratorio, 6, null);
         paginas.activarFilasMultilinea(fila -> Math.max(a.applyAsInt(fila), Math.max(b.applyAsInt(fila), d.applyAsInt(fila))));
         spPedidosLaboratorio.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         spPedidosLaboratorio.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);

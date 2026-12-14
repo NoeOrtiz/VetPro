@@ -265,7 +265,7 @@ public final class EstiloHibrido {
                 String ayuda = java.util.Objects.toString(valor, "");
                 setToolTipText(!mostrarAyuda || ayuda.isBlank() ? null
                         : ayuda.indexOf('\n') < 0 && t.getFontMetrics(t.getFont()).stringWidth(ayuda) <= 440
-                        ? ayuda : textoEnLineas(ayuda, 440));
+                        ? ayuda : textoAjustado(t, ayuda, 440, null));
                 return this;
             }
         };
