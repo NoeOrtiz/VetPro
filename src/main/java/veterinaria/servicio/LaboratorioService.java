@@ -28,13 +28,17 @@ public class LaboratorioService {
 
     public boolean esVeterinario() {
         var s = SesionUsuario.getInstancia();
-        return s != null && s.getUsuario() != null && s.getRol() != null
-                && "Veterinario".equalsIgnoreCase(s.getRol().getNombreRol());
+        return s != null && s.esProfesionalVeterinario();
     }
 
+    public boolean puedeGestionarClinica() {
+        var s=SesionUsuario.getInstancia();
+        return s.puede("FormLaboratorio") && s.puedeOperacionClinica("FormLaboratorio.GUARDAR");
+    }
     public boolean esResponsable(Laboratorio lab) {
-        return esVeterinario() && lab != null && lab.getVeterinario() != null
-                && java.util.Objects.equals(lab.getVeterinario().getIdUsuario(), SesionUsuario.getInstancia().getUsuario().getIdUsuario());
+        var s=SesionUsuario.getInstancia();
+        return puedeGestionarClinica() && lab != null && lab.getVeterinario() != null
+                && (s.isAdministrador() || java.util.Objects.equals(lab.getVeterinario().getIdUsuario(),s.getUsuario().getIdUsuario()));
     }
 
     private void liberarSlotAnterior(EntityManager em, Laboratorio lab) {
@@ -57,6 +61,9 @@ public class LaboratorioService {
     }
 
     public boolean avanzarEstado(Integer id, EstadoLaboratorio esperado, EstadoLaboratorio destino) {
+        return avanzarEstado(id,esperado,destino,null);
+    }
+    public boolean avanzarEstado(Integer id, EstadoLaboratorio esperado, EstadoLaboratorio destino,Integer profesionalId) {
         if (id == null || esperado == null || destino == null) return false;
         boolean permitido = esperado == EstadoLaboratorio.PENDIENTE && destino == EstadoLaboratorio.CONFIRMADO
                 || (esperado == EstadoLaboratorio.PENDIENTE || esperado == EstadoLaboratorio.CONFIRMADO) && destino == EstadoLaboratorio.EN_EXTRACCION
@@ -71,8 +78,12 @@ public class LaboratorioService {
             Laboratorio lab = em.find(Laboratorio.class, id, LockModeType.PESSIMISTIC_WRITE);
             if (!autorizado(lab) || EstadoLaboratorio.fromEtiqueta(lab.getEstado()) != esperado) return false;
             if (destino == EstadoLaboratorio.EN_EXTRACCION) {
-                if (!esVeterinario() || lab.getFechaExtraccion() == null || lab.getFechaExtraccion().isAfter(LocalDate.now())) return false;
-                var profesional = SesionUsuario.getInstancia().getUsuario();
+                if (!puedeGestionarClinica() || lab.getFechaExtraccion() == null || lab.getFechaExtraccion().isAfter(LocalDate.now())) return false;
+                var sesion=SesionUsuario.getInstancia();
+                Integer idProfesional=esVeterinario()?sesion.getUsuario().getIdUsuario():profesionalId;
+                if(idProfesional==null)return false;
+                var profesional=em.find(veterinaria.entidad.Usuario.class,idProfesional,LockModeType.PESSIMISTIC_WRITE);
+                if(profesional==null || !profesional.isActivo() || !profesional.isProfesionalVeterinario())return false;
                 long ocupadas = em.createQuery("SELECT COUNT(l) FROM Laboratorio l WHERE l.veterinario.idUsuario = :id AND l.estado = :estado", Long.class)
                         .setParameter("id", profesional.getIdUsuario()).setParameter("estado", EstadoLaboratorio.EN_EXTRACCION.getEtiqueta()).getSingleResult();
                 if (ocupadas > 0) return false;
@@ -81,7 +92,7 @@ public class LaboratorioService {
                 if (enCurso >= AgendaLaboratorioService.capacidad(em)) return false;
                 liberarSlotAnterior(em, lab);
                 lab.setVeterinario(em.getReference(veterinaria.entidad.Usuario.class, profesional.getIdUsuario()));
-                lab.setUsuarioAtiende(SesionUsuario.getInstancia().getNombreApellido());
+                lab.setUsuarioAtiende(profesional.getPersona()==null?profesional.getNombreUsuario():profesional.getPersona().getNombre()+" "+profesional.getPersona().getApellido());
             }
             if (destino == EstadoLaboratorio.PROCESADO && !esResponsable(lab)) return false;
             if (destino == EstadoLaboratorio.ENVIADO) lab.setFechaEnvio(LocalDate.now());
@@ -184,9 +195,7 @@ public class LaboratorioService {
             if (informeFinal != null) {
                 managed.setDiagnostico(informeFinal);
             }
-            if (usuarioAtiende != null && !usuarioAtiende.isBlank()) {
-                managed.setUsuarioAtiende(usuarioAtiende);
-            }
+            // Conservar al profesional responsable; el operador se registra en auditoría.
 
             if (managed.getSlot() != null) {
                 AgendaSlot slot = slotDAO.findByIdForUpdate(em, managed.getSlot().getIdSlot());

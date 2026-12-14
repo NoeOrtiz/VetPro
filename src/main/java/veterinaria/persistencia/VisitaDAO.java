@@ -138,8 +138,8 @@ public class VisitaDAO {
                     veterinaria.vista.application.Application.getSesionUsuario();
             if (idUsuario == null || sesionActual == null
                     || sesionActual.getUsuario() == null
-                    || !idUsuario.equals(sesionActual.getUsuario().getIdUsuario())
-                    || !sesionActual.puede("FormConsulta.EDITAR"))
+                    || (!sesionActual.isAdministrador() && !idUsuario.equals(sesionActual.getUsuario().getIdUsuario()))
+                    || !sesionActual.puedeOperacionClinica("FormConsulta.EDITAR"))
                 throw new SecurityException("No tiene autorización para llamar pacientes.");
             veterinaria.entidad.Usuario u = em.find(veterinaria.entidad.Usuario.class, idUsuario);
             if (u == null || !u.isActivo() || u.getRol() == null)
@@ -147,8 +147,7 @@ public class VisitaDAO {
             // Serializar asignaciones del mismo veterinario, incluso entre varias ventanas.
             em.createNativeQuery("SELECT idUsuario FROM usuario WHERE idUsuario=? FOR UPDATE")
                     .setParameter(1, idUsuario).getSingleResult();
-            String rol = u.getRol().getNombreRol();
-            if (!"Veterinario".equalsIgnoreCase(rol) && !"Administrador".equalsIgnoreCase(rol))
+            if (!u.isProfesionalVeterinario())
                 throw new SecurityException("Solo el veterinario puede llamar al siguiente paciente.");
             String profesional = u.getPersona() != null
                     ? (String.valueOf(u.getPersona().getNombre()) + " "
@@ -211,10 +210,9 @@ public class VisitaDAO {
                 throw new IllegalStateException("Solo se puede avanzar al siguiente estado de atención.");
             veterinaria.util.SesionUsuario sesion =
                     veterinaria.vista.application.Application.getSesionUsuario();
-            String rol = sesion == null || sesion.getRol() == null ? "" : sesion.getRol().getNombreRol();
-            if (!"Veterinario".equalsIgnoreCase(rol) && !"Administrador".equalsIgnoreCase(rol))
+            if (sesion == null || !sesion.puedeOperacionClinica("FormConsulta.EDITAR"))
                 throw new SecurityException("Solo el veterinario puede iniciar o finalizar una atención.");
-            if ("Veterinario".equalsIgnoreCase(rol) &&
+            if (!sesion.isAdministrador() &&
                     (sesion.getNombreApellido() == null || managed.getUsuarioAtiende() == null ||
                      !sesion.getNombreApellido().trim().equalsIgnoreCase(managed.getUsuarioAtiende().trim())))
                 throw new SecurityException("Esta consulta fue asignada a otro veterinario. Consulte al administrador.");
@@ -289,10 +287,9 @@ public class VisitaDAO {
                 throw new IllegalStateException("Primero debe comenzar la atención veterinaria.");
             veterinaria.util.SesionUsuario sesion =
                     veterinaria.vista.application.Application.getSesionUsuario();
-            String rol = sesion == null || sesion.getRol() == null ? "" : sesion.getRol().getNombreRol();
-            if (!"Veterinario".equalsIgnoreCase(rol) && !"Administrador".equalsIgnoreCase(rol))
+            if (sesion == null || !sesion.puedeOperacionClinica("FormConsulta.EDITAR"))
                 throw new SecurityException("Solo el veterinario puede registrar información clínica.");
-            if ("Veterinario".equalsIgnoreCase(rol) &&
+            if (!sesion.isAdministrador() &&
                     (sesion.getNombreApellido() == null || actual.getUsuarioAtiende() == null ||
                      !sesion.getNombreApellido().trim().equalsIgnoreCase(actual.getUsuarioAtiende().trim())))
                 throw new SecurityException("La consulta está asignada a otro veterinario. Consulte al administrador.");

@@ -1113,7 +1113,16 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
             return;
         }
         try {
-            Visita siguiente = visitaControlador.tomarSiguiente(sesion.getUsuario().getIdUsuario());
+            Integer profesionalId=sesion.getUsuario().getIdUsuario();
+            if(!sesion.esProfesionalVeterinario()) {
+                var profesionales=new UsuarioDAO().obtenerUsuariosVeterinarios();
+                if(profesionales.isEmpty()){JOptionPane.showMessageDialog(this,"No hay profesionales veterinarios activos.");return;}
+                String[] nombres=profesionales.stream().map(u->u.getPersona()==null?u.getNombreUsuario():u.getPersona().getNombre()+" "+u.getPersona().getApellido()).toArray(String[]::new);
+                javax.swing.JComboBox<String> selector=new javax.swing.JComboBox<>(nombres);
+                if(JOptionPane.showConfirmDialog(this,selector,"Veterinario responsable",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+                profesionalId=profesionales.get(selector.getSelectedIndex()).getIdUsuario();
+            }
+            Visita siguiente = visitaControlador.tomarSiguiente(profesionalId);
             if (siguiente == null) {
                 JOptionPane.showMessageDialog(javax.swing.SwingUtilities.getWindowAncestor(this),
                         "No hay pacientes pendientes de atención.",
@@ -1210,8 +1219,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
             // Solo el veterinario que estaba atendiendo puede tomar automáticamente
             // el siguiente ticket. Un administrador que cierra consultas de terceros
             // no debe asignarse accidentalmente el siguiente paciente.
-            if (sesion != null && sesion.getRol() != null
-                    && "Veterinario".equalsIgnoreCase(sesion.getRol().getNombreRol())
+            if (sesion != null && sesion.esProfesionalVeterinario()
                     && sesion.getNombreApellido() != null
                     && seleccionada.getUsuarioAtiende() != null
                     && sesion.getNombreApellido().trim().equalsIgnoreCase(
@@ -1633,8 +1641,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
     private boolean usuarioClinico() {
         veterinaria.util.SesionUsuario sesion = Application.getSesionUsuario();
-        String rol = sesion == null || sesion.getRol() == null ? "" : sesion.getRol().getNombreRol();
-        return "Veterinario".equalsIgnoreCase(rol) || "Administrador".equalsIgnoreCase(rol);
+        return sesion != null && sesion.puedeOperacionClinica("FormConsulta.EDITAR");
     }
 
     private void mostrarSoloFormulario() {

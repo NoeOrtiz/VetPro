@@ -30,12 +30,11 @@ public class HospitalizacionService {
     }
     public boolean esVeterinario() {
         var s=SesionUsuario.getInstancia();
-        return s!=null && s.getUsuario()!=null && s.getRol()!=null && "Veterinario".equalsIgnoreCase(s.getRol().getNombreRol());
+        return s!=null && s.esProfesionalVeterinario();
     }
     public boolean puedeRegistrarIngreso() {
         var s=SesionUsuario.getInstancia();
-        return permiso("GUARDAR") && s!=null && s.getRol()!=null
-                && (esVeterinario() || "Administrador".equalsIgnoreCase(s.getRol().getNombreRol()));
+        return permiso("GUARDAR") && s!=null && s.puedeOperacionClinica("FormHospitalizaciones.GUARDAR");
     }
     public boolean puedeRegistrarAlta() {
         return puedeRegistrarIngreso();
@@ -43,7 +42,7 @@ public class HospitalizacionService {
     private Usuario profesionalIngreso(EntityManager em, Usuario previsto) {
         Integer id=esVeterinario()?SesionUsuario.getInstancia().getUsuario().getIdUsuario():previsto==null?null:previsto.getIdUsuario();
         Usuario u=id==null?null:em.find(Usuario.class,id);
-        return u!=null && u.isActivo() && u.getRol()!=null && "Veterinario".equalsIgnoreCase(u.getRol().getNombreRol())?u:null;
+        return u!=null && u.isActivo() && u.isProfesionalVeterinario()?u:null;
     }
     private void bloquear(EntityManager em) {
         em.createNativeQuery("INSERT INTO configuracion (clave,valor,descripcion) VALUES ('HOSPITALIZACION_MUTEX','1','Control transaccional de ingresos') ON DUPLICATE KEY UPDATE valor=valor").executeUpdate();
