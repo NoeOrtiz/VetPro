@@ -58,6 +58,13 @@ public class Procedimiento implements Serializable {
     
     @Column (name = "anestesiologo")
     private String anestesiologo;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "idAnestesiologoExterno", foreignKey = @javax.persistence.ForeignKey(name = "fk_procedimiento_anestesiologo_externo"))
+    private ProfesionalExterno anestesiologoExterno;
+
+    public ProfesionalExterno getAnestesiologoExterno() { return anestesiologoExterno; }
+    public void setAnestesiologoExterno(ProfesionalExterno profesional) { this.anestesiologoExterno=profesional; }
     
     @Column(name = "estado")
     private String estado;

@@ -91,6 +91,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
             limpiarBusqueda = new JButton("Limpiar"), verFicha = new JButton("Ver ficha");
     private final JComboBox<String> filtroEstado = new JComboBox<>();
     private JPanel campoMotivo, campoAnestesia, campoCancelacion;
+    private final java.util.Map<String,veterinaria.entidad.ProfesionalExterno> anestesiologosExternos=new java.util.LinkedHashMap<>();
     private final JTextField horarioVisible=new JTextField();
     private final JButton elegirHorario=new JButton("Elegir horario");
     private veterinaria.entidad.AgendaSlot horarioSeleccionado;
@@ -323,17 +324,25 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
     }
 
     private void cargarAnestesiologos(String historico) {
+        anestesiologosExternos.clear();
         DefaultComboBoxModel<String> model=new DefaultComboBoxModel<>();
         model.addElement("Seleccionar anestesiólogo");
-        for(Usuario u:veterinaria.servicio.EquipoQuirurgicoService.anestesiologosActivos()) {
-            String nombre=nombreVisibleUsuario(u);
-            if(historico!=null && veterinaria.persistencia.ProcedimientoDAO.coincideProfesional(u,historico))nombre=historico;
-            if(nombre!=null && !nombre.isBlank() && !existeEnModelo(model,nombre))model.addElement(nombre);
+        String seleccionado=null;
+        var actual=modoEdicion && procedimiento!=null && historico!=null?procedimiento.getAnestesiologoExterno():null;
+        for(var externo:new veterinaria.controlador.ProfesionalExternoControlador().listarAnestesiologos()) {
+            String texto=externo.getNombreCompleto()+" — Matr. "+externo.getMatricula()+" (#"+externo.getIdProfesionalExterno()+")";
+            anestesiologosExternos.put(texto,externo);model.addElement(texto);
+            if(actual!=null && java.util.Objects.equals(actual.getIdProfesionalExterno(),externo.getIdProfesionalExterno())) seleccionado=texto;
         }
-        if(historico!=null && !historico.isBlank() && !existeEnModelo(model,historico))model.addElement(historico);
+        // No asociar automáticamente un nombre legado con una persona nueva.
+        if(seleccionado==null && historico!=null && !historico.isBlank()) {
+            seleccionado=historico+" (registro histórico)";
+            if(actual!=null)anestesiologosExternos.put(seleccionado,actual);
+            model.addElement(seleccionado);
+        }
         jcbAnestesiologo.setModel(model);
-        jcbAnestesiologo.setSelectedItem(historico!=null && existeEnModelo(model,historico)?historico:model.getElementAt(0));
-        jcbAnestesiologo.setToolTipText(model.getSize()==1?"Configuración → Procedimientos: habilitar profesionales para anestesia.":null);
+        jcbAnestesiologo.setSelectedItem(seleccionado==null?model.getElementAt(0):seleccionado);
+        jcbAnestesiologo.setToolTipText(anestesiologosExternos.isEmpty()?"Configuración → Profesionales externos: registrar un anestesiólogo activo.":null);
     }
 
     private boolean existeEnModelo(DefaultComboBoxModel<String> model, String valor) {
@@ -1548,10 +1557,14 @@ private void syncObservacionesPorEstado() {
             return false;
         }
         if (esProcedimientoCastracion((String) jcbProcedimiento.getSelectedItem())
-                && getEstadoSeleccionado()!=EstadoProcedimiento.CANCELADO
-                && (jcbAnestesiologo.getSelectedItem() == null || ((String) jcbAnestesiologo.getSelectedItem()).startsWith("Seleccionar"))) {
-            JOptionPane.showMessageDialog(this, "Seleccione al responsable de anestesia. Si no hay profesionales disponibles, el administrador debe habilitarlos en Configuración → Procedimientos.");
-            return false;
+                && getEstadoSeleccionado()!=EstadoProcedimiento.CANCELADO) {
+            EstadoProcedimiento previo=modoEdicion && procedimiento!=null?EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado()):null;
+            var externo=anestesiologosExternos.get(jcbAnestesiologo.getSelectedItem());
+            boolean requiereNuevo=!modoEdicion || previo==EstadoProcedimiento.PENDIENTE || previo==EstadoProcedimiento.EN_PREPARACION;
+            if(requiereNuevo && (externo==null || !externo.isActivo())) {
+                JOptionPane.showMessageDialog(this,"Seleccione un anestesiólogo externo activo. Puede registrarlo en Configuración → Profesionales externos.","Profesional requerido",JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
         }
         EstadoProcedimiento estado = getEstadoSeleccionado();
         if (estado == null || estado == EstadoProcedimiento.SELECCIONAR_ESTADO) {
@@ -1587,7 +1600,7 @@ private void syncObservacionesPorEstado() {
         if(p.getMotivo()!=null)sb.append("<b>Motivo:</b> ").append(htmlSeguro(p.getMotivo())).append("<br>");
         sb.append("<b>Turno:</b> ").append(htmlSeguro(turno)).append("<br>");
         sb.append("<b>").append(esProcedimientoCastracion(p.getProcedimiento())?"Cirujano":"Profesional responsable").append(":</b> ").append(htmlSeguro(p.getUsuarioAtiende())).append("<br>");
-        if(p.getAnestesiologo()!=null)sb.append("<b>Anestesiólogo:</b> ").append(htmlSeguro(p.getAnestesiologo())).append("<br>");
+        if(p.getAnestesiologo()!=null)sb.append("<b>Anestesiólogo:</b> ").append(htmlSeguro(p.getAnestesiologo())).append(p.getAnestesiologoExterno()==null?"":" — Matr. "+htmlSeguro(p.getAnestesiologoExterno().getMatricula())).append("<br>");
         sb.append("<b>Estado:</b> ").append(htmlSeguro(p.getEstado())).append("<br>");
         sb.append("<b>Atención:</b> ").append(p.getHospitalizacion()==null?"Ambulatoria":"Hospitalización N.º "+p.getHospitalizacion().getIdHospitalizacion()).append("<br>");
         if(p.getObservaciones()!=null&&!p.getObservaciones().isBlank())sb.append("<b>Motivo de cancelación:</b> ").append(htmlSeguro(p.getObservaciones())).append("<br>");
@@ -1610,7 +1623,10 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
         boolean esCastracion = esProcedimientoCastracion((String) jcbProcedimiento.getSelectedItem());
         procedimiento.setMotivo(esCastracion ? (String) jcbMotivo.getSelectedItem() : null);
         procedimiento.setUsuarioAtiende((String) jcbUsuarioAtiende.getSelectedItem());
-        procedimiento.setAnestesiologo(esCastracion ? (String) jcbAnestesiologo.getSelectedItem() : null);
+        var externo=esCastracion?anestesiologosExternos.get(jcbAnestesiologo.getSelectedItem()):null;
+        if(!esCastracion){procedimiento.setAnestesiologoExterno(null);procedimiento.setAnestesiologo(null);}
+        else if(externo!=null){procedimiento.setAnestesiologoExterno(externo);procedimiento.setAnestesiologo(externo.getNombreCompleto());}
+        // Si se cierra un registro legado, conservar el texto original y no inventar la asociación.
         EstadoProcedimiento estado = getEstadoSeleccionado();
         procedimiento.setEstado(estado != null ? estado.getEtiqueta() : null);
         procedimiento.setObservaciones((String) jcbObservaciones.getSelectedItem());
