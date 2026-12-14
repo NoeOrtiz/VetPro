@@ -143,6 +143,9 @@ public class ProcedimientoDAO {
                 throw new IllegalArgumentException("La hospitalización debe estar activa para vincularla.");
         }
         if(!"Castración".equalsIgnoreCase(p.getProcedimiento())) return;
+        if(estado!=EstadoProcedimiento.CANCELADO && (anterior==null || previo==EstadoProcedimiento.PENDIENTE || previo==EstadoProcedimiento.EN_PREPARACION || !Objects.equals(anterior.getAnestesiologo(),p.getAnestesiologo()))) {
+            veterinaria.servicio.EquipoQuirurgicoService.validarAnestesia(em,p.getUsuarioAtiende(),p.getAnestesiologo());
+        }
         if(anterior==null && estado!=EstadoProcedimiento.PENDIENTE && estado!=EstadoProcedimiento.EN_PREPARACION)
             throw new IllegalArgumentException("Una nueva cirugía debe comenzar como Pendiente o En preparación.");
         if(anterior!=null && estado!=previo) {

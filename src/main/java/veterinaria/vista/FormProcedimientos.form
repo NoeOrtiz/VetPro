@@ -462,13 +462,8 @@
         <Component class="javax.swing.JComboBox" name="jcbAnestesiologo">
           <Properties>
             <Property name="model" type="javax.swing.ComboBoxModel" editor="org.netbeans.modules.form.editors2.ComboBoxModelEditor">
-              <StringArray count="6">
-                <StringItem index="0" value="Seleccionar Anestesista"/>
-                <StringItem index="1" value="Dr. Alejandro Mar&#xed;n"/>
-                <StringItem index="2" value="Dra. Valentina Reyes"/>
-                <StringItem index="3" value="Dr. Sebasti&#xe1;n Torres"/>
-                <StringItem index="4" value="Dra. Gabriela L&#xf3;pez"/>
-                <StringItem index="5" value="Dr. Nicol&#xe1;s Paredes"/>
+              <StringArray count="1">
+                <StringItem index="0" value="Seleccionar anestesi&#xf3;logo"/>
               </StringArray>
             </Property>
           </Properties>
@@ -479,9 +474,8 @@
         <Component class="javax.swing.JComboBox" name="jcbUsuarioAtiende">
           <Properties>
             <Property name="model" type="javax.swing.ComboBoxModel" editor="org.netbeans.modules.form.editors2.ComboBoxModelEditor">
-              <StringArray count="2">
-                <StringItem index="0" value="Seleccionar Cirujano"/>
-                <StringItem index="1" value="Dra. Carolina Boede"/>
+              <StringArray count="1">
+                <StringItem index="0" value="Seleccionar veterinario"/>
               </StringArray>
             </Property>
           </Properties>
