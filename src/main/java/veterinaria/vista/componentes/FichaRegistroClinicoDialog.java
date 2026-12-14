@@ -4,6 +4,7 @@ import java.awt.*;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import javax.swing.*;
+import javax.swing.text.*;
 import veterinaria.entidad.HistoriaEvento;
 import veterinaria.entidad.ProcedimientoTransicion;
 import veterinaria.util.enums.EstadoProcedimiento;
@@ -17,9 +18,9 @@ public final class FichaRegistroClinicoDialog extends JDialog {
     public FichaRegistroClinicoDialog(Window owner,HistoriaEvento evento,String paciente,
             boolean procedimiento,List<ProcedimientoTransicion> pasos,String avisoEvolucion) {
         super(owner,"Ficha del registro clínico",ModalityType.APPLICATION_MODAL);
-        JPanel raiz=new JPanel(new BorderLayout(0,10));
-        raiz.setBorder(BorderFactory.createEmptyBorder(12,16,12,16));
-        JPanel cabecera=new JPanel(new BorderLayout(0,3));cabecera.setOpaque(false);
+        JPanel raiz=new JPanel(new BorderLayout(0,14));
+        raiz.setBorder(BorderFactory.createEmptyBorder(16,20,16,20));
+        JPanel cabecera=new JPanel(new BorderLayout(0,5));cabecera.setOpaque(false);
         JLabel titulo=new JLabel(dato(paciente));EstiloHibrido.tituloPrincipal(titulo);
         cabecera.add(titulo,BorderLayout.NORTH);
         cabecera.add(secundario("Registro clínico N.º "+evento.getIdEvento()+"  ·  "+tipo(evento.getTipo())),BorderLayout.CENTER);
@@ -27,14 +28,14 @@ public final class FichaRegistroClinicoDialog extends JDialog {
 
         JPanel contenido=vertical();
         JPanel datos=tarjeta("DATOS DEL REGISTRO");
-        JPanel fila=new JPanel(new GridLayout(1,2,12,0));fila.setOpaque(false);
-        fila.add(campo("Fecha",evento.getFecha()==null?null:evento.getFecha().format(FECHA)));
+        JPanel fila=new JPanel(new GridLayout(1,2,22,0));fila.setOpaque(false);
+        fila.add(campo("Fecha del registro",evento.getFecha()==null?null:evento.getFecha().format(FECHA)));
         fila.add(campo("Profesional",evento.getProfesional()));
         datos.add(fila,BorderLayout.CENTER);agregar(contenido,datos,0);
         JPanel resumen=tarjeta("INFORMACIÓN CLÍNICA");
         resumen.add(campo("Resumen",evento.getResumen()),BorderLayout.CENTER);agregar(contenido,resumen,1);
         JPanel observaciones=tarjeta("OBSERVACIONES");
-        observaciones.add(texto(evento.getObservaciones()),BorderLayout.CENTER);agregar(contenido,observaciones,2);
+        observaciones.add(observacionesFormateadas(evento.getObservaciones()),BorderLayout.CENTER);agregar(contenido,observaciones,2);
         completar(contenido,3);
         JComponent central=zona(contenido);
         if(procedimiento) {
@@ -43,7 +44,7 @@ public final class FichaRegistroClinicoDialog extends JDialog {
             solapas.addTab("Evolución",evolucion(pasos,avisoEvolucion));
             central=solapas;
         }
-        central.setPreferredSize(new Dimension(610,350));central.setMinimumSize(new Dimension(0,0));
+        central.setPreferredSize(new Dimension(790,485));central.setMinimumSize(new Dimension(0,0));
         raiz.add(central,BorderLayout.CENTER);
         JButton cerrar=new JButton("Cerrar");EstiloHibrido.botonesPrimarios(cerrar);EstiloHibrido.alturaAcciones(cerrar);
         cerrar.setPreferredSize(new Dimension(130,34));cerrar.addActionListener(e->dispose());
@@ -65,19 +66,27 @@ public final class FichaRegistroClinicoDialog extends JDialog {
         DefaultListModel<ProcedimientoTransicion> modelo=new DefaultListModel<>();
         for(var paso:pasos)modelo.addElement(paso);
         JList<ProcedimientoTransicion> lista=new JList<>(modelo);lista.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        lista.setFixedCellHeight(50);
+        lista.setFixedCellHeight(66);
         lista.setCellRenderer(new DefaultListCellRenderer(){
             @Override public Component getListCellRendererComponent(JList<?> l,Object v,int i,boolean seleccionado,boolean foco){
                 JLabel etiqueta=(JLabel)super.getListCellRendererComponent(l,"",i,seleccionado,foco);
                 var t=(ProcedimientoTransicion)v;
                 etiqueta.setText("<html><b>"+html(estado(t.getEstadoNuevo()))+"</b><br>"+html(t.getFechaHora()==null?"":t.getFechaHora().format(FECHA))+"</html>");
-                etiqueta.setBorder(BorderFactory.createEmptyBorder(4,9,4,9));return etiqueta;
+                if(seleccionado){
+                    Color fondo=UIManager.getColor("App.status.ok.background");
+                    Color frente=UIManager.getColor("App.status.ok.foreground");
+                    if(fondo!=null)etiqueta.setBackground(fondo);
+                    if(frente!=null)etiqueta.setForeground(frente);
+                }
+                etiqueta.setBorder(BorderFactory.createEmptyBorder(7,12,7,12));return etiqueta;
             }
         });
-        JScrollPane izquierda=new JScrollPane(lista);izquierda.setPreferredSize(new Dimension(165,200));
+        JScrollPane izquierda=new JScrollPane(lista);izquierda.setPreferredSize(new Dimension(190,200));
         izquierda.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        JPanel panel=new JPanel(new BorderLayout(8,0));panel.setBorder(BorderFactory.createEmptyBorder(6,6,6,6));
-        panel.add(izquierda,BorderLayout.WEST);
+        JPanel panel=new JPanel(new BorderLayout(14,0));panel.setBorder(BorderFactory.createEmptyBorder(9,6,6,6));
+        JPanel cronologia=new JPanel(new BorderLayout(0,8));cronologia.setOpaque(false);
+        cronologia.add(secundario("Movimientos ("+pasos.size()+")"),BorderLayout.NORTH);
+        cronologia.add(izquierda,BorderLayout.CENTER);panel.add(cronologia,BorderLayout.WEST);
         JPanel detalle=new JPanel(new BorderLayout());detalle.setOpaque(false);panel.add(detalle,BorderLayout.CENTER);
         lista.addListSelectionListener(e->{
             if(e.getValueIsAdjusting())return;
@@ -85,9 +94,16 @@ public final class FichaRegistroClinicoDialog extends JDialog {
             if(t!=null) {
                 JPanel cuerpo=vertical();
                 JPanel cambio=tarjeta("CAMBIO DE ESTADO");
-                cambio.add(texto(estado(t.getEstadoAnterior())+" - "+estado(t.getEstadoNuevo())+"\n"+(t.getFechaHora()==null?"":t.getFechaHora().format(FECHA))),BorderLayout.CENTER);
+                JPanel cambioDatos=new JPanel(new BorderLayout(0,10));cambioDatos.setOpaque(false);
+                JLabel fecha=new JLabel(t.getFechaHora()==null?"Fecha no registrada":t.getFechaHora().format(FECHA));
+                fecha.setFont(fecha.getFont().deriveFont(Font.BOLD,14f));fecha.setForeground(colorFecha());
+                cambioDatos.add(fecha,BorderLayout.NORTH);
+                JPanel estados=new JPanel(new GridLayout(1,2,18,0));estados.setOpaque(false);
+                estados.add(campo("Estado anterior",estado(t.getEstadoAnterior())));
+                estados.add(campo("Nuevo estado",estado(t.getEstadoNuevo())));
+                cambioDatos.add(estados,BorderLayout.CENTER);cambio.add(cambioDatos,BorderLayout.CENTER);
                 agregar(cuerpo,cambio,0);
-                JPanel responsables=tarjeta("RESPONSABLES");JPanel campos=new JPanel(new GridLayout(0,1,0,6));campos.setOpaque(false);
+                JPanel responsables=tarjeta("RESPONSABLES");JPanel campos=new JPanel(new GridLayout(1,2,18,0));campos.setOpaque(false);
                 campos.add(campo("Veterinario que confirma",t.getProfesional()==null?"No corresponde":t.getProfesional()));
                 campos.add(campo("Usuario del sistema",t.getUsuario()));responsables.add(campos,BorderLayout.CENTER);agregar(cuerpo,responsables,1);
                 if(t.getDetalle()!=null&&!t.getDetalle().isBlank()){
@@ -104,19 +120,19 @@ public final class FichaRegistroClinicoDialog extends JDialog {
     private static JPanel vertical(){JPanel p=new JPanel(new GridBagLayout());p.setOpaque(false);return p;}
     private static void agregar(JPanel p,JComponent c,int fila){
         GridBagConstraints g=new GridBagConstraints();g.gridx=0;g.gridy=fila;g.weightx=1;g.fill=GridBagConstraints.HORIZONTAL;
-        g.anchor=GridBagConstraints.NORTHWEST;g.insets=new Insets(fila==0?0:7,0,0,0);p.add(c,g);
+        g.anchor=GridBagConstraints.NORTHWEST;g.insets=new Insets(fila==0?0:12,0,0,0);p.add(c,g);
     }
     private static void completar(JPanel p,int fila){
         GridBagConstraints g=new GridBagConstraints();g.gridx=0;g.gridy=fila;g.weighty=1;g.fill=GridBagConstraints.BOTH;
         JPanel espacio=new JPanel();espacio.setOpaque(false);espacio.setPreferredSize(new Dimension(0,0));p.add(espacio,g);
     }
     private static JPanel tarjeta(String titulo){
-        JPanel p=new JPanel(new BorderLayout(0,6));p.putClientProperty("FlatLaf.styleClass","tarjeta");
-        p.setBorder(BorderFactory.createEmptyBorder(9,12,9,12));
+        JPanel p=new JPanel(new BorderLayout(0,9));p.putClientProperty("FlatLaf.styleClass","tarjeta");
+        p.setBorder(BorderFactory.createEmptyBorder(13,16,13,16));
         p.add(FichaDialog.tituloSeccion(titulo),BorderLayout.NORTH);return p;
     }
     private static JPanel campo(String etiqueta,String valor){
-        JPanel p=new JPanel(new BorderLayout(0,3));p.setOpaque(false);
+        JPanel p=new JPanel(new BorderLayout(0,5));p.setOpaque(false);
         p.add(secundario(etiqueta),BorderLayout.NORTH);p.add(texto(valor),BorderLayout.CENTER);return p;
     }
     private static JLabel secundario(String valor){
@@ -129,7 +145,7 @@ public final class FichaRegistroClinicoDialog extends JDialog {
             @Override public Dimension getPreferredSize(){
                 int ancho=getWidth();
                 if(ancho<=0 && getParent()!=null)ancho=getParent().getWidth();
-                if(ancho<=0)ancho=270;
+                if(ancho<=0)ancho=330;
                 var ui=getUI();
                 if(ui!=null){
                     javax.swing.text.View v=ui.getRootView(this);
@@ -140,9 +156,69 @@ public final class FichaRegistroClinicoDialog extends JDialog {
             }
             @Override public Dimension getMinimumSize(){return new Dimension(0,getFontMetrics(getFont()).getHeight());}
         };
-        t.setFont(UIManager.getFont("Label.font"));t.setForeground(UIManager.getColor("Label.foreground"));
+        t.setFont(UIManager.getFont("Label.font").deriveFont(Math.max(13f,UIManager.getFont("Label.font").getSize2D())));t.setForeground(UIManager.getColor("Label.foreground"));
         t.setEditable(false);t.setFocusable(false);t.setOpaque(false);t.setBorder(null);t.setMargin(new Insets(0,0,0,0));
         t.setLineWrap(true);t.setWrapStyleWord(true);return t;
+    }
+    private static Color colorFecha(){
+        Color c=UIManager.getColor("App.status.ok.foreground");
+        return c!=null?c:UIManager.getColor("Label.foreground");
+    }
+
+    // Presentación del texto existente: no se modifica el registro ni se reconstruyen fechas.
+    private static JTextPane observacionesFormateadas(String valor){
+        JTextPane pane=new JTextPane(){
+            @Override public Dimension getPreferredSize(){
+                int ancho=getWidth();
+                if(ancho<=0&&getParent()!=null)ancho=getParent().getWidth();
+                if(ancho<=0)ancho=700;
+                var ui=getUI();
+                if(ui!=null){
+                    View v=ui.getRootView(this);
+                    v.setSize(Math.max(1,ancho-2),Integer.MAX_VALUE);
+                    return new Dimension(0,Math.max(getFontMetrics(getFont()).getHeight(),(int)Math.ceil(v.getPreferredSpan(View.Y_AXIS))+5));
+                }
+                return super.getPreferredSize();
+            }
+            @Override public Dimension getMinimumSize(){return new Dimension(0,getFontMetrics(getFont()).getHeight());}
+        };
+        Font font=UIManager.getFont("Label.font");
+        pane.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES,Boolean.TRUE);
+        pane.setFont(font.deriveFont(Math.max(13f,font.getSize2D())));
+        pane.setForeground(UIManager.getColor("Label.foreground"));
+        pane.setEditable(false);pane.setFocusable(false);pane.setOpaque(false);
+        pane.setBorder(null);pane.setMargin(new Insets(0,0,0,0));
+        StyledDocument doc=pane.getStyledDocument();
+        SimpleAttributeSet normal=new SimpleAttributeSet();
+        StyleConstants.setFontFamily(normal,font.getFamily());
+        StyleConstants.setFontSize(normal,Math.max(13,font.getSize()));
+        StyleConstants.setForeground(normal,pane.getForeground());
+        SimpleAttributeSet fecha=new SimpleAttributeSet(normal);
+        StyleConstants.setBold(fecha,true);StyleConstants.setForeground(fecha,colorFecha());
+        StyleConstants.setFontSize(fecha,Math.max(14,font.getSize()));
+        SimpleAttributeSet estado=new SimpleAttributeSet(normal);StyleConstants.setBold(estado,true);
+        try{
+            boolean primera=true;
+            for(String linea:dato(valor).split("\\R",-1)){
+                var movimiento=PresentacionHistoriaClinica.separarFechaMovimiento(linea);
+                if(movimiento!=null){
+                    insertarParrafo(doc,movimiento.fecha(),fecha,primera?0:12,3);
+                    if(!movimiento.estado().isEmpty())insertarParrafo(doc,movimiento.estado(),estado,0,5);
+                }else{
+                    insertarParrafo(doc,linea,normal,0,linea.isBlank()?3:2);
+                }
+                primera=false;
+            }
+        }catch(BadLocationException ex){throw new IllegalStateException("No se pudo presentar el registro clínico.",ex);}
+        pane.setCaretPosition(0);return pane;
+    }
+    private static void insertarParrafo(StyledDocument doc,String texto,AttributeSet estilo,float antes,float despues)throws BadLocationException{
+        int inicio=doc.getLength();
+        doc.insertString(inicio,texto+"\n",estilo);
+        SimpleAttributeSet parrafo=new SimpleAttributeSet();
+        StyleConstants.setSpaceAbove(parrafo,antes);StyleConstants.setSpaceBelow(parrafo,despues);
+        StyleConstants.setLineSpacing(parrafo,0.12f);
+        doc.setParagraphAttributes(inicio,texto.length()+1,parrafo,false);
     }
     private static JScrollPane zona(JPanel p){
         // Scrollable panel tracks width; only long clinical text may scroll vertically.
@@ -156,7 +232,7 @@ public final class FichaRegistroClinicoDialog extends JDialog {
         });return s;
     }
     private static final class PanelAncho extends JPanel implements Scrollable {
-        PanelAncho(JPanel p){super(new BorderLayout());setOpaque(false);setBorder(BorderFactory.createEmptyBorder(4,4,4,4));add(p,BorderLayout.CENTER);}
+        PanelAncho(JPanel p){super(new BorderLayout());setOpaque(false);setBorder(BorderFactory.createEmptyBorder(7,6,7,6));add(p,BorderLayout.CENTER);}
         public Dimension getPreferredScrollableViewportSize(){return getPreferredSize();}
         public int getScrollableUnitIncrement(Rectangle r,int o,int d){return 16;}
         public int getScrollableBlockIncrement(Rectangle r,int o,int d){return Math.max(16,r.height-16);}
