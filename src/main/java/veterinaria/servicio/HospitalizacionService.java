@@ -27,10 +27,18 @@ public class HospitalizacionService {
     private static String resumenAuditoria(Hospitalizacion h) {
         return "Estado: "+h.getEstado()+" | Ingreso: "+h.getFechaIngreso()+" "+h.getHora()
                 +" | Alta: "+h.getFechaAlta()+" | Profesional ID: "+(h.getVeterinario()==null?"Sin asignar":h.getVeterinario().getIdUsuario())
+                +" | Veterinario previsto ID: "+idUsuario(h.getVeterinarioPrevisto())
+                +" | Veterinario ingreso ID: "+idUsuario(h.getVeterinarioIngreso())
+                +" | Veterinario alta ID: "+idUsuario(h.getVeterinarioAlta())
+                +" | Usuario ingreso ID: "+idUsuario(h.getUsuarioIngreso())
+                +" | Usuario alta ID: "+idUsuario(h.getUsuarioAlta())
                 +" | Modalidad: "+h.getModalidad()+" | Motivo: "+h.getMotivo()
                 +(h.getFechaCancelacion()==null?"":" | Cancelación: "+h.getFechaCancelacion()
                 +" | Usuario cancelación ID: "+(h.getUsuarioCancelacion()==null?"":h.getUsuarioCancelacion().getIdUsuario())
                 +" | Motivo cancelación: "+h.getMotivoCancelacion());
+    }
+    private static String idUsuario(Usuario u) {
+        return u==null?"Sin registrar":String.valueOf(u.getIdUsuario());
     }
     private static void auditar(EntityManager em,String accion,Hospitalizacion h,String antes) {
         em.flush();
@@ -119,7 +127,7 @@ public class HospitalizacionService {
             var actor=em.getReference(Usuario.class,SesionUsuario.getInstancia().getUsuario().getIdUsuario());
             Usuario profesional=profesionalIngreso(em,h.getVeterinario());
             if(profesional==null)return false;
-            h.setMascota(m);h.setCliente(m.getCliente());h.setUsuarioGestion(actor);h.setVeterinario(profesional);
+            h.setMascota(m);h.setCliente(m.getCliente());h.setUsuarioGestion(actor);h.setUsuarioIngreso(actor);h.setVeterinario(profesional);
             h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
             h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());h.setSlot(null);
             em.persist(h);auditar(em,"INGRESO_URGENTE",h,null);em.getTransaction().commit();return true;
@@ -161,6 +169,7 @@ public class HospitalizacionService {
             h.setFechaIngreso(slot.getFecha());
             h.setHora(slot.getHoraInicio());
             h.setVeterinario(slot.getVeterinario());
+            h.setVeterinarioPrevisto(slot.getVeterinario());
             h.setEstado(EstadoHospitalizacion.PENDIENTE.getEtiqueta());
 
             em.persist(h);
@@ -218,6 +227,7 @@ public class HospitalizacionService {
             managed.setFechaIngreso(nuevo.getFecha());
             managed.setHora(nuevo.getHoraInicio());
             managed.setVeterinario(nuevo.getVeterinario());
+            managed.setVeterinarioPrevisto(nuevo.getVeterinario());
 
             if (h.getMascota() != null) managed.setMascota(h.getMascota());
             if (h.getCliente() != null) managed.setCliente(h.getCliente());
@@ -277,6 +287,10 @@ public class HospitalizacionService {
         return h!=null && h.getFechaIngreso()!=null && h.getHora()!=null && !h.getFechaIngreso().atTime(h.getHora()).isAfter(LocalDateTime.now());
     }
     public boolean registrarIngresoPendiente(Integer idHospitalizacion,String diagnostico,Integer idUsuarioGestion) {
+        return registrarIngresoPendiente(idHospitalizacion,diagnostico,idUsuarioGestion,null);
+    }
+
+    public boolean registrarIngresoPendiente(Integer idHospitalizacion,String diagnostico,Integer idUsuarioGestion,Integer idProfesional) {
         if(idHospitalizacion==null || !puedeRegistrarIngreso() || diagnostico==null || diagnostico.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario()))return false;
         EntityManager em=JPAUtil.getEntityManager();
         try{
@@ -291,13 +305,19 @@ public class HospitalizacionService {
                 s.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);h.setSlot(null);
             }
             var actor=em.getReference(Usuario.class,idUsuarioGestion);
-            Usuario profesional=profesionalIngreso(em,h.getVeterinario());if(profesional==null)return false;
+            Usuario elegido=idProfesional==null?null:em.find(Usuario.class,idProfesional);
+            Usuario profesional=profesionalIngreso(em,elegido);if(profesional==null)return false;
             String antes=resumenAuditoria(h);
-            h.setVeterinario(profesional);h.setUsuarioGestion(actor);h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
+            h.setVeterinarioPrevisto(h.getVeterinarioPrevisto());
+            h.setVeterinario(profesional);h.setUsuarioGestion(actor);h.setUsuarioIngreso(actor);h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
             h.setDiagnostico(diagnostico);h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());auditar(em,"REGISTRAR_INGRESO",h,antes);em.getTransaction().commit();return true;
         }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
 public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fechaHoraAlta, String tratamiento, Integer idUsuarioGestion) {
+    return registrarAltaMedica(idHospitalizacion,fechaHoraAlta,tratamiento,idUsuarioGestion,null);
+}
+
+public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fechaHoraAlta, String tratamiento, Integer idUsuarioGestion, Integer idProfesional) {
     if (idHospitalizacion == null || !puedeRegistrarAlta() || fechaHoraAlta == null || fechaHoraAlta.isAfter(LocalDateTime.now()) || tratamiento == null || tratamiento.isBlank() || !java.util.Objects.equals(idUsuarioGestion,SesionUsuario.getInstancia().getUsuario().getIdUsuario())) return false;
 
     EntityManager em = JPAUtil.getEntityManager();
@@ -326,12 +346,17 @@ public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fech
             managed.setSlot(null);
         }
 
-        // El administrador registra las indicaciones del profesional responsable, sin sustituirlo.
-        if (!esVeterinario() && managed.getVeterinario() == null) {
+        // Un veterinario registra su propia intervención; un administrador no profesional
+        // debe identificar expresamente al veterinario que autorizó el alta.
+        Usuario elegido=idProfesional==null?null:em.find(Usuario.class,idProfesional);
+        Usuario profesional=profesionalIngreso(em,elegido);
+        if (profesional == null) {
             em.getTransaction().rollback();
             return false;
         }
         String antes=resumenAuditoria(managed);
+        managed.setVeterinarioAlta(profesional);
+        managed.setUsuarioAlta(em.getReference(Usuario.class,idUsuarioGestion));
         managed.setFechaAlta(fechaHoraAlta);
         managed.setTratamiento(tratamiento);
         managed.setEstado(EstadoHospitalizacion.ALTA.getEtiqueta());
@@ -438,7 +463,11 @@ public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fech
             obs.append(procObs);
         }
 
-        String profesional = obtenerNombreProfesional(h.getVeterinario());
+        String profesional = obtenerNombreProfesional(h.getVeterinarioAlta()!=null?h.getVeterinarioAlta():h.getVeterinario());
+        String ingresoProfesional = obtenerNombreProfesional(h.getVeterinarioIngreso());
+        String altaProfesional = obtenerNombreProfesional(h.getVeterinarioAlta());
+        if(!ingresoProfesional.isBlank()) obs.append("\nVeterinario de ingreso: ").append(ingresoProfesional);
+        if(!altaProfesional.isBlank()) obs.append("\nVeterinario que autoriza el alta: ").append(altaProfesional);
         LocalDateTime fechaEvento = (h.getFechaAlta() != null) ? h.getFechaAlta() : LocalDateTime.now();
 
         try {

@@ -26,7 +26,11 @@ public class RegistroHospitalizacionDialog extends JDialog {
         JPanel paciente=tarjeta("Paciente y atención","[grow,fill][grow,fill]");
         var m=h.getMascota();var c=h.getCliente();
         paciente.add(campo("Cliente",c==null||c.getPersona()==null?"":c.getPersona().getNombre()+" "+c.getPersona().getApellido()));
-        paciente.add(campo("Profesional",nombre(h.getVeterinario())),"wrap");
+        paciente.add(campo("Veterinario previsto",nombre(h.getVeterinarioPrevisto())),"wrap");
+        paciente.add(campo("Veterinario de ingreso",nombre(h.getVeterinarioIngreso())));
+        paciente.add(campo("Veterinario del alta",nombre(h.getVeterinarioAlta())),"wrap");
+        paciente.add(campo("Usuario que registró el ingreso",h.getUsuarioIngreso()==null?"Sin registrar":h.getUsuarioIngreso().getNombreUsuario()));
+        paciente.add(campo("Usuario que registró el alta",h.getUsuarioAlta()==null?"Sin registrar":h.getUsuarioAlta().getNombreUsuario()),"wrap");
         paciente.add(campo("Especie",m==null?"":m.getEspecie()));paciente.add(campo("Raza",m==null?"":m.getRaza()),"wrap");
         paciente.add(campo("Sexo",m==null?"":m.getSexo()));paciente.add(campo("Castrado/a",m==null?"Sin registrar":Objects.toString(m.getCastrado(),"Sin registrar")),"wrap");
         paciente.add(campo("Ingreso",ingreso(h)));paciente.add(campo("Alta",h.getFechaAlta()==null?"—":h.getFechaAlta().format(FECHA)),"wrap");

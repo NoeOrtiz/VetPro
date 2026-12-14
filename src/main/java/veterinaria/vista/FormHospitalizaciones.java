@@ -516,6 +516,28 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         }
     }
 
+    /** Selección explícita del profesional clínico para operaciones hechas por administración. */
+    private Usuario seleccionarProfesionalOperacion(String operacion) {
+        if (hospitalizacionService.esVeterinario()) return sesion.getUsuario();
+        java.util.List<Usuario> profesionales = new UsuarioDAO().obtenerUsuariosVeterinarios();
+        if (profesionales.isEmpty()) {
+            JOptionPane.showMessageDialog(this,"No hay veterinarios activos habilitados.","Profesional requerido",JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        javax.swing.JComboBox<String> opciones = new javax.swing.JComboBox<>();
+        opciones.addItem("Seleccione veterinario");
+        for (Usuario u : profesionales) opciones.addItem(nombreCompletoUsuario(u));
+        javax.swing.JPanel panel = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 4,fillx,wrap 1","[grow,fill]"));
+        panel.add(new javax.swing.JLabel("Veterinario que "+operacion+": *"));
+        panel.add(opciones,"growx");
+        panel.add(new javax.swing.JLabel("El usuario administrativo quedará identificado en auditoría."));
+        while (JOptionPane.showConfirmDialog(this,panel,"Profesional responsable",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION) {
+            if (opciones.getSelectedIndex()>0) return profesionales.get(opciones.getSelectedIndex()-1);
+            JOptionPane.showMessageDialog(this,"Seleccione el veterinario responsable.","Profesional requerido",JOptionPane.WARNING_MESSAGE);
+        }
+        return null;
+    }
+
     private Usuario getVeterinarioSeleccionado() {
         int idx = jcbVeterinario.getSelectedIndex();
         if (idx <= 0) {
@@ -2242,11 +2264,13 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                     ? (hospitalizacion.getCliente().getPersona().getNombre() + " " + hospitalizacion.getCliente().getPersona().getApellido())
                     : "-";
 
+            Usuario profesionalAlta = seleccionarProfesionalOperacion("autoriza el alta médica");
+            if (profesionalAlta == null) return;
             String msg = "Se registrará el alta médica de:\n"
                     + "Mascota: " + nombreMascota + "\n"
                     + "Cliente: " + nombreCliente + "\n"
                     + "Fecha/Hora Alta: " + fechaHoraAlta.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm")) + "\n"
-                    + "Veterinario responsable: " + nombreCompletoUsuario(hospitalizacion.getVeterinario()) + "\n\n"
+                    + "Veterinario que autoriza el alta: " + nombreCompletoUsuario(profesionalAlta) + "\n\n"
                     + (hospitalizacionService.esVeterinario() ? "¿Desea confirmar?" : "¿Confirma que el alta y las indicaciones fueron autorizadas por el veterinario responsable?");
 
             int resp = JOptionPane.showConfirmDialog(this, msg, "Confirmar alta médica", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
@@ -2259,7 +2283,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                         hospitalizacion.getIdHospitalizacion(),
                         fechaHoraAlta,
                         tratamiento,
-                        idUsuarioGestion
+                        idUsuarioGestion,
+                        profesionalAlta.getIdUsuario()
                 );
 
                 if (!ok) {
@@ -2310,11 +2335,15 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                     : "-";
             String horaIng = (hospitalizacion.getHora() != null) ? hospitalizacion.getHora().toString() : "-";
 
+            Usuario profesionalIngreso = seleccionarProfesionalOperacion("recibe al paciente");
+            if (profesionalIngreso == null) return;
             String msg
                     = "Se registrará el ingreso de hospitalización para:\n"
                     + "Mascota: " + nombreMascota + "\n"
                     + "Cliente: " + nombreCliente + "\n"
-                    + "Fecha/Hora: " + fechaIng + " " + horaIng + "\n\n"
+                    + "Fecha/Hora programada: " + fechaIng + " " + horaIng + "\n"
+                    + "Veterinario previsto: " + nombreCompletoUsuario(hospitalizacion.getVeterinarioPrevisto()) + "\n"
+                    + "Veterinario de ingreso: " + nombreCompletoUsuario(profesionalIngreso) + "\n\n"
                     + "Acción: actualizar diagnóstico y cambiar estado a Internado.\n\n"
                     + "¿Desea confirmar?";
 
@@ -2327,7 +2356,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                 boolean ok = hospitalizacionService.registrarIngresoPendiente(
                         hospitalizacion.getIdHospitalizacion(),
                         diagnostico,
-                        idUsuarioGestion
+                        idUsuarioGestion,
+                        profesionalIngreso.getIdUsuario()
                 );
 
                 if (!ok) {
@@ -2599,7 +2629,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
             jpAltaPaciente.setVisible(true);
             jpButtonPanel.setVisible(true);
             // En alta, habilitar fecha alta (si aplica)
-            configurarRestriccionFechaAlta();spFechaHoraAlta.setValue(new Date());resumenAlta.setText("Paciente: "+hospitalizacion.getMascota().getNombre()+" | Veterinario responsable: "+nombreCompletoUsuario(hospitalizacion.getVeterinario()));btnLimpiar.setVisible(false);btnGuardar.setText("Dar alta médica");btnGuardar.setEnabled(permiso("GUARDAR"));
+            configurarRestriccionFechaAlta();spFechaHoraAlta.setValue(new Date());resumenAlta.setText("Paciente: "+hospitalizacion.getMascota().getNombre()+" | Veterinario de ingreso: "+nombreCompletoUsuario(hospitalizacion.getVeterinarioIngreso()));btnLimpiar.setVisible(false);btnGuardar.setText("Dar alta médica");btnGuardar.setEnabled(permiso("GUARDAR"));
             spFechaHoraAlta.setEnabled(true);
             taTratamiento.setEnabled(true);
         }

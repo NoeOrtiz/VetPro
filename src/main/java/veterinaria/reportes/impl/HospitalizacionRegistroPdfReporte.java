@@ -31,7 +31,10 @@ public class HospitalizacionRegistroPdfReporte extends AbstractPdfReporte {
         fila(pdf,"Paciente",m==null?null:m.getNombre(),"Cliente",c==null?null:c.getPersona()==null?c.getRazonSocial():c.getPersona().getNombre()+" "+c.getPersona().getApellido());
         fila(pdf,"Especie",m==null?null:m.getEspecie(),"Raza",m==null?null:m.getRaza());
         fila(pdf,"Sexo",m==null?null:m.getSexo(),"Castrado/a",m==null||m.getCastrado()==null||m.getCastrado().isBlank()?"Sin registrar":m.getCastrado());
-        fila(pdf,"Pendiente".equalsIgnoreCase(h.getEstado())?"Veterinario previsto":"Veterinario",nombre(h.getVeterinario()),"Usuario gestión",nombre(h.getUsuarioGestion()));
+        fila(pdf,"Veterinario previsto",nombre(h.getVeterinarioPrevisto()),"Veterinario de ingreso",nombre(h.getVeterinarioIngreso()));
+        fila(pdf,"Veterinario del alta",nombre(h.getVeterinarioAlta()),"Usuario gestión",nombre(h.getUsuarioGestion()));
+        fila(pdf,"Usuario que registró el ingreso",h.getUsuarioIngreso()==null?null:h.getUsuarioIngreso().getNombreUsuario(),
+                "Usuario que registró el alta",h.getUsuarioAlta()==null?null:h.getUsuarioAlta().getNombreUsuario());
         pdf.down(6);
         seccion(pdf,"DATOS DE ATENCIÓN");
         fila(pdf,"Tipo de atención",h.getModalidad(),"Estado",h.estadoVisible());

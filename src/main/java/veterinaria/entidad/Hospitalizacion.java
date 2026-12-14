@@ -23,6 +23,38 @@ public class Hospitalizacion implements Serializable {
     @JoinColumn(name = "idVeterinario")
     private Usuario veterinario;
 
+    // idVeterinario conserva su función histórica: previsto en agenda, efectivo tras el ingreso.
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "idVeterinarioPrevisto")
+    private Usuario veterinarioPrevisto;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "idVeterinarioAlta")
+    private Usuario veterinarioAlta;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "idUsuarioIngreso")
+    private Usuario usuarioIngreso;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "idUsuarioAlta")
+    private Usuario usuarioAlta;
+
+    public Usuario getVeterinarioPrevisto() {
+        if (veterinarioPrevisto != null) return veterinarioPrevisto;
+        return ("Pendiente".equalsIgnoreCase(estado) || "Cancelado".equalsIgnoreCase(estado)) ? veterinario : null;
+    }
+    public void setVeterinarioPrevisto(Usuario u) { veterinarioPrevisto = u; }
+    public Usuario getVeterinarioIngreso() {
+        return ("Internado".equalsIgnoreCase(estado) || "Alta medica".equalsIgnoreCase(estado)) ? veterinario : null;
+    }
+    public Usuario getVeterinarioAlta() { return veterinarioAlta; }
+    public void setVeterinarioAlta(Usuario u) { veterinarioAlta = u; }
+    public Usuario getUsuarioIngreso() { return usuarioIngreso; }
+    public void setUsuarioIngreso(Usuario u) { usuarioIngreso = u; }
+    public Usuario getUsuarioAlta() { return usuarioAlta; }
+    public void setUsuarioAlta(Usuario u) { usuarioAlta = u; }
+
     @OneToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "idSlot", unique = true)
     private AgendaSlot slot;
