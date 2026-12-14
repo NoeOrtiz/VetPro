@@ -30,6 +30,12 @@ public class ProcedimientoControlador {
         procedimientoDAO.actualizar(procedimiento);
     }
 
+    public void cambiarEstado(Integer id,veterinaria.util.enums.EstadoProcedimiento esperado,veterinaria.util.enums.EstadoProcedimiento destino,Integer profesional,String nota){
+        procedimientoDAO.cambiarEstado(id,esperado,destino,profesional,nota);
+    }
+    public java.util.List<veterinaria.entidad.ProcedimientoTransicion> listarTransiciones(Integer id){
+        return procedimientoDAO.listarTransiciones(id);
+    }
     public boolean eliminarProcedimiento(Procedimiento procedimiento) {
         try {
             String estado = procedimiento.getEstado();

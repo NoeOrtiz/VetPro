@@ -19,6 +19,9 @@ public class ProcedimientoRegistroPdfReporte extends AbstractPdfReporte {
         dato(pdf,"Atención",p.getHospitalizacion()==null?"Ambulatoria":"Hospitalización N.º "+p.getHospitalizacion().getIdHospitalizacion());
         if(p.getObservaciones()!=null&&!p.getObservaciones().isBlank())dato(pdf,"Observaciones / cancelación",p.getObservaciones());
         dato(pdf,"Usuario de gestión",p.getUsuarioGestion());
+        var pasos=new veterinaria.persistencia.ProcedimientoDAO().listarTransiciones(p.getIdProcedimiento());
+        if(pasos.isEmpty())dato(pdf,"Evolución","No hay transiciones registradas con el nuevo circuito.");
+        else for(var paso:pasos)dato(pdf,"Evolución",paso.resumen());
     }
     private void dato(PdfDocument pdf,String etiqueta,Object valor)throws Exception{
         String texto=java.util.Objects.toString(valor,"—");float x=pdf.getMargin();pdf.ensureSpace(34);

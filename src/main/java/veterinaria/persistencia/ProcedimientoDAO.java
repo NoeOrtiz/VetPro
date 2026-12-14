@@ -20,6 +20,8 @@ public class ProcedimientoDAO {
         try {
             em.getTransaction().begin();
             bloquearAgenda(em);
+            if(EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado())!=EstadoProcedimiento.PENDIENTE)
+                throw new IllegalArgumentException("La programación comienza en estado Pendiente.");
             validar(em,procedimiento,null);
             gestionarReserva(em,procedimiento,null);
             em.persist(procedimiento);em.flush();
@@ -54,6 +56,8 @@ public class ProcedimientoDAO {
             bloquearAgenda(em);
             Procedimiento anterior=em.find(Procedimiento.class,procedimiento.getIdProcedimiento(),javax.persistence.LockModeType.PESSIMISTIC_WRITE);
             if(anterior==null)throw new IllegalArgumentException("No se encontró el procedimiento.");
+            if(EstadoProcedimiento.fromEtiqueta(anterior.getEstado())!=EstadoProcedimiento.PENDIENTE || EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado())!=EstadoProcedimiento.PENDIENTE)
+                throw new IllegalArgumentException("Solo se puede editar la programación pendiente. Utilice las acciones clínicas para cambiar el estado.");
             validar(em,procedimiento,anterior);
             String antes=resumenAuditoria(anterior);
             gestionarReserva(em,procedimiento,anterior);
@@ -62,6 +66,76 @@ public class ProcedimientoDAO {
             veterinaria.servicio.AuditoriaService.registrarEnTransaccion(em,EstadoProcedimiento.CANCELADO==EstadoProcedimiento.fromEtiqueta(guardado.getEstado())?"CANCELAR":"UPDATE","Procedimiento",guardado.getIdProcedimiento(),"ProcedimientoDAO","Actualización de procedimiento",antes,resumenAuditoria(guardado));
             em.getTransaction().commit();
         } finally {if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
+    }
+
+    public List<veterinaria.entidad.ProcedimientoTransicion> listarTransiciones(Integer id) {
+        var s=SesionUsuario.getInstancia();
+        if(s.getUsuario()==null || (!s.puede("FormProcedimientos") && !s.puede("FormHistoriaClinica")))
+            throw new SecurityException("No tiene permiso para consultar la evolución.");
+        try(var emCerrable=new CierreEM(getEntityManager())) {
+            return transiciones(emCerrable.em,id);
+        }
+    }
+    private static final class CierreEM implements AutoCloseable {
+        final EntityManager em;
+        CierreEM(EntityManager em){this.em=em;}
+        public void close(){em.close();}
+    }
+    private List<veterinaria.entidad.ProcedimientoTransicion> transiciones(EntityManager em,Integer id){
+        return em.createQuery("SELECT t FROM ProcedimientoTransicion t WHERE t.procedimiento.idProcedimiento=:id ORDER BY t.fechaHora,t.idTransicion",veterinaria.entidad.ProcedimientoTransicion.class)
+            .setParameter("id",id).getResultList();
+    }
+    public void cambiarEstado(Integer id,EstadoProcedimiento esperado,EstadoProcedimiento destino,Integer idProfesional,String nota) {
+        var sesion=SesionUsuario.getInstancia();
+        if(sesion.getUsuario()==null || !sesion.puede("FormProcedimientos") || !sesion.puedeOperacionClinica("FormProcedimientos.EDITAR"))
+            throw new SecurityException("No tiene autorización para esta operación clínica.");
+        String detalle=Objects.toString(nota,"").strip();
+        boolean requiereNota=destino==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA || destino==EstadoProcedimiento.DADO_DE_ALTA || destino==EstadoProcedimiento.CANCELADO;
+        int max=destino==EstadoProcedimiento.CANCELADO?250:2000;
+        if((requiereNota && detalle.isEmpty()) || detalle.length()>max)
+            throw new IllegalArgumentException("Ingrese el detalle requerido (máximo "+max+" caracteres).");
+        EntityManager em=getEntityManager();
+        try{
+            em.getTransaction().begin();bloquearAgenda(em);
+            var anterior=em.find(Procedimiento.class,id,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if(anterior==null)throw new IllegalArgumentException("No se encontró el procedimiento.");
+            var actual=EstadoProcedimiento.fromEtiqueta(anterior.getEstado());
+            boolean quirurgico="Castración".equalsIgnoreCase(anterior.getProcedimiento());
+            if(actual!=esperado || actual==null || !actual.permiteTransicion(destino,quirurgico))
+                throw new IllegalArgumentException("El estado del procedimiento cambió o la acción no corresponde a su etapa actual. Actualice el listado.");
+            var actor=em.find(veterinaria.entidad.Usuario.class,sesion.getUsuario().getIdUsuario());
+            if(actor==null || !actor.isActivo())throw new SecurityException("La sesión ya no está habilitada.");
+            veterinaria.entidad.Usuario profesional=null;
+            if(actor.isProfesionalVeterinario()) {
+                if(idProfesional!=null && !Objects.equals(idProfesional,actor.getIdUsuario()))throw new SecurityException("Debe registrar su propia intervención.");
+                profesional=actor;
+            } else if(idProfesional!=null && sesion.isAdministrador()) {
+                profesional=em.find(veterinaria.entidad.Usuario.class,idProfesional);
+                if(profesional==null || !profesional.isActivo() || !profesional.isProfesionalVeterinario())throw new IllegalArgumentException("Seleccione un veterinario activo.");
+            }
+            if(destino!=EstadoProcedimiento.CANCELADO && profesional==null)throw new IllegalArgumentException("Identifique al veterinario que confirma la etapa.");
+            // Copia de los datos existentes; no se modifican agenda, paciente ni equipo previsto desde una acción.
+            var siguiente=new Procedimiento(id,anterior.getUsuarioGestion(),anterior.getUsuarioAtiende(),anterior.getMascota(),anterior.getCliente(),
+                anterior.getFechaIngreso(),anterior.getHora(),anterior.getProcedimiento(),anterior.getMotivo(),anterior.getAnestesiologo(),destino.getEtiqueta(),
+                destino==EstadoProcedimiento.CANCELADO?detalle:anterior.getObservaciones());
+            siguiente.setSlot(anterior.getSlot());siguiente.setHospitalizacion(anterior.getHospitalizacion());siguiente.setAnestesiologoExterno(anterior.getAnestesiologoExterno());
+            validar(em,siguiente,anterior);
+            String antes=resumenAuditoria(anterior);
+            gestionarReserva(em,siguiente,anterior);
+            var guardado=em.merge(siguiente);
+            LocalDateTime ahora=LocalDateTime.now();
+            var evento=new veterinaria.entidad.ProcedimientoTransicion(guardado,actual.getEtiqueta(),destino.getEtiqueta(),ahora,actor.getIdUsuario(),actor.getNombreUsuario(),
+                profesional==null?null:profesional.getIdUsuario(),profesional==null?null:nombreProfesional(profesional),detalle.isEmpty()?null:detalle);
+            em.persist(evento);em.flush();
+            sincronizarHistoria(em,guardado);
+            veterinaria.servicio.AuditoriaService.registrarEnTransaccion(em,destino==EstadoProcedimiento.CANCELADO?"CANCELAR":"UPDATE","Procedimiento",id,"ProcedimientoDAO",
+                "Cambio de estado: "+actual.etiquetaBreve()+" → "+destino.etiquetaBreve(),antes,resumenAuditoria(guardado)+" | "+evento.resumen());
+            em.getTransaction().commit();
+        }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
+    }
+    private static String nombreProfesional(veterinaria.entidad.Usuario u){
+        String base=u.getPersona()==null?u.getNombreUsuario():u.getPersona().getNombre()+" "+u.getPersona().getApellido();
+        return veterinaria.servicio.TratamientoProfesionalService.nombreInterno(u,base);
     }
 
     private void bloquearAgenda(EntityManager em) {
@@ -157,13 +231,17 @@ public class ProcedimientoDAO {
             if((anterior==null || anterior.getHospitalizacion()==null) && !"Internado".equalsIgnoreCase(h.getEstado()))
                 throw new IllegalArgumentException("La hospitalización debe estar activa para vincularla.");
         }
-        if(!"Castración".equalsIgnoreCase(p.getProcedimiento())) return;
+        if(!"Castración".equalsIgnoreCase(p.getProcedimiento())) {
+            if(anterior!=null && estado!=previo && !previo.permiteTransicion(estado,false))throw new IllegalArgumentException("Transición no permitida.");
+            if(estado!=EstadoProcedimiento.PENDIENTE && estado!=EstadoProcedimiento.CANCELADO && LocalDateTime.of(p.getFechaIngreso(),p.getHora()).isAfter(LocalDateTime.now()))throw new IllegalArgumentException("Todavía no se alcanzó el horario programado.");
+            return;
+        }
         boolean cambioAnestesia=!Objects.equals(idAnestesia(anterior),idAnestesia(p));
         if(estado==EstadoProcedimiento.CANCELADO && anterior!=null) {
             p.setAnestesiologoExterno(anterior.getAnestesiologoExterno());
             p.setAnestesiologo(anterior.getAnestesiologo());
         } else if(estado!=EstadoProcedimiento.CANCELADO) {
-            boolean requiereVerificar=anterior==null || previo==EstadoProcedimiento.PENDIENTE || previo==EstadoProcedimiento.EN_PREPARACION || cambioAnestesia;
+            boolean requiereVerificar=anterior==null || (estado==EstadoProcedimiento.PENDIENTE) || estado==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO || cambioAnestesia;
             if(requiereVerificar) {
                 var externo=veterinaria.servicio.ProfesionalExternoService.validarAnestesiologo(em,idAnestesia(p),p.getUsuarioAtiende());
                 p.setAnestesiologoExterno(externo);
@@ -189,7 +267,7 @@ public class ProcedimientoDAO {
             throw new IllegalArgumentException("No se puede programar una cirugía para una fecha u hora pasada.");
         if(estado!=EstadoProcedimiento.PENDIENTE && estado!=EstadoProcedimiento.CANCELADO && LocalDateTime.of(p.getFechaIngreso(),p.getHora()).isAfter(LocalDateTime.now()))
             throw new IllegalArgumentException("Todavía no se alcanzó el horario programado.");
-        if(estado==EstadoProcedimiento.CANCELADO || estado==EstadoProcedimiento.DADO_DE_ALTA) return;
+        if(estado==EstadoProcedimiento.CANCELADO || estado==EstadoProcedimiento.DADO_DE_ALTA || estado==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA) return;
         var otros=em.createQuery("SELECT p FROM Procedimiento p WHERE LOWER(p.procedimiento)='castración' AND LOWER(TRIM(p.estado)) NOT IN ('dado de alta','cancelado','procedimiento cancelado')",Procedimiento.class).getResultList();
         for(Procedimiento otro:otros) {
             if(Objects.equals(otro.getIdProcedimiento(),p.getIdProcedimiento())) continue;
@@ -217,7 +295,9 @@ public class ProcedimientoDAO {
         if(eventos.isEmpty() && (estado==EstadoProcedimiento.PENDIENTE || estado==EstadoProcedimiento.CANCELADO)) return;
         String resumen=p.getProcedimiento()+(p.getMotivo()==null?"":" - "+p.getMotivo());
         String obs="Estado: "+p.getEstado()+(p.getAnestesiologo()==null?"":" | Anestesiólogo: "+p.getAnestesiologo())+(p.getObservaciones()==null?"":" | Observaciones: "+p.getObservaciones());
-        if(eventos.isEmpty()) em.persist(new HistoriaEvento(p.getMascota(),LocalDateTime.of(p.getFechaIngreso(),p.getHora()),"PROCEDIMIENTO",p.getUsuarioAtiende(),resumen,obs,"procedimiento",p.getIdProcedimiento()));
+        var pasos=transiciones(em,p.getIdProcedimiento());
+        for(var paso:pasos)obs+="\n"+paso.resumen();
+        if(eventos.isEmpty()) em.persist(new HistoriaEvento(p.getMascota(),pasos.isEmpty()?LocalDateTime.of(p.getFechaIngreso(),p.getHora()):pasos.get(0).getFechaHora(),"PROCEDIMIENTO",p.getUsuarioAtiende(),resumen,obs,"procedimiento",p.getIdProcedimiento()));
         else { HistoriaEvento h=eventos.get(0); h.setProfesional(p.getUsuarioAtiende()); h.setResumen(resumen); h.setObservaciones(obs); }
     }
 
