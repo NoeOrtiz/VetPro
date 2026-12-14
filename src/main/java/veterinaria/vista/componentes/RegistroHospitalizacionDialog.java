@@ -33,6 +33,15 @@ public class RegistroHospitalizacionDialog extends JDialog {
         datos.add(paciente);
         JPanel motivo=tarjeta("Motivo","[grow,fill]");motivo.add(campo("Motivo de ingreso",h.getMotivo()));datos.add(motivo);
         tabs.addTab("Paciente y atención",datos);
+        if ("Cancelado".equalsIgnoreCase(h.getEstado())) {
+            JPanel cancelacion=new JPanel(new MigLayout("insets 12,fill,wrap 1,gapy 10","[grow,fill]","[][grow,fill]"));
+            JPanel datosCancelacion=tarjeta("Datos de cancelación","[grow,fill][grow,fill]");
+            datosCancelacion.add(campo("Fecha y hora",h.getFechaCancelacion()==null?"Sin registrar":h.getFechaCancelacion().format(FECHA)));
+            datosCancelacion.add(campo("Usuario",h.getUsuarioCancelacion()==null?"Sin registrar":h.getUsuarioCancelacion().getNombreUsuario()),"wrap");
+            cancelacion.add(datosCancelacion,"growx");
+            cancelacion.add(texto("Motivo de cancelación",h.getMotivoCancelacion()==null?"Sin registrar (registro anterior)":h.getMotivoCancelacion()),"grow");
+            tabs.addTab("Cancelación",cancelacion);
+        }
         JPanel clinica=new JPanel(new MigLayout("insets 12,fill,wrap 1,gapy 10","[grow,fill]","[grow,fill][grow,fill]"));
         clinica.add(texto("Diagnóstico",h.getDiagnostico()),"grow");clinica.add(texto("Tratamiento e indicaciones",h.getTratamiento()),"grow");
         tabs.addTab("Evolución clínica",clinica);

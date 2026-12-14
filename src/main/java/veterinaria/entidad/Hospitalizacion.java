@@ -55,6 +55,23 @@ public class Hospitalizacion implements Serializable {
     
     @Column (name ="estado")
     private String estado;
+    @Column(name = "motivoCancelacion", length = 500)
+    private String motivoCancelacion;
+
+    @Column(name = "fechaCancelacion")
+    private LocalDateTime fechaCancelacion;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "usuarioCancelacion", referencedColumnName = "idUsuario")
+    private Usuario usuarioCancelacion;
+
+    public String getMotivoCancelacion() { return motivoCancelacion; }
+    public void setMotivoCancelacion(String motivo) { this.motivoCancelacion = motivo; }
+    public LocalDateTime getFechaCancelacion() { return fechaCancelacion; }
+    public void setFechaCancelacion(LocalDateTime fecha) { this.fechaCancelacion = fecha; }
+    public Usuario getUsuarioCancelacion() { return usuarioCancelacion; }
+    public void setUsuarioCancelacion(Usuario usuario) { this.usuarioCancelacion = usuario; }
+
     @Column(name="modalidad", length=32)
     private String modalidad;
     public String getModalidad() { return modalidad == null || modalidad.isBlank() ? "Internación" : modalidad; }

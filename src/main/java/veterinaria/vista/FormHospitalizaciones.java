@@ -812,7 +812,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         btnRegistrarIngresoHospitalizacion.setEnabled(p&&ingresoVigente&&hospitalizacionService.puedeRegistrarIngreso());
         String fechaProgramada=java.util.Objects.toString(tableHospitalizaciones.getModel().getValueAt(tableHospitalizaciones.convertRowIndexToModel(f),4),"");
         btnRegistrarIngresoHospitalizacion.setToolTipText(!p?"Seleccioná un ingreso pendiente":!hospitalizacionService.puedeRegistrarIngreso()?"No tenés permiso para registrar el ingreso":!ingresoVigente?"Disponible desde el "+fechaProgramada:null);
-        btnAltaPacienteHospitalizacion.setEnabled(i&&hospitalizacionService.puedeRegistrarAlta());btnCancelarHospitalizacion.setEnabled(p&&permiso("ELIMINAR"));
+        btnAltaPacienteHospitalizacion.setEnabled(i&&hospitalizacionService.puedeRegistrarAlta());btnCancelarHospitalizacion.setEnabled(p&&hospitalizacionService.puedeCancelarIngreso());
     }
     private void initListeners(){
         jcbFiltroEstado.addActionListener(e->aplicarFiltros());
@@ -1271,6 +1271,43 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         return bRetorno;
     }
 
+    private String solicitarMotivoCancelacion(Hospitalizacion h) {
+        javax.swing.JPanel contenido = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 4, fillx, wrap 1", "[grow,fill]"));
+        contenido.add(new javax.swing.JLabel("¿Desea cancelar el ingreso N.º "+h.getIdHospitalizacion()+" de "+h.getMascota().getNombre()+"?"));
+        contenido.add(new javax.swing.JLabel("Motivo de cancelación: *"));
+        javax.swing.JTextArea motivo = new javax.swing.JTextArea(4, 34);
+        motivo.setLineWrap(true); motivo.setWrapStyleWord(true);
+        contenido.add(new javax.swing.JScrollPane(motivo), "growx");
+        javax.swing.JLabel ayuda = new javax.swing.JLabel("Se guardará en la ficha y en auditoría. Máximo 500 caracteres.");
+        contenido.add(ayuda);
+        javax.swing.JButton volver = new javax.swing.JButton("Volver");
+        javax.swing.JButton confirmar = new javax.swing.JButton("Confirmar cancelación");
+        EstiloHibrido.botonesSecundarios(volver);
+        EstiloHibrido.botonesPeligro(confirmar);
+        EstiloHibrido.alturaAcciones(volver, confirmar);
+        confirmar.setEnabled(false);
+        javax.swing.JOptionPane panel = new javax.swing.JOptionPane(contenido, javax.swing.JOptionPane.WARNING_MESSAGE,
+                javax.swing.JOptionPane.DEFAULT_OPTION, null, new Object[]{volver, confirmar}, volver);
+        javax.swing.JDialog dialogo = panel.createDialog(this, "Cancelar ingreso");
+        final boolean[] aceptado = {false};
+        motivo.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void actualizar() {
+                String valor = motivo.getText().strip();
+                confirmar.setEnabled(!valor.isEmpty() && valor.length() <= 500);
+                ayuda.setText(valor.length()>500?"El motivo supera los 500 caracteres.":"Se guardará en la ficha y en auditoría. Máximo 500 caracteres.");
+            }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { actualizar(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { actualizar(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { actualizar(); }
+        });
+        volver.addActionListener(e -> dialogo.dispose());
+        confirmar.addActionListener(e -> { if(confirmar.isEnabled()) { aceptado[0]=true; dialogo.dispose(); } });
+        javax.swing.SwingUtilities.invokeLater(motivo::requestFocusInWindow);
+        dialogo.setVisible(true);
+        dialogo.dispose();
+        return aceptado[0] ? motivo.getText().strip() : null;
+    }
+
     private boolean eliminarHospitalizacionSeleccionada() {
         int viewRow = filaSeleccionadaHospitalizacion();
 
@@ -1280,35 +1317,23 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
             hospitalizacion = hospitalizacionControlador.buscarHospitalizacionPorId(idHospitalizacion);
 
             if (hospitalizacion != null) {
-                // Confirmar eliminación
-                int respuesta = JOptionPane.showConfirmDialog(
-                        this,
-                        "¿Estás seguro de que deseas eliminar este registro?",
-                        "Confirmar eliminación",
-                        JOptionPane.YES_NO_OPTION,
-                        JOptionPane.WARNING_MESSAGE
-                );
-
-                if (respuesta == JOptionPane.YES_OPTION) {
-                    boolean ok = false;
-                    try {
-                        ok = hospitalizacionService.cancelarIngreso(hospitalizacion.getIdHospitalizacion());
-                    } catch (Exception e) {
-                        ok = false;
-                    }
+                String motivo = solicitarMotivoCancelacion(hospitalizacion);
+                if (motivo == null) return false;
+                try {
+                    boolean ok = hospitalizacionService.cancelarIngreso(hospitalizacion.getIdHospitalizacion(), motivo);
                     if (ok) {
                         JOptionPane.showMessageDialog(this, "Hospitalización cancelada con éxito.", "Información", JOptionPane.INFORMATION_MESSAGE);
                         return true;
                     }
-                    JOptionPane.showMessageDialog(this, "No se pudo cancelar la Hospitalización.", "Advertencia", JOptionPane.WARNING_MESSAGE);
-                } else {                    // Deseleccionar la fila si se elige NO
-                    tableHospitalizaciones.clearSelection();
+                    JOptionPane.showMessageDialog(this, "No se pudo cancelar el ingreso. Verifique el estado y los permisos.", "Advertencia", JOptionPane.WARNING_MESSAGE);
+                } catch (Exception e) {
+                    JOptionPane.showMessageDialog(this, "No se pudo cancelar el ingreso: "+e.getMessage(), "Advertencia", JOptionPane.WARNING_MESSAGE);
                 }
             } else {
                 JOptionPane.showMessageDialog(this, "La Hospitalización seleccionada no se encontró.", "Advertencia", JOptionPane.WARNING_MESSAGE);
             }
         } else {
-            JOptionPane.showMessageDialog(this, "Por favor, seleccione una Hospitalización para eliminar.", "Advertencia", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Por favor, seleccione una hospitalización para cancelar.", "Advertencia", JOptionPane.WARNING_MESSAGE);
         }
         return false;
     }
@@ -2298,6 +2323,9 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                 aplicarModoUrgenciaUI(false);
                 actualizarBotonesPorSeleccion();
                 return;
+            } catch (HospitalizacionService.HospitalizacionActivaException e) {
+                JOptionPane.showMessageDialog(this, e.getMessage(), "Hospitalización existente", JOptionPane.WARNING_MESSAGE);
+                return;
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(this,
                         "Error al registrar el ingreso: " + e.getMessage(),
@@ -2439,6 +2467,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
             aplicarModoUrgenciaUI(false);
             // Editar/Cancelar dependerán de la selección
             actualizarBotonesPorSeleccion();
+        } catch (HospitalizacionService.HospitalizacionActivaException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Hospitalización existente", JOptionPane.WARNING_MESSAGE);
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "Error al guardar la Hospitalización: " + e.getMessage(), "Advertencia", JOptionPane.WARNING_MESSAGE);
         }

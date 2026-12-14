@@ -37,6 +37,12 @@ public class HospitalizacionRegistroPdfReporte extends AbstractPdfReporte {
         fila(pdf,"Tipo de atención",h.getModalidad(),"Estado",h.estadoVisible());
         fila(pdf,"Pendiente".equalsIgnoreCase(h.getEstado())?"Ingreso previsto":"Ingreso",ingreso,"Alta",h.getFechaAlta()==null?null:h.getFechaAlta().format(FECHA));
         bloque(pdf,"Motivo",h.getMotivo());
+        if ("Cancelado".equalsIgnoreCase(h.getEstado())) {
+            seccion(pdf,"CANCELACIÓN");
+            fila(pdf,"Fecha y hora",h.getFechaCancelacion()==null?"Sin registrar":h.getFechaCancelacion().format(FECHA),
+                    "Usuario",h.getUsuarioCancelacion()==null?"Sin registrar":h.getUsuarioCancelacion().getNombreUsuario());
+            bloque(pdf,"Motivo de cancelación",h.getMotivoCancelacion()==null?"Sin registrar (registro anterior)":h.getMotivoCancelacion());
+        }
         seccion(pdf,"DIAGNÓSTICO");bloque(pdf,null,h.getDiagnostico());
         seccion(pdf,"TRATAMIENTO E INDICACIONES");bloque(pdf,null,h.getTratamiento());
         seccion(pdf,"PROCEDIMIENTOS ASOCIADOS");
