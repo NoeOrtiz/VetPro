@@ -249,6 +249,12 @@ public final class EstiloHibrido {
     /** Salto explícito medido en píxeles Swing: evita recortes por el ancho CSS del renderer HTML. */
     public static java.util.function.IntUnaryOperator envolverColumnaAjustada(JTable tabla, int columna,
             javax.swing.JTextField busqueda) {
+        return envolverColumnaAjustada(tabla, columna, busqueda, true);
+    }
+
+    /** Permite mostrar textos completos en varias líneas sin ayudas flotantes sobre las filas. */
+    public static java.util.function.IntUnaryOperator envolverColumnaAjustada(JTable tabla, int columna,
+            javax.swing.JTextField busqueda, boolean mostrarAyuda) {
         TableColumn datos = tabla.getColumnModel().getColumn(columna);
         var renderer = new veterinaria.vista.table.TableGradientCell(0) {
             @Override public Component getTableCellRendererComponent(JTable t, Object valor,
@@ -257,7 +263,7 @@ public final class EstiloHibrido {
                 setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
                 setText(textoAjustado(t, valor, datos.getWidth(), busqueda));
                 String ayuda = java.util.Objects.toString(valor, "");
-                setToolTipText(ayuda.isBlank() ? null
+                setToolTipText(!mostrarAyuda || ayuda.isBlank() ? null
                         : ayuda.indexOf('\n') < 0 && t.getFontMetrics(t.getFont()).stringWidth(ayuda) <= 440
                         ? ayuda : textoEnLineas(ayuda, 440));
                 return this;
