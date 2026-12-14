@@ -1282,13 +1282,36 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         contenido.add(ayuda);
         javax.swing.JButton volver = new javax.swing.JButton("Volver");
         javax.swing.JButton confirmar = new javax.swing.JButton("Confirmar cancelación");
-        EstiloHibrido.botonesSecundarios(volver);
-        EstiloHibrido.botonesPeligro(confirmar);
+        // Mismo aspecto que Cancelar y Guardar del formulario principal.
+        volver.putClientProperty("FlatLaf.styleClass", "hibridoCancelar");
+        volver.setContentAreaFilled(true);
+        volver.setBorderPainted(true);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", volver);
+        EstiloHibrido.botonesPrimarios(confirmar);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg", confirmar);
         EstiloHibrido.alturaAcciones(volver, confirmar);
         confirmar.setEnabled(false);
-        javax.swing.JOptionPane panel = new javax.swing.JOptionPane(contenido, javax.swing.JOptionPane.WARNING_MESSAGE,
-                javax.swing.JOptionPane.DEFAULT_OPTION, null, new Object[]{volver, confirmar}, volver);
-        javax.swing.JDialog dialogo = panel.createDialog(this, "Cancelar ingreso");
+
+        javax.swing.JPanel cuerpo = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 16, fillx, wrap 1, gapy 8", "[grow,fill]"));
+        cuerpo.add(contenido, "growx");
+        javax.swing.JPanel acciones = new javax.swing.JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, fillx, gapx 8", "[grow][150!][190!]"));
+        acciones.setOpaque(false);
+        acciones.add(volver, "cell 1 0, growx, h 34!");
+        acciones.add(confirmar, "cell 2 0, growx, h 34!");
+        cuerpo.add(acciones, "growx");
+        javax.swing.JDialog dialogo = new javax.swing.JDialog(
+                javax.swing.SwingUtilities.getWindowAncestor(this), "Cancelar ingreso",
+                java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        dialogo.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        dialogo.setContentPane(cuerpo);
+        dialogo.getRootPane().registerKeyboardAction(e -> dialogo.dispose(),
+                javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialogo.pack();
+        dialogo.setResizable(false);
+        EstiloHibrido.centrarDialogo(dialogo);
         final boolean[] aceptado = {false};
         motivo.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             private void actualizar() {
