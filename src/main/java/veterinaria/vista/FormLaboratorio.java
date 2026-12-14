@@ -67,6 +67,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
     private boolean actualizandoFormulario = false;
 
     private Integer laboratorioInformeId = null;
+    private final JTextField informePaciente = new JTextField(), informeTutor = new JTextField(), informeVeterinario = new JTextField(), informeEstudio = new JTextField(), informeMotivo = new JTextField(), informeRecepcion = new JTextField();
 
     private final java.util.List<AgendaSlot> slotsComboExtraccion = new java.util.ArrayList<>();
     private java.util.List<Usuario> listaVeterinarios = new java.util.ArrayList<>();
@@ -849,7 +850,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         EstiloHibrido.titulos(lbRegistarExtracciones, lbRegistarExtracciones1, lbListaDePacientes);
         lbBusqueda.setText("Buscar");
         lbRegistarExtracciones.setText("Extracción y análisis");
-        lbRegistarExtracciones1.setText("Recepción e informe");
+        lbRegistarExtracciones1.setText("Informe del estudio");
         lbListaDePacientes.setText("Pedidos de laboratorio");
         EstiloHibrido.botonesPrimarios(btnAgendarExtraccion, btnGuardarTurno, btnGuardarInformeFinal);
         EstiloHibrido.botonesSecundarios(btnEditarTurno, btnConfirmarExtraccion, btnEnviarLaboratorio, btnRecibirLaboratorio, btnVerInforme, btnImprimir, btnCancelar, btnCancelarInformeFinal);
@@ -866,6 +867,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         tablePedidosLaboratorio.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
         configurarListadoHibrido();
         configurarEditorHibrido();
+        configurarEditorInforme();
     }
 
     private void actualizarHorarioVisible() {
@@ -987,6 +989,77 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         add(jpPedidosLaboratorio, "cell 0 1,grow");
         add(jpRegistrarExtracciones, "cell 0 1,growx, aligny top");
         add(jpaRecibirMuestra, "cell 0 1,growx, aligny top");
+    }
+
+    private void configurarEditorInforme() {
+        jpaRecibirMuestra.removeAll();
+        jpaRecibirMuestra.setLayout(new BorderLayout());
+        jpaRecibirMuestra.setOpaque(false);
+        JPanel contenido = new JPanel(new MigLayout("insets 0, fillx, wrap 1, gapy 8", "[grow,fill]"));
+        contenido.setOpaque(false);
+        contenido.add(lbRegistarExtracciones1, "growx");
+        JPanel datos = tarjetaLaboratorio("Datos del pedido", "[grow,fill][grow,fill][grow,fill]");
+        for (JTextField campo : new JTextField[]{informePaciente,informeTutor,informeVeterinario,informeEstudio,informeMotivo,informeRecepcion}) {
+            campo.setEditable(false); campo.setFocusable(false);
+        }
+        datos.add(campoLaboratorio("Paciente", informePaciente));
+        datos.add(campoLaboratorio("Tutor", informeTutor));
+        datos.add(campoLaboratorio("Veterinario responsable", informeVeterinario), "wrap");
+        datos.add(campoLaboratorio("Estudio", informeEstudio));
+        datos.add(campoLaboratorio("Motivo", informeMotivo));
+        datos.add(campoLaboratorio("Fecha de recepción", informeRecepcion), "wrap");
+        contenido.add(datos, "growx");
+        JPanel informe = tarjetaLaboratorio("Informe del estudio", "[grow,fill]");
+        informe.add(new JLabel("Resultados, interpretación y observaciones: *"), "wrap");
+        taDiagnostico.setLineWrap(true);
+        taDiagnostico.setWrapStyleWord(true);
+        jScrollPane1.setMinimumSize(new Dimension(0,0));
+        jScrollPane1.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        informe.add(jScrollPane1, "growx, h 145!, wrap");
+        contenido.add(informe, "growx");
+        btnGuardarInformeFinal.setText("Guardar informe");
+        EstiloHibrido.iconosBoton("guardar_disquete.svg", btnGuardarInformeFinal);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", btnCancelarInformeFinal);
+        JPanel pie = EstiloHibrido.filaAcciones();
+        pie.add(btnCancelarInformeFinal);
+        pie.add(btnGuardarInformeFinal);
+        contenido.add(pie, "growx");
+        jpaRecibirMuestra.add(contenido, BorderLayout.NORTH);
+    }
+
+    private void datoInforme(JTextField campo, String valor) {
+        String texto = safe(valor);
+        campo.setText(texto.isBlank() ? "—" : texto);
+        campo.setCaretPosition(0);
+        campo.setToolTipText(texto);
+    }
+
+    private void abrirEditorInforme(Laboratorio lab) {
+        laboratorioInformeId = lab.getIdLaboratorio();
+        lbRegistarExtracciones1.setText("Cargar informe — Pedido N.º " + laboratorioInformeId);
+        datoInforme(informePaciente, lab.getMascota() == null ? "" : lab.getMascota().getNombre());
+        String tutor = "";
+        if (lab.getCliente() != null) {
+            var persona = lab.getCliente().getPersona();
+            tutor = persona == null ? safe(lab.getCliente().getRazonSocial()) : safe(persona.getNombre()) + " " + safe(persona.getApellido());
+        }
+        datoInforme(informeTutor, tutor);
+        datoInforme(informeVeterinario, lab.getVeterinario() == null ? lab.getUsuarioAtiende() : nombreCompletoUsuario(lab.getVeterinario()));
+        datoInforme(informeEstudio, lab.getTipoAnalisis());
+        datoInforme(informeMotivo, lab.getMotivoExtraccion());
+        datoInforme(informeRecepcion, lab.getFechaRecepcion() == null ? "" : lab.getFechaRecepcion().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        taDiagnostico.setText(safe(lab.getDiagnostico()));
+        mostrarSoloRecibirMuestra();
+        SwingUtilities.invokeLater(taDiagnostico::requestFocusInWindow);
+    }
+
+    private void volverAPedidosRecibidos() {
+        mostrarSoloPedidosLaboratorio();
+        String filtro = String.valueOf(jcbFiltrarEstado.getSelectedItem());
+        if (!"Activos".equals(filtro) && !"Todos".equals(filtro) && !Constantes.ESTADO_LABORATORIO_RECIBIDO.equals(filtro)) {
+            jcbFiltrarEstado.setSelectedItem(Constantes.ESTADO_LABORATORIO_RECIBIDO);
+        }
+        cargarLaboratorioEnTabla();
     }
 
     private void configurarListadoHibrido() {
@@ -1897,8 +1970,9 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         }
 
         String estado = lab.getEstado();
+        boolean recepcionNueva = Constantes.ESTADO_LABORATORIO_ENVIADO.equals(estado);
 
-        if (Constantes.ESTADO_LABORATORIO_ENVIADO.equals(estado)) {
+        if (recepcionNueva) {
             int ok = JOptionPane.showConfirmDialog(this,
                     "¿Confirmar recepción desde laboratorio? Esto permitirá generar el informe.",
                     "Confirmar",
@@ -1924,16 +1998,22 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
             return;
         }
 
+        if (recepcionNueva) {
+            volverAPedidosRecibidos();
+            if (!laboratorioService.esResponsable(lab)) {
+                JOptionPane.showMessageDialog(this, "Recepción registrada. El veterinario responsable o el administrador autorizado puede elaborar el informe.");
+                return;
+            }
+            Object[] opciones = {"Cargar informe ahora", "Ir a pedidos"};
+            int opcion = JOptionPane.showOptionDialog(this, "Recepción registrada.", "Laboratorio",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, opciones, opciones[1]);
+            if (opcion != 0) return;
+        }
         if (!laboratorioService.esResponsable(lab)) {
-            cargarLaboratorioEnTabla();
-            JOptionPane.showMessageDialog(this, "Recepción registrada. El veterinario responsable puede elaborar el informe.");
+            JOptionPane.showMessageDialog(this, "No tiene autorización para elaborar el informe de este pedido.");
             return;
         }
-        laboratorioInformeId = lab.getIdLaboratorio();
-        taDiagnostico.setText(lab.getDiagnostico() != null ? lab.getDiagnostico() : "");
-        taDiagnostico.requestFocusInWindow();
-        mostrarSoloRecibirMuestra();
-        cargarLaboratorioEnTabla();
+        abrirEditorInforme(lab);
     }//GEN-LAST:event_btnRecibirLaboratorioActionPerformed
 
     private void btnGuardarInformeFinalActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnGuardarInformeFinalActionPerformed
@@ -1980,11 +2060,12 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
             return;
         }
 
-        JOptionPane.showMessageDialog(this, "Informe guardado. Se ha liberado el turno.", "Completado", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, "Informe guardado. El estudio está completado y disponible en la historia clínica.", "Completado", JOptionPane.INFORMATION_MESSAGE);
 
         taDiagnostico.setText("");
         laboratorioInformeId = null;
         mostrarSoloPedidosLaboratorio();
+        if (!"Todos".equals(jcbFiltrarEstado.getSelectedItem())) jcbFiltrarEstado.setSelectedItem(Constantes.ESTADO_LABORATORIO_COMPLETADO);
         cargarLaboratorioEnTabla();
         tablePedidosLaboratorio.clearSelection();
         ocultarBotonesHeaderPorDefecto();
@@ -1995,8 +2076,7 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         // Vuelve sin modificar estado ni texto persistido
         taDiagnostico.setText("");
         laboratorioInformeId = null;
-        mostrarSoloPedidosLaboratorio();
-        cargarLaboratorioEnTabla();
+        volverAPedidosRecibidos();
         tablePedidosLaboratorio.clearSelection();
         ocultarBotonesHeaderPorDefecto();
         resetearBotonesAccion();
