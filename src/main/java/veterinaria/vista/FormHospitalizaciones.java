@@ -987,7 +987,13 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         paginas.limpiarSeleccion();
         DefaultTableModel model=(DefaultTableModel)tableHospitalizaciones.getModel();
         model.setRowCount(0);
-        List<Hospitalizacion> hospitalizaciones = hospitalizacionControlador.obtenerTodasLasHospitalizacion();
+        List<Hospitalizacion> hospitalizaciones = new java.util.ArrayList<>(
+                hospitalizacionControlador.obtenerTodasLasHospitalizacion());
+        // Orden cronológico antes de paginar, usando fechas reales (no texto dd/MM/yyyy).
+        hospitalizaciones.sort(java.util.Comparator
+                .comparing(Hospitalizacion::getFechaIngreso, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                .thenComparing(Hospitalizacion::getHora, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                .thenComparing(Hospitalizacion::getIdHospitalizacion, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())));
 
         for (Hospitalizacion hospitalizacion : hospitalizaciones) {
             String fechaIngreso = (hospitalizacion.getFechaIngreso() != null) ? hospitalizacion.getFechaIngreso().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "—";
