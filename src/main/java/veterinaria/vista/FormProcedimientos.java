@@ -1058,24 +1058,15 @@ private void syncObservacionesPorEstado() {
         p.setOpaque(false);p.add(titulo);p.add(comp,"h 34!");return p;
     }
     private void mostrarFicha(Integer id) {
-        Procedimiento p=procedimientoControlador.buscarProcedimientoPorId(id);
-        if(p==null){JOptionPane.showMessageDialog(this,"No se encontró el procedimiento.");return;}
-        JPanel contenido=new JPanel(new MigLayout("insets 16,fillx,wrap 1,gapy 8","[grow,fill]"));
-        JLabel titulo=new JLabel("Procedimiento N.º "+id+" — "+p.getMascota().getNombre());EstiloHibrido.tituloPrincipal(titulo);contenido.add(titulo);
-        JPanel datos=tarjeta("Datos del procedimiento","[300,fill][300,fill]");
-        String[] nombres={"Paciente","Cliente","Fecha","Hora","Procedimiento","Motivo","Profesional","Anestesiólogo","Estado","Hospitalización","Usuario de gestión","Observaciones / cancelación"};
-        Object[] valores={p.getMascota().getNombre(),p.getCliente()==null?"":p.getCliente().getPersona()==null?p.getCliente().getRazonSocial():p.getCliente().getPersona().getNombre()+" "+p.getCliente().getPersona().getApellido(),
-                p.getFechaIngreso()==null?null:p.getFechaIngreso().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),p.getHora()==null?null:p.getHora().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),p.getProcedimiento(),p.getMotivo(),p.getUsuarioAtiende(),p.getAnestesiologo(),p.getEstado(),p.getHospitalizacion()==null?"Ambulatorio":"N.º "+p.getHospitalizacion().getIdHospitalizacion(),p.getUsuarioGestion(),p.getObservaciones()};
-        for(int i=0;i<nombres.length;i++){JTextArea t=new JTextArea(java.util.Objects.toString(valores[i],"—"));t.setEditable(false);t.setFocusable(false);t.setLineWrap(true);t.setWrapStyleWord(true);
-            JPanel celda=new JPanel(new MigLayout("insets 0,fillx,wrap 1","[grow,fill]"));celda.setOpaque(false);celda.add(new JLabel(nombres[i]));celda.add(t,"growx");datos.add(celda,i%2==1?"growx,wrap":"growx");}
-        JTabbedPane solapas=new JTabbedPane();solapas.addTab("Datos del procedimiento",datos);
-        var pasos=procedimientoControlador.listarTransiciones(id);
-        JTextArea evolucion=new JTextArea(12,48);evolucion.setEditable(false);evolucion.setLineWrap(true);evolucion.setWrapStyleWord(true);
-        evolucion.setText(pasos.isEmpty()?"No hay transiciones registradas con el nuevo circuito. Los datos anteriores se conservan sin inventar horarios.":pasos.stream().map(veterinaria.entidad.ProcedimientoTransicion::resumen).collect(java.util.stream.Collectors.joining("\n\n")));
-        evolucion.setCaretPosition(0);solapas.addTab("Evolución",new JScrollPane(evolucion));contenido.add(solapas,"growx");
-        JButton cerrar=new JButton("Cerrar");EstiloHibrido.botonesPrimarios(cerrar);EstiloHibrido.alturaAcciones(cerrar);contenido.add(cerrar,"alignx right,w 150!,h 34!");
-        JDialog dialogo=new JDialog(SwingUtilities.getWindowAncestor(this),"Registro de procedimiento",java.awt.Dialog.ModalityType.APPLICATION_MODAL);
-        dialogo.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);dialogo.setContentPane(contenido);cerrar.addActionListener(e->dialogo.dispose());dialogo.pack();EstiloHibrido.centrarDialogo(dialogo);dialogo.setVisible(true);
+        try {
+            Procedimiento p=procedimientoControlador.buscarProcedimientoPorId(id);
+            if(p==null){JOptionPane.showMessageDialog(this,"No se encontró el procedimiento.");return;}
+            var pasos=procedimientoControlador.listarTransiciones(id);
+            new veterinaria.vista.componentes.RegistroProcedimientoDialog(
+                SwingUtilities.getWindowAncestor(this),p,pasos).setVisible(true);
+        } catch(RuntimeException ex) {
+            JOptionPane.showMessageDialog(this,ex.getMessage(),"No se pudo consultar la ficha",JOptionPane.WARNING_MESSAGE);
+        }
     }
     private boolean agendaEditable() {
         return !modoEdicion || EstadoProcedimiento.PENDIENTE==EstadoProcedimiento.fromEtiqueta(procedimiento.getEstado());

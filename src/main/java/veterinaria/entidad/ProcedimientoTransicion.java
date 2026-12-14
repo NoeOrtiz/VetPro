@@ -26,6 +26,11 @@ public class ProcedimientoTransicion {
         this.procedimiento=p;this.estadoAnterior=anterior;this.estadoNuevo=nuevo;this.fechaHora=fecha;this.idUsuario=idUsuario;this.usuario=usuario;this.idProfesional=idProfesional;this.profesional=profesional;this.detalle=detalle;
     }
     public LocalDateTime getFechaHora(){return fechaHora;}
+    public String getEstadoAnterior(){return estadoAnterior;}
+    public String getEstadoNuevo(){return estadoNuevo;}
+    public String getUsuario(){return usuario;}
+    public String getProfesional(){return profesional;}
+    public String getDetalle(){return detalle;}
     public String resumen(){
         var antes=veterinaria.util.enums.EstadoProcedimiento.fromEtiqueta(estadoAnterior);
         var despues=veterinaria.util.enums.EstadoProcedimiento.fromEtiqueta(estadoNuevo);
