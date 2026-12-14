@@ -91,6 +91,8 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
             limpiarBusqueda = new JButton("Limpiar"), verFicha = new JButton("Ver ficha");
     private final JComboBox<String> filtroEstado = new JComboBox<>();
     private JPanel campoMotivo, campoAnestesia, campoCancelacion;
+    private final JButton btnAvanzarProcedimiento=new JButton("Registrar ingreso"), btnAltaProcedimiento=new JButton("Dar alta médica"),
+        btnCancelarProcedimiento=new JButton("Cancelar procedimiento"), btnImprimirFicha=new JButton("Imprimir ficha");
     private final java.util.Map<String,veterinaria.entidad.ProfesionalExterno> anestesiologosExternos=new java.util.LinkedHashMap<>();
     private final JTextField horarioVisible=new JTextField();
     private final JButton elegirHorario=new JButton("Elegir horario");
@@ -330,7 +332,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
         String seleccionado=null;
         var actual=modoEdicion && procedimiento!=null && historico!=null?procedimiento.getAnestesiologoExterno():null;
         for(var externo:new veterinaria.controlador.ProfesionalExternoControlador().listarAnestesiologos()) {
-            String texto=externo.getNombreCompleto()+" — Matr. "+externo.getMatricula()+" (#"+externo.getIdProfesionalExterno()+")";
+            String texto=veterinaria.servicio.TratamientoProfesionalService.nombreExterno(externo)+" — Matr. "+externo.getMatricula()+" (#"+externo.getIdProfesionalExterno()+")";
             anestesiologosExternos.put(texto,externo);model.addElement(texto);
             if(actual!=null && java.util.Objects.equals(actual.getIdProfesionalExterno(),externo.getIdProfesionalExterno())) seleccionado=texto;
         }
@@ -368,14 +370,14 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
             if (u.getPersona() != null) {
                 String a = u.getPersona().getApellido();
                 String n = u.getPersona().getNombre();
-                nombre = ((a != null ? a : "") + " " + (n != null ? n : "")).trim();
+                nombre = ((n != null ? n : "") + " " + (a != null ? a : "")).trim();
             }
         } catch (Exception ignore) {
         }
         if (nombre == null || nombre.trim().isEmpty()) {
             nombre = (u.getNombreUsuario() != null) ? u.getNombreUsuario() : (u.getIdUsuario() != null ? ("Veterinario #" + u.getIdUsuario()) : "Veterinario");
         }
-        return nombre;
+        return veterinaria.servicio.TratamientoProfesionalService.nombreInterno(u,nombre);
     }
 
     private void enPacienteSeleccionado() {
@@ -869,7 +871,41 @@ private void syncObservacionesPorEstado() {
         boolean seleccion=fila>=0;
         EstadoProcedimiento estado=seleccion?EstadoProcedimiento.fromEtiqueta(java.util.Objects.toString(tableProcedimientos.getModel().getValueAt(tableProcedimientos.convertRowIndexToModel(fila),9),"")):null;
         verFicha.setEnabled(seleccion && sesion!=null && sesion.puede("FormProcedimientos"));
-        btnEditar.setEnabled(seleccion && estado!=EstadoProcedimiento.DADO_DE_ALTA && estado!=EstadoProcedimiento.CANCELADO && sesion!=null && sesion.puede("FormProcedimientos.EDITAR"));
+        boolean activo=seleccion && estado!=null && estado!=EstadoProcedimiento.DADO_DE_ALTA && estado!=EstadoProcedimiento.CANCELADO;
+        boolean editar=activo && sesion!=null && sesion.puede("FormProcedimientos.EDITAR");
+        boolean clinico=editar && sesion.puedeOperacionClinica("FormProcedimientos.EDITAR");
+        btnEditar.setEnabled(editar);
+        boolean castracion=seleccion && esProcedimientoCastracion(java.util.Objects.toString(tableProcedimientos.getValueAt(fila,4),""));
+        EstadoProcedimiento siguiente=estado==EstadoProcedimiento.PENDIENTE?EstadoProcedimiento.EN_PREPARACION:
+            estado==EstadoProcedimiento.EN_PREPARACION&&castracion?EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO:
+            estado==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO&&castracion?EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA:null;
+        btnAvanzarProcedimiento.setText(estado==EstadoProcedimiento.EN_PREPARACION&&castracion?"Iniciar cirugía":estado==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO?"Finalizar cirugía":"Registrar ingreso");
+        btnAvanzarProcedimiento.setEnabled(clinico&&siguiente!=null);
+        btnAltaProcedimiento.setEnabled(clinico&&(estado==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA||(!castracion&&estado==EstadoProcedimiento.EN_PREPARACION)));
+        btnCancelarProcedimiento.setEnabled(clinico&&activo&&(estado==EstadoProcedimiento.PENDIENTE||estado==EstadoProcedimiento.EN_PREPARACION));
+        btnImprimirFicha.setEnabled(seleccion&&sesion!=null&&sesion.puede("FormProcedimientos.IMPRIMIR"));
+    }
+    private void avanzarSeleccionado(){
+        int f=obtenerFilaMarcadaView();if(f<0||!btnAvanzarProcedimiento.isEnabled())return;
+        var estado=EstadoProcedimiento.fromEtiqueta(java.util.Objects.toString(tableProcedimientos.getModel().getValueAt(tableProcedimientos.convertRowIndexToModel(f),9),""));
+        abrirAccion(estado==EstadoProcedimiento.PENDIENTE?EstadoProcedimiento.EN_PREPARACION:
+            estado==EstadoProcedimiento.EN_PREPARACION?EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO:EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA);
+    }
+    private void abrirAccion(EstadoProcedimiento destino){
+        if(sesion==null||!sesion.puedeOperacionClinica("FormProcedimientos.EDITAR"))return;
+        btnEditarActionPerformed(null);
+        if(!jpRegistrarProcedimientos.isVisible())return;
+        setEstadoSeleccionadoFromString(destino.getEtiqueta());
+        jcbEstado.setEnabled(false);
+        if(destino==EstadoProcedimiento.CANCELADO)jcbObservaciones.requestFocusInWindow();
+    }
+    private void imprimirSeleccionado(){
+        int fila=obtenerFilaMarcadaView();
+        if(fila<0||sesion==null||!sesion.puede("FormProcedimientos.IMPRIMIR"))return;
+        var p=procedimientoControlador.buscarProcedimientoPorId((Integer)tableProcedimientos.getValueAt(fila,1));
+        if(p==null)return;
+        var req=new veterinaria.reportes.core.ReporteRequest().put("procedimiento",p).put("usuario",Application.getNombreApellidoUsuarioLogeado());
+        veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,"Configurar ficha de procedimiento",veterinaria.reportes.core.ReporteTipo.PROCEDIMIENTO_REGISTRO,req);
     }
     private JPanel tarjeta(String titulo,String cols) {
         JPanel p=new JPanel(new MigLayout("insets 8 12 8 12,fillx,gapy 3,hidemode 3",cols));
@@ -946,7 +982,13 @@ private void syncObservacionesPorEstado() {
         EstiloHibrido.iconosBoton("limpiar_usuario.svg",btnLimpiar,limpiarBusqueda,quitarMascota);
         EstiloHibrido.iconosBoton("nuevo_usuario.svg",btnNuevo);
         EstiloHibrido.iconosBoton("editar_usuario.svg",btnEditar);
-        EstiloHibrido.iconosBoton("ver_recibo.svg",verFicha);
+        EstiloHibrido.estilizarAccionOperacion(verFicha,"ver_recibo.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnEditar,"editar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnAvanzarProcedimiento,"registrar_ingreso.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnAltaProcedimiento,"revisar_aprobacion.svg");
+        EstiloHibrido.botonesPeligro(btnCancelarProcedimiento);EstiloHibrido.iconosBoton("desactivar_usuario.svg",btnCancelarProcedimiento);
+        EstiloHibrido.estilizarAccionOperacion(btnImprimirFicha,"imprimir_recibo.svg");
+        EstiloHibrido.alturaAcciones(btnAvanzarProcedimiento,btnAltaProcedimiento,btnCancelarProcedimiento,btnImprimirFicha);
         EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGuardar);
         EstiloHibrido.iconosBoton("cancelar_usuario.svg",btnCancelar);
         EstiloHibrido.iconosBoton("buscar_primario.svg",buscarMascota);
@@ -965,7 +1007,14 @@ private void syncObservacionesPorEstado() {
         filtroEstado.setPrototypeDisplayValue("En recuperación");
         derecha.add(new JLabel("Estado:"));derecha.add(filtroEstado,"w 145!,h 34!");derecha.add(btnNuevo,"w 165!,h 34!");
         filtros.add(busqueda,BorderLayout.CENTER);filtros.add(derecha,BorderLayout.EAST);jpHeader.add(filtros);
-        JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 6","[grow][][]"));acciones.add(new JPanel(),"growx");acciones.add(verFicha,"h 34!");acciones.add(btnEditar,"h 34!");jpHeader.add(acciones);
+        JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 6","[grow][][][][][][]"));
+        acciones.add(new JPanel(),"growx");
+        for(JButton boton:new JButton[]{verFicha,btnEditar,btnAvanzarProcedimiento,btnAltaProcedimiento,btnCancelarProcedimiento,btnImprimirFicha})acciones.add(boton,"h 34!");
+        jpHeader.add(acciones);
+        btnAvanzarProcedimiento.addActionListener(e->avanzarSeleccionado());
+        btnAltaProcedimiento.addActionListener(e->{if(btnAltaProcedimiento.isEnabled())abrirAccion(EstadoProcedimiento.DADO_DE_ALTA);});
+        btnCancelarProcedimiento.addActionListener(e->{if(btnCancelarProcedimiento.isEnabled())abrirAccion(EstadoProcedimiento.CANCELADO);});
+        btnImprimirFicha.addActionListener(e->imprimirSeleccionado());
         filtroEstado.addActionListener(e->aplicarFiltroEstado());
         limpiarBusqueda.addActionListener(e->{txtBusqueda.setText("");paginas.limpiarSeleccion();actualizarAcciones();});
         verFicha.addActionListener(e->{int i=obtenerFilaMarcadaView();if(i>=0)mostrarFicha((Integer)tableProcedimientos.getValueAt(i,1));});
@@ -1625,7 +1674,7 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
         procedimiento.setUsuarioAtiende((String) jcbUsuarioAtiende.getSelectedItem());
         var externo=esCastracion?anestesiologosExternos.get(jcbAnestesiologo.getSelectedItem()):null;
         if(!esCastracion){procedimiento.setAnestesiologoExterno(null);procedimiento.setAnestesiologo(null);}
-        else if(externo!=null){procedimiento.setAnestesiologoExterno(externo);procedimiento.setAnestesiologo(externo.getNombreCompleto());}
+        else if(externo!=null){procedimiento.setAnestesiologoExterno(externo);procedimiento.setAnestesiologo(veterinaria.servicio.TratamientoProfesionalService.nombreExterno(externo));}
         // Si se cierra un registro legado, conservar el texto original y no inventar la asociación.
         EstadoProcedimiento estado = getEstadoSeleccionado();
         procedimiento.setEstado(estado != null ? estado.getEtiqueta() : null);
@@ -1658,53 +1707,39 @@ private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
         try {
             if (procedimiento.getIdProcedimiento() == null) {
                 procedimientoControlador.crearProcedimiento(procedimiento);
-                JOptionPane.showMessageDialog(this, "Procedimiento registrado con éxito.");
+                JOptionPane.showMessageDialog(this,"<html><b>Procedimiento registrado correctamente.</b><br>Los datos se guardaron en VetPRO.</html>","Registro confirmado",JOptionPane.INFORMATION_MESSAGE);
             } else {
                 procedimientoControlador.actualizarProcedimiento(procedimiento);
-                JOptionPane.showMessageDialog(this, "Procedimiento actualizada con éxito.");
+                JOptionPane.showMessageDialog(this,"<html><b>Procedimiento actualizado correctamente.</b><br>Los cambios quedaron registrados.</html>","Actualización confirmada",JOptionPane.INFORMATION_MESSAGE);
             }
+        } catch (veterinaria.persistencia.ProcedimientoDAO.ProcedimientoDuplicadoException e) {
+            String aviso="<html><div style='width:340px'><b>El paciente ya tiene una castración registrada.</b><br><br>"
+                +"<b>Paciente:</b> "+htmlSeguro(mascotaSeleccionada.getNombre())+"<br>"
+                +"<b>Procedimiento existente:</b><br>"+htmlSeguro(e.getDetalle())
+                +"<br><br>No se creó un nuevo registro. Volverás al listado para consultar o editar el procedimiento existente.</div></html>";
+            JOptionPane.showMessageDialog(this,aviso,"Procedimiento existente",JOptionPane.WARNING_MESSAGE);
+            volverAlListado();return;
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Procedimiento no guardado", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        jpBotones.setVisible(false);
-        cargarProcedimientosEnTabla();
-        btnNuevo.setEnabled(sesion!=null && sesion.puede("FormProcedimientos.NUEVO"));
-        btnEditar.setEnabled(sesion!=null && sesion.puede("FormProcedimientos.EDITAR"));
-        modoEdicion = false;
-        limpiarCamposFormulario();
-        aplicarModoFormulario();
-        jpRegistrarProcedimientos.setVisible(false);
-        jpHeader.setVisible(true);
-    } else {
-        JOptionPane.showMessageDialog(this, "Por favor, selecciona una mascota.");
+        volverAlListado();
     }
-    jpListaProcedimientos.setVisible(true);
-    actualizarAcciones();
     }//GEN-LAST:event_btnGuardarActionPerformed
 
     private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
-        modoEdicion = false;
-        limpiarCamposFormulario();
-        aplicarModoFormulario();
-        // Desmarcar el checkbox en la fila seleccionada
-        int filaSeleccionada = obtenerFilaMarcadaView();
-        if (filaSeleccionada == -1) {
-            filaSeleccionada = tableProcedimientos.getSelectedRow();
-        }
-        if (filaSeleccionada >= 0) {
-            // Asumiendo que la columna 0 tiene el checkbox
-            tableProcedimientos.setValueAt(false, filaSeleccionada, 0); // Desmarcar el checkbox
-            tableProcedimientos.clearSelection();
-        }
-        jpRegistrarProcedimientos.setVisible(false);
-        jpListaProcedimientos.setVisible(true);
-        btnNuevo.setEnabled(sesion!=null && sesion.puede("FormProcedimientos.NUEVO"));
-        actualizarAcciones();
-        jpHeader.setVisible(true);
-        jpBotones.setVisible(false);
+        volverAlListado();
     }//GEN-LAST:event_btnCancelarActionPerformed
 
+    private void volverAlListado(){
+        modoEdicion=false;procedimiento=new Procedimiento();
+        limpiarCamposFormulario();aplicarModoFormulario();
+        jpRegistrarProcedimientos.setVisible(false);jpBotones.setVisible(false);
+        jpHeader.setVisible(true);jpListaProcedimientos.setEnabled(true);jpListaProcedimientos.setVisible(true);
+        btnNuevo.setEnabled(sesion!=null&&sesion.puede("FormProcedimientos.NUEVO"));
+        cargarProcedimientosEnTabla();paginas.limpiarSeleccion();actualizarAcciones();
+        revalidate();repaint();SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
+    }
     private void btnLimpiarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarActionPerformed
         limpiarCamposFormulario();
         aplicarModoFormulario();

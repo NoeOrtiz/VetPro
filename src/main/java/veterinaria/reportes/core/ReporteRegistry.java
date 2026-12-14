@@ -26,6 +26,7 @@ public class ReporteRegistry {
         registrar(ReporteSelectorUtil.Formato.PDF, new CompraOrdenListadoPdfReporte());
         registrar(ReporteSelectorUtil.Formato.PDF, new LaboratorioInformePdfReporte());
         registrar(ReporteSelectorUtil.Formato.PDF, new HospitalizacionRegistroPdfReporte());
+        registrar(ReporteSelectorUtil.Formato.PDF, new ProcedimientoRegistroPdfReporte());
         registrar(ReporteSelectorUtil.Formato.PDF, new HistorialTurnosPdfReporte());
         registrar(ReporteSelectorUtil.Formato.PDF, new HistorialTurnosListadoPdfReporte());
         registrar(ReporteSelectorUtil.Formato.PDF, new UsuarioRegistroPdfReporte());

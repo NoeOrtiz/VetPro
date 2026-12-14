@@ -1492,8 +1492,8 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         EstiloHibrido.estilizarAccionOperacion(ingresoUrgente,"alerta_ingreso.svg");EstiloHibrido.alturaAcciones(ingresoUrgente);
         EstiloHibrido.iconosBoton("agendar_internacion.svg",btnAgendarHospitalizacion);
         EstiloHibrido.botonesSutiles(limpiarBusqueda);EstiloHibrido.iconosBoton("limpiar_usuario.svg",limpiarBusqueda);
-        EstiloHibrido.iconosBoton("editar_usuario.svg",btnEditarHospitalizacion);EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGuardar);
-        EstiloHibrido.estilizarAccionOperacion(btnRegistrarIngresoHospitalizacion,"registrar_ingreso.svg");EstiloHibrido.iconosBoton("revisar_aprobacion.svg",btnAltaPacienteHospitalizacion);EstiloHibrido.iconosBoton("desactivar_usuario.svg",btnCancelarHospitalizacion);EstiloHibrido.iconosBoton("cancelar_usuario.svg",btnCancelar);
+        EstiloHibrido.estilizarAccionOperacion(btnVerRegistro,"ver_recibo.svg");EstiloHibrido.estilizarAccionOperacion(btnEditarHospitalizacion,"editar_usuario.svg");EstiloHibrido.estilizarAccionOperacion(btnImprimirRegistro,"imprimir_recibo.svg");EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGuardar);
+        EstiloHibrido.estilizarAccionOperacion(btnRegistrarIngresoHospitalizacion,"registrar_ingreso.svg");EstiloHibrido.estilizarAccionOperacion(btnAltaPacienteHospitalizacion,"revisar_aprobacion.svg");EstiloHibrido.iconosBoton("desactivar_usuario.svg",btnCancelarHospitalizacion);EstiloHibrido.iconosBoton("cancelar_usuario.svg",btnCancelar);
         jpHeader.removeAll();jpHeader.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 8","[grow,fill]"));jpHeader.add(lbInternaciones);
         JPanel filtros=new JPanel(new MigLayout("insets 0,fillx","[][grow,fill][][][140:160,fill][][]"));
         filtros.add(new JLabel("Buscar paciente:"));filtros.add(txtBusqueda,"h 34!");filtros.add(limpiarBusqueda,"h 34!");filtros.add(new JLabel("Estado:"));filtros.add(jcbFiltroEstado,"h 34!");filtros.add(ingresoUrgente,"h 34!");filtros.add(btnAgendarHospitalizacion,"h 34!");jpHeader.add(filtros);

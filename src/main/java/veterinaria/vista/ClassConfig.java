@@ -25,6 +25,8 @@ public class ClassConfig extends JPanel {
 
     private final PanelConfigProfesionalesExternos panelProfesionalesExternos = new PanelConfigProfesionalesExternos();
 
+    private final PanelConfigTratamientosProfesionales panelTratamientos = new PanelConfigTratamientosProfesionales();
+
     public ClassConfig() {
         setLayout(new BorderLayout(0, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
@@ -45,6 +47,7 @@ public class ClassConfig extends JPanel {
         tabs.addTab("Historia Clínica", panelHistoriaClinica);
         tabs.addTab("Hospitalización", panelHospitalizacion);
         tabs.addTab("Profesionales externos", panelProfesionalesExternos);
+        tabs.addTab("Tratamientos profesionales", panelTratamientos);
 
         tabs.addChangeListener(e -> {
             cargarSolapaSeleccionada();
@@ -78,6 +81,9 @@ public class ClassConfig extends JPanel {
                 break;
             case 8:
                 panelProfesionalesExternos.cargar();
+                break;
+            case 9:
+                panelTratamientos.cargar();
                 break;
             default:
                 break;

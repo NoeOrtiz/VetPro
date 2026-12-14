@@ -116,6 +116,18 @@ public class ProcedimientoDAO {
         return buscado.equals(normalizarProfesional(n+" "+a)) || buscado.equals(normalizarProfesional(a+" "+n));
     }
 
+    public static final class ProcedimientoDuplicadoException extends IllegalArgumentException {
+        private final Integer idExistente;
+        private final String detalle;
+        public ProcedimientoDuplicadoException(Procedimiento existente) {
+            super("El paciente ya tiene una castración pendiente o en curso (N.º "+existente.getIdProcedimiento()+").");
+            idExistente=existente.getIdProcedimiento();
+            detalle="N.º "+idExistente+" | "+existente.getFechaIngreso().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                +" "+existente.getHora().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))+" | "+existente.getEstado()+" | "+existente.getUsuarioAtiende();
+        }
+        public Integer getIdExistente(){return idExistente;}
+        public String getDetalle(){return detalle;}
+    }
     private static Integer idAnestesia(Procedimiento p) {
         return p==null || p.getAnestesiologoExterno()==null?null:p.getAnestesiologoExterno().getIdProfesionalExterno();
     }
@@ -157,7 +169,7 @@ public class ProcedimientoDAO {
                 p.setAnestesiologoExterno(externo);
                 // Conservar la denominación existente si se trata de la misma intervención iniciada.
                 p.setAnestesiologo(anterior!=null && previo!=EstadoProcedimiento.PENDIENTE && !cambioAnestesia
-                    ?anterior.getAnestesiologo():externo.getNombreCompleto());
+                    ?anterior.getAnestesiologo():veterinaria.servicio.TratamientoProfesionalService.nombreExterno(externo));
             } else if(anterior!=null) {
                 p.setAnestesiologoExterno(anterior.getAnestesiologoExterno());
                 p.setAnestesiologo(anterior.getAnestesiologo());
@@ -182,7 +194,7 @@ public class ProcedimientoDAO {
         for(Procedimiento otro:otros) {
             if(Objects.equals(otro.getIdProcedimiento(),p.getIdProcedimiento())) continue;
             if(Objects.equals(otro.getMascota().getIdMascota(),p.getMascota().getIdMascota()))
-                throw new IllegalArgumentException("El paciente ya tiene una castración pendiente o en curso (N.º "+otro.getIdProcedimiento()+").");
+                throw new ProcedimientoDuplicadoException(otro);
             boolean mismoHorario=Objects.equals(otro.getFechaIngreso(),p.getFechaIngreso()) && otro.getHora()!=null && otro.getHora().withSecond(0).withNano(0).equals(p.getHora().withSecond(0).withNano(0));
             boolean mismoProfesional=Objects.equals(otro.getUsuarioAtiende(),p.getUsuarioAtiende())
                 || (idAnestesia(p)!=null && Objects.equals(idAnestesia(p),idAnestesia(otro)))
