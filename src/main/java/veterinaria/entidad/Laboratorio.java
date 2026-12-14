@@ -46,7 +46,9 @@ public class Laboratorio implements Serializable {
     @Column(name = "motivoExtraccion")
     private String motivoExtraccion;
 
-    @Column(name = "diagnostico")
+    // Un informe clínico puede superar los 255 caracteres de un VARCHAR por defecto.
+    @javax.persistence.Lob
+    @Column(name = "diagnostico", columnDefinition = "LONGTEXT")
     private String diagnostico;
 
     @Column(name = "tipoAnalisis")
