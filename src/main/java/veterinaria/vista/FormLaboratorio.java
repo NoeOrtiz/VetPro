@@ -2011,16 +2011,23 @@ public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEvent
         else if (estado == EstadoLaboratorio.EN_EXTRACCION && laboratorioService.esResponsable(lab)) destino = EstadoLaboratorio.PROCESADO;
         else return;
         Integer profesionalId=null;
+        String profesionalNombre = nombreCompletoUsuario(lab.getVeterinario());
+        if(destino==EstadoLaboratorio.EN_EXTRACCION && laboratorioService.esVeterinario()) {
+            profesionalNombre = nombreCompletoUsuario(veterinaria.util.SesionUsuario.getInstancia().getUsuario());
+        }
         if(destino==EstadoLaboratorio.EN_EXTRACCION && !laboratorioService.esVeterinario()) {
             var profesionales=new UsuarioDAO().obtenerUsuariosVeterinarios();
             if(profesionales.isEmpty()){JOptionPane.showMessageDialog(this,"No hay profesionales veterinarios activos.");return;}
             javax.swing.JComboBox<String> selector=new javax.swing.JComboBox<>(profesionales.stream().map(this::nombreCompletoUsuario).toArray(String[]::new));
             if(JOptionPane.showConfirmDialog(this,selector,"Veterinario responsable",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
-            profesionalId=profesionales.get(selector.getSelectedIndex()).getIdUsuario();
+            Usuario profesional = profesionales.get(selector.getSelectedIndex());
+            profesionalId=profesional.getIdUsuario();
+            profesionalNombre=nombreCompletoUsuario(profesional);
         }
+        String paciente = lab.getMascota() == null ? "" : lab.getMascota().getNombre();
         String mensaje = destino == EstadoLaboratorio.EN_EXTRACCION
-                ? "¿Iniciar la extracción con el profesional responsable?"
-                : "¿Confirmar que la muestra fue extraída?";
+                ? "¿Iniciar la extracción?\n\nPaciente: " + paciente + "\nVeterinario responsable: " + profesionalNombre
+                : "¿Confirmar que la muestra fue extraída?\n\nPaciente: " + paciente + "\nVeterinario responsable: " + profesionalNombre;
         if (JOptionPane.showConfirmDialog(this, mensaje, "Laboratorio", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
         try {
             if (!laboratorioService.avanzarEstado(lab.getIdLaboratorio(), estado, destino, profesionalId))
