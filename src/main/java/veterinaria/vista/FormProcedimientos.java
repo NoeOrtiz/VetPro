@@ -949,7 +949,8 @@ private void syncObservacionesPorEstado() {
         boolean cancelar=destino==EstadoProcedimiento.CANCELADO;
         boolean conNota=cancelar||destino==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA||destino==EstadoProcedimiento.DADO_DE_ALTA;
         String etiquetaNota=cancelar?"Motivo de cancelación: *":destino==EstadoProcedimiento.DADO_DE_ALTA?"Indicaciones médicas y cuidados: *":"Resultado de la intervención: *";
-        int max=cancelar?250:2000;
+        boolean finalizaCastracion=veterinaria.persistencia.ProcedimientoDAO.esFinalizacionCastracion(p.getProcedimiento(),esperado,destino);
+        int max=cancelar?250:finalizaCastracion?1900:2000;
         // Un encabezado, un resumen compacto y un pie fijo: sin filas de altura expansible.
         JPanel contenido=new JPanel(new BorderLayout(0,10));
         contenido.setBorder(BorderFactory.createEmptyBorder(12,16,12,16));
@@ -994,6 +995,14 @@ private void syncObservacionesPorEstado() {
             entrada.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
             agregarFilaAccion(cuerpo,5,entrada,3);
         }
+        JComboBox<String> resultadoCastracion=new JComboBox<>(new String[]{"Seleccione resultado","Sí, castración realizada","No, castración no realizada"});
+        if(finalizaCastracion){
+            resultadoCastracion.setPreferredSize(new Dimension(280,34));
+            agregarFilaAccion(cuerpo,6,new JLabel("¿Se realizó efectivamente la castración? *"),7);
+            agregarFilaAccion(cuerpo,7,resultadoCastracion,3);
+            JLabel info=new JLabel("Si seleccionás Sí, se actualizará la ficha de la mascota.");
+            info.setFont(info.getFont().deriveFont(11f));agregarFilaAccion(cuerpo,8,info,3);
+        }
         JPanel pie=new JPanel(new BorderLayout(0,8));pie.setOpaque(false);
         JLabel ayuda=new JLabel("Se registran fecha, hora y usuario. El turno se conserva.");
         ayuda.setFont(ayuda.getFont().deriveFont(11f));ayuda.setForeground(UIManager.getColor("Label.disabledForeground"));
@@ -1019,8 +1028,9 @@ private void syncObservacionesPorEstado() {
         dialogo.getRootPane().registerKeyboardAction(e->dialogo.dispose(),KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE,0),JComponent.WHEN_IN_FOCUSED_WINDOW);
         Runnable validar=()->{var elegido=(ProfesionalAccion)profesional.getSelectedItem();String texto=nota.getText().strip();
             contador.setText(texto.length()+" / "+max);
-            confirmar.setEnabled((cancelar||(elegido!=null&&elegido.id()!=null))&&(!conNota||(!texto.isEmpty()&&texto.length()<=max)));};
+            confirmar.setEnabled((cancelar||(elegido!=null&&elegido.id()!=null))&&(!conNota||(!texto.isEmpty()&&texto.length()<=max))&&(!finalizaCastracion||resultadoCastracion.getSelectedIndex()>0));};
         profesional.addActionListener(e->validar.run());
+        resultadoCastracion.addActionListener(e->validar.run());
         nota.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
             public void insertUpdate(javax.swing.event.DocumentEvent e){validar.run();}
             public void removeUpdate(javax.swing.event.DocumentEvent e){validar.run();}
@@ -1030,10 +1040,11 @@ private void syncObservacionesPorEstado() {
         confirmar.addActionListener(e->{
             var elegido=(ProfesionalAccion)profesional.getSelectedItem();
             try{
-                procedimientoControlador.cambiarEstado(id,esperado,destino,elegido==null?null:elegido.id(),conNota?nota.getText():null);
+                Boolean realizada=finalizaCastracion?(resultadoCastracion.getSelectedIndex()==0?null:resultadoCastracion.getSelectedIndex()==1):null;
+                procedimientoControlador.cambiarEstado(id,esperado,destino,elegido==null?null:elegido.id(),conNota?nota.getText():null,realizada);
             }catch(Exception ex){JOptionPane.showMessageDialog(dialogo,ex.getMessage(),"No se pudo completar la acción",JOptionPane.WARNING_MESSAGE);return;}
             dialogo.dispose();cargarProcedimientosEnTabla();paginas.limpiarSeleccion();actualizarAcciones();tableProcedimientos.repaint();
-            JOptionPane.showMessageDialog(this,"<html><b>Operación registrada correctamente.</b><br>Paciente: "+htmlSeguro(p.getMascota().getNombre())+"<br>Estado: "+htmlSeguro(destino.etiquetaBreve())+"</html>","Procedimiento actualizado",JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this,"<html><b>Operación registrada correctamente.</b><br>Paciente: "+htmlSeguro(p.getMascota().getNombre())+"<br>Estado: "+htmlSeguro(destino.etiquetaBreve())+(finalizaCastracion&&resultadoCastracion.getSelectedIndex()==1?"<br>Ficha de mascota: Castrado/a — Sí.":"")+"</html>","Procedimiento actualizado",JOptionPane.INFORMATION_MESSAGE);
         });
         validar.run();dialogo.pack();
         java.awt.Rectangle area=EstiloHibrido.areaUtilDialogo(dialogo);

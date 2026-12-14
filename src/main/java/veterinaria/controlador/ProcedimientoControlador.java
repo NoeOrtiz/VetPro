@@ -33,6 +33,9 @@ public class ProcedimientoControlador {
     public void cambiarEstado(Integer id,veterinaria.util.enums.EstadoProcedimiento esperado,veterinaria.util.enums.EstadoProcedimiento destino,Integer profesional,String nota){
         procedimientoDAO.cambiarEstado(id,esperado,destino,profesional,nota);
     }
+    public void cambiarEstado(Integer id,veterinaria.util.enums.EstadoProcedimiento esperado,veterinaria.util.enums.EstadoProcedimiento destino,Integer profesional,String nota,Boolean castracionRealizada){
+        procedimientoDAO.cambiarEstado(id,esperado,destino,profesional,nota,castracionRealizada);
+    }
     public java.util.List<veterinaria.entidad.ProcedimientoTransicion> listarTransiciones(Integer id){
         return procedimientoDAO.listarTransiciones(id);
     }

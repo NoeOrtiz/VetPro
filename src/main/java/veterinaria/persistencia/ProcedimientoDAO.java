@@ -88,6 +88,9 @@ public class ProcedimientoDAO {
             .setParameter("id",id).getResultList();
     }
     public void cambiarEstado(Integer id,EstadoProcedimiento esperado,EstadoProcedimiento destino,Integer idProfesional,String nota) {
+        cambiarEstado(id,esperado,destino,idProfesional,nota,null);
+    }
+    public void cambiarEstado(Integer id,EstadoProcedimiento esperado,EstadoProcedimiento destino,Integer idProfesional,String nota,Boolean castracionRealizada) {
         var sesion=SesionUsuario.getInstancia();
         if(sesion.getUsuario()==null || !sesion.puede("FormProcedimientos") || !sesion.puedeOperacionClinica("FormProcedimientos.EDITAR"))
             throw new SecurityException("No tiene autorización para esta operación clínica.");
@@ -105,6 +108,13 @@ public class ProcedimientoDAO {
             boolean quirurgico=anterior.esQuirurgico();
             if(actual!=esperado || actual==null || !actual.permiteTransicion(destino,quirurgico))
                 throw new IllegalArgumentException("El estado del procedimiento cambió o la acción no corresponde a su etapa actual. Actualice el listado.");
+            boolean finalizaCastracion=esFinalizacionCastracion(anterior.getProcedimiento(),actual,destino);
+            if(finalizaCastracion && castracionRealizada==null)
+                throw new IllegalArgumentException("Confirme si la castración se realizó efectivamente.");
+            if(!finalizaCastracion && castracionRealizada!=null)
+                throw new IllegalArgumentException("El resultado de castración solo corresponde al finalizar esa cirugía.");
+            if(finalizaCastracion && detalle.length()>1900)
+                throw new IllegalArgumentException("El resultado de castración admite hasta 1900 caracteres.");
             var actor=em.find(veterinaria.entidad.Usuario.class,sesion.getUsuario().getIdUsuario());
             if(actor==null || !actor.isActivo())throw new SecurityException("La sesión ya no está habilitada.");
             veterinaria.entidad.Usuario profesional=null;
@@ -126,6 +136,20 @@ public class ProcedimientoDAO {
             String antes=resumenAuditoria(anterior);
             gestionarReserva(em,siguiente,anterior);
             var guardado=em.merge(siguiente);
+            if(finalizaCastracion){
+                detalle=(Boolean.TRUE.equals(castracionRealizada)?"Castración realizada: Sí.":"Castración realizada: No. Ficha de mascota sin cambios.")+"\n"+detalle;
+                if(Boolean.TRUE.equals(castracionRealizada)){
+                    var mascota=em.find(veterinaria.entidad.Mascota.class,guardado.getMascota().getIdMascota(),javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+                    if(mascota==null)throw new IllegalArgumentException("No se encontró la mascota.");
+                    String valorAnterior=mascota.getCastrado();
+                    if(!"Sí".equals(valorAnterior)){
+                        mascota.setCastrado("Sí");
+                        veterinaria.servicio.AuditoriaService.registrarEnTransaccion(em,"UPDATE","Mascota",mascota.getIdMascota(),"Procedimientos",
+                            "Actualización automática de castración","Castrado: "+Objects.toString(valorAnterior,"Sin registrar"),
+                            "Castrado: Sí | Procedimiento N.º "+id+" | Veterinario: "+nombreProfesional(profesional));
+                    }
+                }
+            }
             LocalDateTime ahora=LocalDateTime.now();
             var evento=new veterinaria.entidad.ProcedimientoTransicion(guardado,actual.getEtiqueta(),destino.getEtiqueta(),ahora,actor.getIdUsuario(),actor.getNombreUsuario(),
                 profesional==null?null:profesional.getIdUsuario(),profesional==null?null:nombreProfesional(profesional),detalle.isEmpty()?null:detalle);
@@ -135,6 +159,11 @@ public class ProcedimientoDAO {
                 "Cambio de estado: "+actual.etiquetaBreve()+" → "+destino.etiquetaBreve(),antes,resumenAuditoria(guardado)+" | "+evento.resumen());
             em.getTransaction().commit();
         }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
+    }
+    public static boolean esFinalizacionCastracion(String tipo,EstadoProcedimiento actual,EstadoProcedimiento destino){
+        return "Castración".equalsIgnoreCase(Objects.toString(tipo,"").strip()) &&
+            actual==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO &&
+            destino==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA;
     }
     private static String nombreProfesional(veterinaria.entidad.Usuario u){
         String base=u.getPersona()==null?u.getNombreUsuario():u.getPersona().getNombre()+" "+u.getPersona().getApellido();
