@@ -14,6 +14,11 @@ import veterinaria.servicio.AutenticacionService;
 public class UsuarioDAO {
     private final AutenticacionService autenticacionService = new AutenticacionService();
 
+    // Los consumidores Swing reciben entidades separadas del EntityManager.
+    // Cargar rol y persona antes de cerrar la sesión (incluye condición profesional legacy).
+    private static final String USUARIO_CON_DATOS =
+            "SELECT u FROM Usuario u LEFT JOIN FETCH u.rol LEFT JOIN FETCH u.persona";
+
     public EntityManager getEntityManager() {
         return JPAUtil.getEntityManager();
     }
@@ -25,7 +30,8 @@ public class UsuarioDAO {
     public Usuario obtenerPorId(int idUsuario) {
         EntityManager em = getEntityManager();
         try {
-            return em.find(Usuario.class, idUsuario);
+            return em.createQuery(USUARIO_CON_DATOS + " WHERE u.idUsuario = :idUsuario", Usuario.class)
+                    .setParameter("idUsuario", idUsuario).getResultStream().findFirst().orElse(null);
         } finally {
             if (em != null) {
                 em.close();
@@ -36,7 +42,7 @@ public class UsuarioDAO {
     public List<Usuario> obtenerTodos() {
         EntityManager em = getEntityManager();
         try {
-            TypedQuery<Usuario> query = em.createQuery("SELECT u FROM Usuario u", Usuario.class);
+            TypedQuery<Usuario> query = em.createQuery(USUARIO_CON_DATOS, Usuario.class);
             return query.getResultList();
         } finally {
             if (em != null) {
@@ -71,7 +77,7 @@ public class UsuarioDAO {
     public Usuario buscarPorNombreUsuario(String nombreUsuario) {
         EntityManager em = getEntityManager();
         try {
-            TypedQuery<Usuario> query = em.createQuery("SELECT u FROM Usuario u WHERE u.nombreUsuario = :nombreUsuario", Usuario.class);
+            TypedQuery<Usuario> query = em.createQuery(USUARIO_CON_DATOS + " WHERE u.nombreUsuario = :nombreUsuario", Usuario.class);
             query.setParameter("nombreUsuario", nombreUsuario);
             return query.getResultStream().findFirst().orElse(null);
         } finally {
@@ -84,7 +90,7 @@ public class UsuarioDAO {
     public Usuario buscarPorEmail(String emailUsuario) {
         EntityManager em = getEntityManager();
         try {
-            TypedQuery<Usuario> query = em.createQuery("SELECT u FROM Usuario u WHERE u.email = :emailUsuario", Usuario.class);
+            TypedQuery<Usuario> query = em.createQuery(USUARIO_CON_DATOS + " WHERE u.email = :emailUsuario", Usuario.class);
             query.setParameter("emailUsuario", emailUsuario);
             return query.getResultStream().findFirst().orElse(null);
         } finally {
