@@ -89,6 +89,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     private final Map<Integer, TableCellRenderer> originalColumnRenderers = new HashMap<>();
     private SesionUsuario sesion = Application.getSesionUsuario();
     private PaginacionTablas paginas;
+    private final Map<Integer, Hospitalizacion> hospitalizacionesVisibles = new HashMap<>();
     private final JButton ingresoUrgente=new JButton("Ingreso urgente"), limpiarBusqueda=new JButton("Limpiar");
     private final JComboBox<String> modalidad=new JComboBox<>(new String[]{"Observación"});
     private final JTextField clienteVisible=new JTextField(), pacienteVisible=new JTextField();
@@ -802,7 +803,12 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         boolean p=Constantes.ESTADO_HOSPITALIZACION_PENDIENTE.equals(estado),i=Constantes.ESTADO_HOSPITALIZACION_INTERNADO.equals(estado);
         btnVerRegistro.setEnabled(permiso("VER"));btnImprimirRegistro.setEnabled(permiso("IMPRIMIR"));btnEditarHospitalizacion.setEnabled(p&&permiso("EDITAR"));
         boolean ingresoVigente=false;
-        if(p){ Hospitalizacion h=hospitalizacionControlador.buscarHospitalizacionPorId((Integer)tableHospitalizaciones.getModel().getValueAt(tableHospitalizaciones.convertRowIndexToModel(f),1)); ingresoVigente=HospitalizacionService.horarioDeIngresoAlcanzado(h); }
+        if(p){
+            // Usar los datos ya cargados para evitar consultas bloqueantes al seleccionar.
+            // El servicio vuelve a validar el ingreso contra MySQL al registrar la operación.
+            Hospitalizacion h=hospitalizacionesVisibles.get((Integer)tableHospitalizaciones.getModel().getValueAt(tableHospitalizaciones.convertRowIndexToModel(f),1));
+            ingresoVigente=HospitalizacionService.horarioDeIngresoAlcanzado(h);
+        }
         btnRegistrarIngresoHospitalizacion.setEnabled(p&&ingresoVigente&&hospitalizacionService.puedeRegistrarIngreso());
         String fechaProgramada=java.util.Objects.toString(tableHospitalizaciones.getModel().getValueAt(tableHospitalizaciones.convertRowIndexToModel(f),4),"");
         btnRegistrarIngresoHospitalizacion.setToolTipText(!p?"Seleccioná un ingreso pendiente":!hospitalizacionService.puedeRegistrarIngreso()?"No tenés permiso para registrar el ingreso":!ingresoVigente?"Disponible desde el "+fechaProgramada:null);
@@ -810,6 +816,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
     }
     private void initListeners(){
         jcbFiltroEstado.addActionListener(e->aplicarFiltros());
+        tableHospitalizaciones.putClientProperty("vetpro.seleccion.rapida", Boolean.TRUE);
         new ManejoTablas().asegurarSeleccionUnica(tableHospitalizaciones);
         GestorTablas.instalarSeleccion(tableHospitalizaciones,this::actualizarBotonesPorSeleccion);
         tableHospitalizaciones.getRowSorter().addRowSorterListener(e->SwingUtilities.invokeLater(this::actualizarBotonesPorSeleccion));
@@ -987,6 +994,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
         paginas.limpiarSeleccion();
         DefaultTableModel model=(DefaultTableModel)tableHospitalizaciones.getModel();
         model.setRowCount(0);
+        hospitalizacionesVisibles.clear();
         List<Hospitalizacion> hospitalizaciones = new java.util.ArrayList<>(
                 hospitalizacionControlador.obtenerTodasLasHospitalizacion());
         // Orden cronológico antes de paginar, usando fechas reales (no texto dd/MM/yyyy).
@@ -1028,6 +1036,7 @@ public class FormHospitalizaciones extends javax.swing.JPanel implements Histori
                 fechaAltaStr,
                 hospitalizacion.getEstado(),hospitalizacion.getModalidad(),hospitalizacion.estadoVisible()
             };
+            hospitalizacionesVisibles.put(hospitalizacion.getIdHospitalizacion(), hospitalizacion);
             model.addRow(fila);
         }
         aplicarFiltros();
