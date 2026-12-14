@@ -21,6 +21,17 @@ public class LaboratorioService {
     private final AgendaSlotDAO slotDAO = new AgendaSlotDAO();
     private final LaboratorioDAO laboratorioDAO = new LaboratorioDAO();
 
+    private static String resumenAuditoria(Laboratorio l) {
+        return "Estado: "+l.getEstado()+" | Extracción: "+l.getFechaExtraccion()+" "+l.getHoraExtraccion()
+                +" | Profesional ID: "+(l.getVeterinario()==null?"Sin asignar":l.getVeterinario().getIdUsuario())
+                +" | Estudio: "+l.getTipoAnalisis()+" | Motivo: "+l.getMotivoExtraccion();
+    }
+    private static void auditar(EntityManager em,String accion,Laboratorio l,String antes) {
+        em.flush();
+        AuditoriaService.registrarEnTransaccion(em,accion,"Laboratorio",l.getIdLaboratorio(),"LaboratorioService",
+                "Operación de laboratorio",antes,resumenAuditoria(l));
+    }
+
     private boolean autorizado(Laboratorio lab) {
         var s = SesionUsuario.getInstancia();
         return lab != null && s != null && s.getUsuario() != null && s.puede("FormLaboratorio") && s.puede("FormLaboratorio.GUARDAR");
@@ -77,6 +88,7 @@ public class LaboratorioService {
             AgendaLaboratorioService.bloquear(em);
             Laboratorio lab = em.find(Laboratorio.class, id, LockModeType.PESSIMISTIC_WRITE);
             if (!autorizado(lab) || EstadoLaboratorio.fromEtiqueta(lab.getEstado()) != esperado) return false;
+            String antes=resumenAuditoria(lab);
             if (destino == EstadoLaboratorio.EN_EXTRACCION) {
                 if (!puedeGestionarClinica() || lab.getFechaExtraccion() == null || lab.getFechaExtraccion().isAfter(LocalDate.now())) return false;
                 var sesion=SesionUsuario.getInstancia();
@@ -98,6 +110,7 @@ public class LaboratorioService {
             if (destino == EstadoLaboratorio.ENVIADO) lab.setFechaEnvio(LocalDate.now());
             if (destino == EstadoLaboratorio.RECIBIDO) lab.setFechaRecepcion(LocalDate.now());
             lab.setEstado(destino.getEtiqueta());
+            auditar(em,"CAMBIAR_ESTADO",lab,antes);
             em.getTransaction().commit();
             return true;
         } finally {
@@ -124,6 +137,7 @@ public class LaboratorioService {
             if (!autorizado(pedido) || (!alta && !programado(pedido))) return false;
             if (!alta && (!java.util.Objects.equals(pedido.getFechaExtraccion(), lab.getFechaExtraccion())
                     || !java.util.Objects.equals(pedido.getHoraExtraccion(), lab.getHoraExtraccion()))) return false;
+            String antes=alta?null:resumenAuditoria(pedido);
             boolean cambio = alta || !java.util.Objects.equals(pedido.getFechaExtraccion(), dia)
                     || !java.util.Objects.equals(pedido.getHoraExtraccion(), hora);
             if (cambio && !AgendaLaboratorioService.disponible(em, dia, hora, pedido.getIdLaboratorio())) return false;
@@ -137,6 +151,7 @@ public class LaboratorioService {
             pedido.setMotivoExtraccion(lab.getMotivoExtraccion());
             pedido.setTipoAnalisis(lab.getTipoAnalisis());
             if (alta) em.persist(pedido);
+            auditar(em,alta?"CREATE":"UPDATE",pedido,antes);
             em.getTransaction().commit();
             return true;
         } finally {
@@ -167,8 +182,10 @@ public class LaboratorioService {
                 managed.setSlot(null);
             }
 
+            String antes=resumenAuditoria(managed);
             managed.setEstado(EstadoLaboratorio.CANCELADO.getEtiqueta());
             em.merge(managed);
+            auditar(em,"CANCELAR",managed,antes);
             em.getTransaction().commit();
             return true;
         } catch (Exception e) {
@@ -192,6 +209,7 @@ public class LaboratorioService {
                 return false;
             }
 
+            String antes=resumenAuditoria(managed);
             if (informeFinal != null) {
                 managed.setDiagnostico(informeFinal);
             }
@@ -210,7 +228,7 @@ public class LaboratorioService {
             em.merge(managed);
 
             registrarHistoriaEventoLaboratorioSiCorresponde(em, managed);
-
+            auditar(em,"COMPLETAR_INFORME",managed,antes);
             em.getTransaction().commit();
             return true;
         } catch (Exception e) {

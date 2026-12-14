@@ -24,6 +24,17 @@ public class HospitalizacionService {
     private final AgendaSlotDAO slotDAO = new AgendaSlotDAO();
     private final HospitalizacionDAO hospitalizacionDAO = new HospitalizacionDAO();
 
+    private static String resumenAuditoria(Hospitalizacion h) {
+        return "Estado: "+h.getEstado()+" | Ingreso: "+h.getFechaIngreso()+" "+h.getHora()
+                +" | Alta: "+h.getFechaAlta()+" | Profesional ID: "+(h.getVeterinario()==null?"Sin asignar":h.getVeterinario().getIdUsuario())
+                +" | Modalidad: "+h.getModalidad()+" | Motivo: "+h.getMotivo();
+    }
+    private static void auditar(EntityManager em,String accion,Hospitalizacion h,String antes) {
+        em.flush();
+        AuditoriaService.registrarEnTransaccion(em,accion,"Hospitalizacion",h.getIdHospitalizacion(),"HospitalizacionService",
+                "Operación de hospitalización",antes,resumenAuditoria(h));
+    }
+
     private boolean permiso(String accion) {
         var s=SesionUsuario.getInstancia();
         return s!=null && s.getUsuario()!=null && s.puede("FormHospitalizaciones") && s.puede("FormHospitalizaciones."+accion);
@@ -93,7 +104,7 @@ public class HospitalizacionService {
             h.setMascota(m);h.setCliente(m.getCliente());h.setUsuarioGestion(actor);h.setVeterinario(profesional);
             h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
             h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());h.setSlot(null);
-            em.persist(h);em.getTransaction().commit();return true;
+            em.persist(h);auditar(em,"INGRESO_URGENTE",h,null);em.getTransaction().commit();return true;
         } finally {if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
 
@@ -134,6 +145,7 @@ public class HospitalizacionService {
             h.setEstado(EstadoHospitalizacion.PENDIENTE.getEtiqueta());
 
             em.persist(h);
+            auditar(em,"CREATE",h,null);
             em.getTransaction().commit();
             return true;
         } catch (Exception e) {
@@ -158,6 +170,7 @@ public class HospitalizacionService {
                 return false;
             }
 
+            String antes=resumenAuditoria(managed);
             boolean cambio = managed.getSlot() == null || !idNuevoSlot.equals(managed.getSlot().getIdSlot());
             if (cambio && managed.getSlot() != null) {
                 AgendaSlot old = slotDAO.findByIdForUpdate(em, managed.getSlot().getIdSlot());
@@ -196,6 +209,7 @@ public class HospitalizacionService {
             if (h.getUsuarioGestion() != null) managed.setUsuarioGestion(h.getUsuarioGestion());
 
             em.merge(managed);
+            auditar(em,"UPDATE",managed,antes);
             em.getTransaction().commit();
             return true;
         } catch (Exception e) {
@@ -224,7 +238,7 @@ public class HospitalizacionService {
                 if(s==null || s.getEstadoSlot()!=AgendaSlot.EstadoSlot.RESERVADO)return false;
                 s.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);h.setSlot(null);
             }
-            h.setEstado(EstadoHospitalizacion.CANCELADO.getEtiqueta());em.getTransaction().commit();return true;
+            String antes=resumenAuditoria(h);h.setEstado(EstadoHospitalizacion.CANCELADO.getEtiqueta());auditar(em,"CANCELAR",h,antes);em.getTransaction().commit();return true;
         }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
 
@@ -247,8 +261,9 @@ public class HospitalizacionService {
             }
             var actor=em.getReference(Usuario.class,idUsuarioGestion);
             Usuario profesional=profesionalIngreso(em,h.getVeterinario());if(profesional==null)return false;
+            String antes=resumenAuditoria(h);
             h.setVeterinario(profesional);h.setUsuarioGestion(actor);h.setFechaIngreso(java.time.LocalDate.now());h.setHora(java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
-            h.setDiagnostico(diagnostico);h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());em.getTransaction().commit();return true;
+            h.setDiagnostico(diagnostico);h.setEstado(EstadoHospitalizacion.INTERNADO.getEtiqueta());auditar(em,"REGISTRAR_INGRESO",h,antes);em.getTransaction().commit();return true;
         }finally{if(em.getTransaction().isActive())em.getTransaction().rollback();em.close();}
     }
 public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fechaHoraAlta, String tratamiento, Integer idUsuarioGestion) {
@@ -285,6 +300,7 @@ public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fech
             em.getTransaction().rollback();
             return false;
         }
+        String antes=resumenAuditoria(managed);
         managed.setFechaAlta(fechaHoraAlta);
         managed.setTratamiento(tratamiento);
         managed.setEstado(EstadoHospitalizacion.ALTA.getEtiqueta());
@@ -308,6 +324,7 @@ public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fech
         registrarHistoriaEventoHospitalizacionSiCorresponde(em, managed, procedimientos);
 
         em.merge(managed);
+        auditar(em,"ALTA_MEDICA",managed,antes);
         em.getTransaction().commit();
         return true;
     } catch (Exception e) {

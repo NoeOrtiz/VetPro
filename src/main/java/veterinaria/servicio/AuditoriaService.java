@@ -16,6 +16,19 @@ public class AuditoriaService {
 
     private final AuditoriaDAO auditoriaDAO = new AuditoriaDAO();
 
+    /** Registro de negocio dentro de la misma transacción. */
+    public static void registrarEnTransaccion(javax.persistence.EntityManager em, String accion,
+            String entidad, Integer id, String modulo, String descripcion, String antes, String despues) {
+        Usuario actor=SesionUsuario.getInstancia().getUsuario();
+        if(actor==null || actor.getIdUsuario()==null) throw new SecurityException("La operación requiere un usuario autenticado.");
+        Auditoria a=new Auditoria();
+        a.setUsuario(em.getReference(Usuario.class,actor.getIdUsuario()));
+        a.setFechaHora(LocalDateTime.now());a.setAccion(accion);a.setEntidad(entidad);
+        a.setEntidadId(id==null?null:id.longValue());a.setModulo(modulo);a.setDescripcion(descripcion);
+        a.setResultado(RESULT_OK);a.setDatosAntes(antes);a.setDatosDespues(despues);
+        em.persist(a);
+    }
+
     public void registrar(String accion, String entidad, Long entidadId, String modulo,
             String descripcion, String resultado,
             String datosAntes, String datosDespues, String errorDetalle) {
