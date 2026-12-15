@@ -23,6 +23,7 @@ public final class JsonUtil {
                         kv("email", u.getEmail()) + "," +
                         kv("rol", (u.getRol() != null ? u.getRol().getNombreRol() : null)) + "," +
                         kv("profesionalVeterinario", u.isProfesionalVeterinario()) + "," +
+                        kv("fotoPerfil", u.getRutaImagenPerfil() != null && !u.getRutaImagenPerfil().isBlank()) + "," +
                         kv("persona", personaMini(u.getPersona())) +
                         "}";
             }
