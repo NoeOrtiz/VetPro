@@ -58,6 +58,15 @@ public class CompraProveedor implements Serializable {
     @OneToMany(mappedBy = "compra", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CompraProveedorPago> pagos = new ArrayList<>();
 
+    // Una factura puede documentar varias recepciones completas o parciales.
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "compra_proveedor_recepcion",
+            joinColumns = @JoinColumn(name = "idCompraProveedor"),
+            inverseJoinColumns = @JoinColumn(name = "idCompraRecepcion"))
+    private java.util.Set<CompraRecepcion> recepciones = new java.util.LinkedHashSet<>();
+
+    public java.util.Set<CompraRecepcion> getRecepciones() { return recepciones; }
+
     public Long getIdCompraProveedor() {
         return idCompraProveedor;
     }
