@@ -93,7 +93,7 @@ public class HistorialTurnosListadoPdfReporte extends AbstractPdfReporte {
         pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[0], pdf.getY(), "N°");
         pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[1], pdf.getY(), "FECHA");
         pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[2], pdf.getY(), "PACIENTE");
-        pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[3], pdf.getY(), "VETERINARIO");
+        pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[3], pdf.getY(), "ATENDIDO POR");
         pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[4], pdf.getY(), "PRECIO");
         pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[5], pdf.getY(), "ESTADO");
         pdf.down(10f);

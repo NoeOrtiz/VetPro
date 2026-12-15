@@ -41,7 +41,9 @@ import veterinaria.entidad.util.ProveedorItem;
 import veterinaria.util.PermisoUI;
 import veterinaria.vista.application.Application;
 
-public class FormOrdenesCompra extends javax.swing.JPanel {
+public class FormOrdenesCompra extends javax.swing.JPanel implements veterinaria.util.ui.ConfiguracionEditable {
+    @Override public boolean confirmarSalidaBorrador(){return !(modoEdicion && jpRegistrarPedidos.isShowing())||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
 
     // ===== Dependencias (patrón existente del proyecto) =====
     private final CompraOrdenControlador ordenCtrl = new CompraOrdenControlador();

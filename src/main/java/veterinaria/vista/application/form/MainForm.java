@@ -515,6 +515,10 @@ public class MainForm extends JLayeredPane {
     private JPanel panelBody;
     private Component formularioActual;
     private Component salidaConfirmadaEnMenu;
+    public boolean transicionContextualProveedor(Component destino){
+        return (formularioActual instanceof FormOrdenesCompra && destino instanceof FormProveedores proveedor && proveedor.altaDesdeOrdenActiva())
+            || (formularioActual instanceof FormProveedores && destino instanceof FormOrdenesCompra);
+    }
     public boolean confirmarSalidaActual(){
         return formularioActual==salidaConfirmadaEnMenu || !(formularioActual instanceof veterinaria.util.ui.ConfiguracionEditable editable) || editable.confirmarSalidaBorrador();
     }

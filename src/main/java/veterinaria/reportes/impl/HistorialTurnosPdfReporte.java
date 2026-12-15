@@ -129,7 +129,7 @@ pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[1], pdf.getY(), "FECHA TURNO")
 pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[2], pdf.getY(), "PACIENTE");
 pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[3], pdf.getY(), "CLIENTE");
 pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[4], pdf.getY(), "TIPO");
-pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[5], pdf.getY(), "VETERINARIO");
+pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[5], pdf.getY(), "ATENDIDO POR");
 pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[6], pdf.getY(), "PRECIO");
 pdf.text(PDType1Font.HELVETICA_BOLD, fontSize, cx[7], pdf.getY(), "ESTADO");
 if (mostrarMotivo) {

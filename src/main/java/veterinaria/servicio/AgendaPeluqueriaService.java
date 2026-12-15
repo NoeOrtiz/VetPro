@@ -73,6 +73,7 @@ public final class AgendaPeluqueriaService {
             var tipo=em.find(TipoCitaPeluqueria.class,datos.getTipoCitaPeluqueria().getId());
             if(tipo==null)throw new IllegalArgumentException("El tipo de cita no existe.");
             boolean mismoTipo=!nuevo&&p.getTipoCitaPeluqueria()!=null&&Objects.equals(p.getTipoCitaPeluqueria().getId(),tipo.getId());
+            if(!mismoTipo&&!tipo.isActivo())throw new IllegalArgumentException("El tipo de cita está desactivado.");
             String antes=nuevo?null:p.getFecha()+" "+p.getHora()+" | "+p.getTipoDeCita();
             if(!nuevo&&p.getSlot()!=null){var slot=em.find(AgendaSlot.class,p.getSlot().getIdSlot(),LockModeType.PESSIMISTIC_WRITE);if(slot!=null)slot.setEstadoSlot(AgendaSlot.EstadoSlot.LIBRE);}
             p.setSlot(null);p.setVeterinario(null);p.setMascota(mascota);p.setFecha(elegido.getFecha());p.setHora(elegido.getHoraInicio());p.setHoraFinServicio(elegido.getHoraFin());

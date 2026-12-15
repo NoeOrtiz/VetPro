@@ -63,7 +63,7 @@ public class Application extends javax.swing.JFrame {
             @Override
             public void windowClosing(WindowEvent e) {
                 if(getContentPane()==mainForm&&mainForm!=null&&!mainForm.confirmarSalidaActual())return;
-                JPAUtil.close();dispose();
+                JPAUtil.close();dispose();System.exit(0);
             }
         });
         //setSize(new Dimension(1366, 768));
@@ -122,7 +122,7 @@ public class Application extends javax.swing.JFrame {
             app.setContentPane(app.mainForm);
             SwingUtilities.updateComponentTreeUI(app.mainForm);
         }
-        if(!app.mainForm.confirmarSalidaActual())return;
+        if(!app.mainForm.transicionContextualProveedor(component)&&!app.mainForm.confirmarSalidaActual())return;
         component.applyComponentOrientation(app.getComponentOrientation());
 
         // Auditoría centralizada de ACCESO a formularios (post-login)

@@ -284,7 +284,7 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
 
             },
             new String [] {
-                "Seleccionar", "Nº Turno", "Fecha Turno", "Paciente", "Cliente", "Tipo de Cita", "Veterinario", "Precio", "Estado", "Motivo", "Fecha Evento"
+                "Seleccionar", "Nº Turno", "Fecha Turno", "Paciente", "Cliente", "Tipo de Cita", "Atendido por", "Precio", "Estado", "Motivo", "Fecha Evento"
             }
         ) {
             Class[] types = new Class [] {
@@ -535,39 +535,11 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
     }
 
     private void configurarComboVeterinario() {
-        try {
-            DefaultComboBoxModel<Object> model = new DefaultComboBoxModel<>();
-            model.addElement("Seleccionar un Veterinario");
-            model.addElement("Todos");
-
-            List<Usuario> vets = usuarioDAO.obtenerUsuariosVeterinarios();
-            if (vets != null) {
-                for (Usuario u : vets) {
-                    if (u == null) {
-                        continue;
-                    }
-                    Integer id = u.getIdUsuario();
-                    String nombre = "";
-                    try {
-                        if (u.getPersona() != null) {
-                            String a = u.getPersona().getApellido();
-                            String n = u.getPersona().getNombre();
-                            nombre = ((a != null ? a : "") + " " + (n != null ? n : "")).trim();
-                        }
-                    } catch (Exception ignore) {
-                    }
-                    if (nombre == null || nombre.trim().isEmpty()) {
-                        nombre = (u.getNombreUsuario() != null) ? u.getNombreUsuario() : ("Veterinario #" + id);
-                    }
-                    model.addElement(new VeterinarioItem(id, nombre));
-                }
-            }
-
-            jcbVeterinario.setModel(model);
-            jcbVeterinario.setSelectedIndex(0);
-        } catch (Exception e) {
-            // si falla, dejamos el modelo del .form
-        }
+        jckbPorVeterinario.setText("Por responsable");lbFiltrarPorVeterinario.setText("Filtrar por responsable:");lbVeterinarioAsignado.setText("Atendido por:");
+        DefaultComboBoxModel<Object> model=new DefaultComboBoxModel<>();
+        model.addElement("Seleccionar responsable");model.addElement("Todos");
+        operarTurno.obtenerTodosLosTurnosSinFiltro().stream().map(Peluqueria::getUsuarioAtiende).filter(n->n!=null&&!n.isBlank()).distinct().sorted(String.CASE_INSENSITIVE_ORDER).forEach(model::addElement);
+        jcbVeterinario.setModel(model);jcbVeterinario.setSelectedIndex(0);
     }
 
     private void wireFiltrosUI() {
@@ -825,50 +797,11 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
     }
 
     private void aplicarFiltroVeterinario() {
-        List<Peluqueria> base = obtenerBaseHistorial();
-
-        Object selObj = jcbVeterinario.getSelectedItem();
-        if (selObj == null) {
-            cargarTurnosEnTabla(tableTurnos, base);
-            ultimoListado = (base != null) ? base : new ArrayList<>();
-            return;
-        }
-
-        if (selObj instanceof String) {
-            String sel = ((String) selObj).trim();
-            if (sel.equalsIgnoreCase("Seleccionar un Veterinario")) {
-                cargarTurnosEnTabla(tableTurnos, base);
-                ultimoListado = (base != null) ? base : new ArrayList<>();
-                return;
-            }
-            if (sel.equalsIgnoreCase("Todos")) {
-                List<Peluqueria> all = operarTurno.obtenerTodosLosTurnos();
-                cargarTurnosEnTabla(tableTurnos, all);
-                ultimoListado = (all != null) ? all : new ArrayList<>();
-                return;
-            }
-            cargarTurnosEnTabla(tableTurnos, base);
-            ultimoListado = (base != null) ? base : new ArrayList<>();
-            return;
-        }
-
-        if (selObj instanceof VeterinarioItem) {
-            Integer idVet = ((VeterinarioItem) selObj).getIdUsuario();
-            List<Peluqueria> filtrados = new ArrayList<>();
-            if (base != null && idVet != null) {
-                for (Peluqueria t : base) {
-                    if (t != null && t.getVeterinario() != null && idVet.equals(t.getVeterinario().getIdUsuario())) {
-                        filtrados.add(t);
-                    }
-                }
-            }
-            cargarTurnosEnTabla(tableTurnos, filtrados);
-            ultimoListado = filtrados;
-            return;
-        }
-
-        cargarTurnosEnTabla(tableTurnos, base);
-        ultimoListado = (base != null) ? base : new ArrayList<>();
+        List<Peluqueria> base=obtenerBaseHistorial();
+        String nombre=java.util.Objects.toString(jcbVeterinario.getSelectedItem(),"Seleccionar responsable");
+        List<Peluqueria> filtrados=base==null?new ArrayList<>():base.stream()
+            .filter(t->nombre.equals("Todos")||nombre.equals("Seleccionar responsable")||nombre.equalsIgnoreCase(t.getUsuarioAtiende())).toList();
+        cargarTurnosEnTabla(tableTurnos,filtrados);ultimoListado=filtrados;
     }
 
     private List<Peluqueria> obtenerBaseHistorial() {
@@ -940,9 +873,9 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
                 break;
             }
             case POR_VETERINARIO: {
-                sb.append("Modo: Por veterinario").append("\n");
+                sb.append("Modo: Por responsable").append("\n");
                 Object o = jcbVeterinario.getSelectedItem();
-                sb.append("Veterinario: ").append(o != null ? String.valueOf(o) : "-");
+                sb.append("Responsable: ").append(o != null ? String.valueOf(o) : "-");
                 break;
             }
             case POR_ESTADO:
@@ -1095,22 +1028,9 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
 
             String tipoCita = (turno.getTipoDeCita() != null) ? String.valueOf(turno.getTipoDeCita()) : "";
 
-            String veterinario = "";
-            try {
-                if (turno.getVeterinario() != null) {
-                    if (turno.getVeterinario().getPersona() != null) {
-                        String a = turno.getVeterinario().getPersona().getApellido();
-                        String n = turno.getVeterinario().getPersona().getNombre();
-                        veterinario = ((a != null ? a : "") + " " + (n != null ? n : "")).trim();
-                    }
-                    if (veterinario == null || veterinario.trim().isEmpty()) {
-                        veterinario = turno.getVeterinario().getNombreUsuario();
-                    }
-                }
-            } catch (Exception ignore) {
-            }
-
-            String precio = (turno.getPresupuesto() != null) ? String.valueOf(turno.getPresupuesto()) : "";
+            String veterinario=turno.getUsuarioAtiende();
+            String precio=turno.getPrecioCerrado()==null?java.util.Objects.toString(turno.getPresupuesto(),""):
+                "$ "+new java.text.DecimalFormat("#,##0.00",java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("es-AR"))).format(turno.getPrecioCerrado());
 
             String estado = (turno.getEstado() != null) ? String.valueOf(turno.getEstado()) : "";
 

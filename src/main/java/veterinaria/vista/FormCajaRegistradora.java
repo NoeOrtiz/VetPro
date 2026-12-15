@@ -83,7 +83,9 @@ import veterinaria.util.Constantes;
 
 import veterinaria.servicio.MoraCuentaCorrienteService;
 
-public class FormCajaRegistradora extends javax.swing.JPanel {
+public class FormCajaRegistradora extends javax.swing.JPanel implements veterinaria.util.ui.ConfiguracionEditable {
+    @Override public boolean confirmarSalidaBorrador(){return !((jpRegistrarVentas.isShowing()&&(tableVentas.getRowCount()>0||tableFormaDePago.getRowCount()>0))||jpRegistrarCobros.isShowing()||jpRegistrarCompras.isShowing()||jpAperturaCaja.isShowing()||jpCierreCaja.isShowing())||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
     private SesionUsuario sesion = Application.getSesionUsuario();
     private final ManejoTablas operarTabla = new ManejoTablas();
     private final CajaMovimientoControlador operarCaja = new CajaMovimientoControlador();

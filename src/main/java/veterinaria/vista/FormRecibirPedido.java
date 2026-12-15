@@ -24,7 +24,9 @@ import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.pdf.ReporteEjecutor;
 
-public class FormRecibirPedido extends JPanel {
+public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.ConfiguracionEditable {
+    @Override public boolean confirmarSalidaBorrador(){return !(ordenSeleccionada!=null&&(hayCantidad()||!remitoBorrador.isBlank()||!facturaBorrador.isBlank()))||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
     private final CompraOrdenControlador ordenCtrl = new CompraOrdenControlador();
     private final CompraRecepcionControlador recepCtrl = new CompraRecepcionControlador();
     private final NumberFormat moneda = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-AR"));
