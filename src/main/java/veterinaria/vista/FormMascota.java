@@ -1108,6 +1108,9 @@ public class FormMascota extends javax.swing.JPanel implements veterinaria.util.
         paciente.add(campoEditor(lbRaza, txtRaza));
         paciente.add(campoEditor(lbSexo, jcbSexo));
         jDateFechaNacimiento.setDateFormatString("dd/MM/yyyy");
+        jDateFechaNacimiento.setMaxSelectableDate(new java.util.Date());
+        veterinaria.util.ui.DateChooserThemeSupport.calendarioVet(jDateFechaNacimiento);
+        veterinaria.util.ui.DateChooserThemeSupport.aplicar(jDateFechaNacimiento);
         paciente.add(campoEditor(lbFechaNacimiento, jDateFechaNacimiento));
         JPanel castracion = new JPanel(new MigLayout("insets 0, gapx 8", "[][]"));
         castracion.setOpaque(false);
@@ -1129,7 +1132,7 @@ public class FormMascota extends javax.swing.JPanel implements veterinaria.util.
         JTextField dueñoVisible = new JTextField();
         dueñoVisible.setEditable(false);
         dueñoVisible.putClientProperty("JTextField.placeholderText", "Seleccionar dueño");
-        JButton buscar = new JButton("Buscar");
+        JButton buscar = new JButton("Buscar dueño");
         JButton quitarDueño = new JButton("Quitar selección");
         EstiloHibrido.botonesPrimarios(buscar);
         EstiloHibrido.botonesSecundarios(quitarDueño);
@@ -1186,46 +1189,26 @@ public class FormMascota extends javax.swing.JPanel implements veterinaria.util.
 
     private void buscarDueñoEditor() {
         if (!jcbDueño.isEnabled()) return;
-        JTextField filtro = new JTextField();
-        javax.swing.DefaultListModel<ClienteItem> resultados = new javax.swing.DefaultListModel<>();
-        javax.swing.JList<ClienteItem> clientes = new javax.swing.JList<>(resultados);
-        clientes.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        clientes.setVisibleRowCount(8);
-        Runnable filtrar = () -> {
-            String texto = filtro.getText().strip().toLowerCase(java.util.Locale.ROOT);
-            resultados.clear();
-            for (int indice = 1; indice < jcbDueño.getItemCount(); indice++) {
-                ClienteItem cliente = jcbDueño.getItemAt(indice);
-                if (cliente.toString().toLowerCase(java.util.Locale.ROOT).contains(texto)) {
-                    resultados.addElement(cliente);
-                }
+        Cliente elegido = veterinaria.util.ui.BusquedaClienteTurno.elegir(
+                this, "", operandoCliente::buscarClientesActivos);
+        if (elegido == null || elegido.getIdCliente() == null || !elegido.isActivo()) return;
+        Integer id = elegido.getIdCliente();
+        cacheClientesPorId.put(id, elegido);
+        for (int indice = 1; indice < jcbDueño.getItemCount(); indice++) {
+            ClienteItem item = jcbDueño.getItemAt(indice);
+            if (java.util.Objects.equals(id, item.getIdCliente())) {
+                jcbDueño.setSelectedIndex(indice);
+                return;
             }
-            if (!resultados.isEmpty()) clientes.setSelectedIndex(0);
-        };
-        filtro.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            @Override public void insertUpdate(javax.swing.event.DocumentEvent evento) { filtrar.run(); }
-            @Override public void removeUpdate(javax.swing.event.DocumentEvent evento) { filtrar.run(); }
-            @Override public void changedUpdate(javax.swing.event.DocumentEvent evento) { filtrar.run(); }
-        });
-        filtrar.run();
-        JPanel panel = new JPanel(new MigLayout("insets 0, fillx, wrap 1", "[320:380,grow,fill]"));
-        JLabel etiqueta = new JLabel("Buscar por nombre o apellido");
-        etiqueta.setLabelFor(filtro);
-        panel.add(etiqueta);
-        panel.add(filtro);
-        panel.add(new javax.swing.JScrollPane(clientes));
-        filtro.addAncestorListener(new javax.swing.event.AncestorListener() {
-            @Override public void ancestorAdded(javax.swing.event.AncestorEvent evento) {
-                SwingUtilities.invokeLater(filtro::requestFocusInWindow);
-            }
-            @Override public void ancestorRemoved(javax.swing.event.AncestorEvent evento) {}
-            @Override public void ancestorMoved(javax.swing.event.AncestorEvent evento) {}
-        });
-        int opcion = JOptionPane.showConfirmDialog(this, panel, "Buscar dueño",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (opcion == JOptionPane.OK_OPTION && clientes.getSelectedValue() != null) {
-            jcbDueño.setSelectedItem(clientes.getSelectedValue());
         }
+        // El selector consulta los clientes actuales, incluidos los creados
+        // después de abrir el formulario. Mantener el vínculo por identificador.
+        String nombre = elegido.getPersona() == null ? "" :
+                (java.util.Objects.toString(elegido.getPersona().getApellido(), "") + " "
+                + java.util.Objects.toString(elegido.getPersona().getNombre(), "")).trim();
+        ClienteItem item = new ClienteItem(id, nombre.isBlank() ? "Cliente " + id : nombre);
+        jcbDueño.addItem(item);
+        jcbDueño.setSelectedItem(item);
     }
 
     private void actualizarBotonImprimir() {
