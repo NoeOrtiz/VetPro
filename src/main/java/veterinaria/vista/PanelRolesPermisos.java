@@ -138,7 +138,7 @@ public class PanelRolesPermisos extends JPanel {
         JPanel content = new JPanel(new BorderLayout(8, 8));
         content.add(buildCenter(), BorderLayout.CENTER);
         content.add(buildBottom(), BorderLayout.SOUTH);
-        add(content, BorderLayout.NORTH);
+        add(content, BorderLayout.CENTER);
 
         wireEvents();
         cargarCombos();
@@ -146,8 +146,7 @@ public class PanelRolesPermisos extends JPanel {
         // Estado inicial
         actualizarEstadoAcciones();
 
-        // Filtro de tabla (busca por Nombre/Descripción/Tipo)
-        ManejoTablas.aplicarFiltroYResaltado(tablePermisos, txtBuscar, Arrays.asList(1, 2, 3));
+        // La búsqueda y las páginas conservan todas las filas del modelo para guardar permisos.
 
         // RBAC
         PermisoUI.aplicar(this);
@@ -173,9 +172,23 @@ public class PanelRolesPermisos extends JPanel {
         panel.add(buildTopFilters(), BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(tablePermisos);
         scroll.setPreferredSize(new Dimension(800, 330));
-        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setWheelScrollingEnabled(false);
         JPanel tableArea = new JPanel(new BorderLayout());
-        tableArea.add(scroll, BorderLayout.NORTH);
+        tableArea.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
+        tablePermisos.setRowHeight(28);
+        tablePermisos.setFillsViewportHeight(true);
+        tablePermisos.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tablePermisos.getTableHeader().setReorderingAllowed(false);
+        tablePermisos.putClientProperty("terminateEditOnFocusLost",Boolean.TRUE);
+        veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(tablePermisos,txtBuscar,10,1,2,3);
+        paginas.activarBusquedaPorPrefijo();
+        paginas.activarTamanoAdaptable();
+        tableArea.add(paginas.getControles(),BorderLayout.SOUTH);
+        txtBuscar.putClientProperty("JTextField.placeholderText","Buscar permiso");
+        txtBuscar.setLayout(new BorderLayout());
+        txtBuscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
         panel.add(tableArea, BorderLayout.CENTER);
         return panel;
     }
@@ -209,7 +222,7 @@ public class PanelRolesPermisos extends JPanel {
         p.add(new JLabel("Buscar:"), c);
 
         c.gridx = 1; c.gridy = 1; c.gridwidth = 4; c.weightx = 1;
-        txtBuscar.setPreferredSize(new Dimension(240, 26));
+        txtBuscar.setPreferredSize(new Dimension(240, 34));
         p.add(txtBuscar, c);
 
         c.gridwidth = 1;
@@ -361,6 +374,7 @@ public class PanelRolesPermisos extends JPanel {
     }
 
     private void guardarCambios() {
+        if(tablePermisos.isEditing() && !tablePermisos.getCellEditor().stopCellEditing()) return;
         int idRol = getIdRolSeleccionado();
         if (idRol <= 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un rol.", "Permisos", JOptionPane.WARNING_MESSAGE);
