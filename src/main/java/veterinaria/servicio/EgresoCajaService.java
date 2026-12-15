@@ -27,11 +27,14 @@ public final class EgresoCajaService {
     }
 
     public record Datos(BigDecimal monto, String concepto, Integer proveedorId,
-            String comprobante, LocalDate fecha, String observacion, Categoria categoria,
+            String comprobante, LocalDate fecha, String observacion, CatalogoGastosService.Categoria categoria,
             Integer metodoPagoId) {
         // Compatibilidad con llamadas anteriores: efectivo y categoría Otros.
         public Datos(BigDecimal monto,String concepto,Integer proveedorId,String comprobante,LocalDate fecha,String observacion){
-            this(monto,concepto,proveedorId,comprobante,fecha,observacion,Categoria.OTROS,null);
+            this(monto,concepto,proveedorId,comprobante,fecha,observacion,CatalogoGastosService.inicial("OTROS"),null);
+        }
+        public Datos(BigDecimal monto,String concepto,Integer proveedorId,String comprobante,LocalDate fecha,String observacion,Categoria categoria,Integer metodoPagoId){
+            this(monto,concepto,proveedorId,comprobante,fecha,observacion,categoria==null?null:CatalogoGastosService.inicial(categoria.name()),metodoPagoId);
         }
         public Datos {
             if (monto == null || monto.signum() <= 0) throw new IllegalArgumentException("Ingresá un importe mayor a cero.");
@@ -47,7 +50,7 @@ public final class EgresoCajaService {
 
         public String descripcion(String proveedor) {
             StringBuilder texto = new StringBuilder("Gasto / egreso: ").append(concepto)
-                    .append(" | Categoría: ").append(categoria);
+                    .append(" | Categoría: ").append(categoria.nombre()).append(" [ID ").append(categoria.codigo()).append("]");
             if (proveedorId != null) texto.append(" | Proveedor: ").append(proveedor).append(" (ID ").append(proveedorId).append(")");
             if (!comprobante.isBlank()) texto.append(" | Comprobante: ").append(comprobante);
             if (fecha != null) texto.append(" | Fecha: ").append(fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
@@ -102,6 +105,7 @@ public final class EgresoCajaService {
                     throw new IllegalStateException("La operación ya fue utilizada para otro egreso.");
                 return previo.getIdMovimiento();
             }
+            CatalogoGastosService.validarActiva(em,datos.categoria());
             if (sesion.getEstado() != CajaSesion.Estado.ABIERTA) throw new IllegalStateException("La caja se cerró. Volvé al menú y abrí una nueva operación.");
             if (proveedor!=null && !"activo".equalsIgnoreCase(Objects.toString(proveedor.getEstado(), "").strip()))
                 throw new IllegalStateException("El proveedor está inactivo.");
