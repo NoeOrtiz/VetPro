@@ -135,7 +135,7 @@ public class ClassConfig extends JPanel {
                 super.paintComponent(graphics);
             }
         };
-        b.setLayout(new BorderLayout(10,0));
+        b.setLayout(new GridBagLayout());
         b.setContentAreaFilled(false); b.setOpaque(false); b.setRolloverEnabled(true);
         b.setFocusPainted(false); b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.setToolTipText(nombre+" — "+descripcion);
@@ -146,12 +146,16 @@ public class ClassConfig extends JPanel {
         FlatSVGIcon.ColorFilter filtro=new FlatSVGIcon.ColorFilter();
         filtro.add(Color.decode("#969696"),VERDE,VERDE);svg.setColorFilter(filtro);
         JLabel icono=new JLabel(svg,SwingConstants.CENTER);
-        icono.setPreferredSize(new Dimension(42,42)); b.add(icono,BorderLayout.WEST);
-        JPanel textos=new JPanel(new GridLayout(2,1,0,3));textos.setOpaque(false);
-        JLabel etiqueta=new JLabel("<html>"+nombre+"</html>");
+        JLabel etiqueta=new JLabel("<html><div align='center'>"+nombre+"</div></html>",SwingConstants.CENTER);
         etiqueta.setFont(etiqueta.getFont().deriveFont(Font.BOLD,16f));
-        JLabel detalle=new JLabel("<html>"+descripcion+"</html>");
-        textos.add(etiqueta);textos.add(detalle);b.add(textos,BorderLayout.CENTER);
+        JLabel detalle=new JLabel("<html><div align='center'>"+descripcion+"</div></html>",SwingConstants.CENTER);
+        // Tres filas centradas: título, icono y descripción, sin alterar el tamaño de la card.
+        GridBagConstraints c=new GridBagConstraints();
+        c.gridx=0; c.weightx=1; c.weighty=1;
+        c.fill=GridBagConstraints.HORIZONTAL; c.anchor=GridBagConstraints.CENTER;
+        c.gridy=0; b.add(etiqueta,c);
+        c.gridy=1; b.add(icono,c);
+        c.gridy=2; b.add(detalle,c);
         Insets margen=new Insets(10,12,10,12);
         Runnable estilo=() -> {
             boolean hover=b.getModel().isRollover()||b.isFocusOwner();
