@@ -54,7 +54,11 @@ import veterinaria.persistencia.UsuarioDAO;
 import veterinaria.entidad.Usuario;
 import javax.swing.DefaultComboBoxModel;
 
-public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEventoAbrible {
+public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEventoAbrible, veterinaria.util.ui.ConfiguracionEditable {
+    private final veterinaria.util.ui.ProteccionBorrador proteccionBorrador=new veterinaria.util.ui.ProteccionBorrador();
+    @Override public void iniciarSeguimientoBorrador(){proteccionBorrador.observar(jpRegistrarProcedimientos);}
+    @Override public boolean confirmarSalidaBorrador(){return !proteccionBorrador.hayCambios()||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
 
     private List<Map.Entry<Integer, String>> listaVisitaMascota = new ArrayList<>();
     private List<Map.Entry<Integer, Cliente>> listaClienteMascota = new ArrayList<>();

@@ -49,7 +49,11 @@ import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.vista.componentes.InformeLaboratorioDialog;
 import veterinaria.vista.componentes.WhatsAppMensajeDialog;
 
-public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEventoAbrible {
+public class FormLaboratorio extends javax.swing.JPanel implements HistoriaEventoAbrible, veterinaria.util.ui.ConfiguracionEditable {
+    private final veterinaria.util.ui.ProteccionBorrador proteccionBorrador=new veterinaria.util.ui.ProteccionBorrador();
+    @Override public void iniciarSeguimientoBorrador(){proteccionBorrador.observar(jpRegistrarExtracciones,jpaRecibirMuestra);}
+    @Override public boolean confirmarSalidaBorrador(){return !proteccionBorrador.hayCambios()||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
 
     private static final List<Integer> COLUMNAS_BUSQUEDA_TABLA = Arrays.asList(1, 2, 3);
     private ClienteMascotaSelector clienteMascotaSelector;

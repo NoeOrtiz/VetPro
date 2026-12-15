@@ -432,7 +432,8 @@ public class MainForm extends JLayeredPane {
 
     public void showForm(Component component) {
         formularioActual = component;
-        panelBody.removeAll(); // Limpiar el contenido anterior
+        panelBody.removeAll();
+        if(component instanceof veterinaria.util.ui.ConfiguracionEditable editable)editable.iniciarSeguimientoBorrador(); // Limpiar el contenido anterior
         TableLayoutSupport.prepare(component);
 
         // Estos formularios gestionan su propio desplazamiento interno.

@@ -28,7 +28,11 @@ import veterinaria.util.PermisoUI;
 import veterinaria.util.enums.EstadoCliente;
 import veterinaria.vista.table.TableGradientCell;
 
-public class FormCliente extends javax.swing.JPanel {
+public class FormCliente extends javax.swing.JPanel implements veterinaria.util.ui.ConfiguracionEditable {
+    private final veterinaria.util.ui.ProteccionBorrador proteccionBorrador=new veterinaria.util.ui.ProteccionBorrador();
+    @Override public void iniciarSeguimientoBorrador(){proteccionBorrador.observar(jpDatosPersonales);}
+    @Override public boolean confirmarSalidaBorrador(){return !proteccionBorrador.hayCambios()||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
 
     private SesionUsuario sesion = Application.getSesionUsuario();
     private ClienteControlador clienteControlador = new ClienteControlador();

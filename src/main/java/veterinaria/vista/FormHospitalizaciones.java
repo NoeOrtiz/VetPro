@@ -68,7 +68,11 @@ import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.vista.componentes.RegistroHospitalizacionDialog;
 import veterinaria.util.enums.EstadoHospitalizacion;
 
-public class FormHospitalizaciones extends javax.swing.JPanel implements HistoriaEventoAbrible {
+public class FormHospitalizaciones extends javax.swing.JPanel implements HistoriaEventoAbrible, veterinaria.util.ui.ConfiguracionEditable {
+    private final veterinaria.util.ui.ProteccionBorrador proteccionBorrador=new veterinaria.util.ui.ProteccionBorrador();
+    @Override public void iniciarSeguimientoBorrador(){proteccionBorrador.observar(jpAgendarHospitalizacion,jpRegistrarIngresos,jpAltaPaciente);}
+    @Override public boolean confirmarSalidaBorrador(){return !proteccionBorrador.hayCambios()||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
 
     private final ClienteControlador clienteControlador = new ClienteControlador();
     private ClienteMascotaSelector clienteMascotaSelector;

@@ -37,7 +37,11 @@ import veterinaria.vista.application.Application;
 import veterinaria.util.Validaciones;
 import veterinaria.util.PermisoUI;
 
-public class FormProveedores extends javax.swing.JPanel {
+public class FormProveedores extends javax.swing.JPanel implements veterinaria.util.ui.ConfiguracionEditable {
+    private final veterinaria.util.ui.ProteccionBorrador proteccionBorrador=new veterinaria.util.ui.ProteccionBorrador();
+    @Override public void iniciarSeguimientoBorrador(){proteccionBorrador.observar(jpDatosPersonales,jpDatosProveedor);}
+    @Override public boolean confirmarSalidaBorrador(){return !proteccionBorrador.hayCambios()||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
 
     private final ProveedorControlador operandoProveedor = new ProveedorControlador();
     private final PersonaDAO personaDAO = new PersonaDAO();

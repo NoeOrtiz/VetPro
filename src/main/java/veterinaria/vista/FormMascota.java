@@ -37,7 +37,11 @@ import veterinaria.reportes.core.ReporteService;
 import veterinaria.reportes.core.ReporteTipo;
 import veterinaria.reportes.pdf.ReporteSelectorUtil;
 
-public class FormMascota extends javax.swing.JPanel {
+public class FormMascota extends javax.swing.JPanel implements veterinaria.util.ui.ConfiguracionEditable {
+    private final veterinaria.util.ui.ProteccionBorrador proteccionBorrador=new veterinaria.util.ui.ProteccionBorrador();
+    @Override public void iniciarSeguimientoBorrador(){proteccionBorrador.observar(panelDatos);}
+    @Override public boolean confirmarSalidaBorrador(){return !proteccionBorrador.hayCambios()||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
 
     private veterinaria.util.PaginacionTablas paginacionMascotas;
     private final javax.swing.JPanel panelPaginacionMascotas =

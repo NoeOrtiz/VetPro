@@ -36,7 +36,11 @@ import veterinaria.util.PermisoUI;
 
 import veterinaria.servicio.MoraCuentaCorrienteService;
 
-public class FormGestionCuentasCorrientes extends javax.swing.JPanel {
+public class FormGestionCuentasCorrientes extends javax.swing.JPanel implements veterinaria.util.ui.ConfiguracionEditable {
+    private final veterinaria.util.ui.ProteccionBorrador proteccionBorrador=new veterinaria.util.ui.ProteccionBorrador();
+    @Override public void iniciarSeguimientoBorrador(){proteccionBorrador.observar(jpDatosCuentaCorriente);}
+    @Override public boolean confirmarSalidaBorrador(){return !proteccionBorrador.hayCambios()||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
     private SesionUsuario sesion = Application.getSesionUsuario();
 
     private final ClienteControlador operarClientes = new ClienteControlador();

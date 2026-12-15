@@ -34,7 +34,11 @@ import veterinaria.util.PermisoUI;
 import veterinaria.util.ui.HistoriaEventoAbrible;
 import veterinaria.vista.application.Application;
 
-public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAbrible {
+public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAbrible, veterinaria.util.ui.ConfiguracionEditable {
+    private final veterinaria.util.ui.ProteccionBorrador proteccionBorrador=new veterinaria.util.ui.ProteccionBorrador();
+    @Override public void iniciarSeguimientoBorrador(){proteccionBorrador.observar(jpDatos);}
+    @Override public boolean confirmarSalidaBorrador(){return !proteccionBorrador.hayCambios()||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+
 
     private Mascota mascotaSeleccionada;
     private final javax.swing.JTextField txtPaciente = new javax.swing.JTextField();
