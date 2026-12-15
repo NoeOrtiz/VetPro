@@ -815,7 +815,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             @Override public java.awt.Component getTableCellRendererComponent(JTable t, Object v,
                     boolean sel, boolean foco, int fila, int col) {
                 super.getTableCellRendererComponent(t,v,sel,foco,fila,col);
-                setHorizontalAlignment(SwingConstants.RIGHT);
+                setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
                 if(v instanceof Number n) setText(MoneyUtil.formatPesos(new BigDecimal(n.toString())));
                 return this;
             }
