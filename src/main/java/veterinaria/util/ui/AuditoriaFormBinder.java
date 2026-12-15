@@ -128,10 +128,7 @@ public class AuditoriaFormBinder {
         Date hoy = new Date();
         jDateHasta.setDate(hoy);
 
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        cal.setTime(hoy);
-        cal.add(java.util.Calendar.DAY_OF_MONTH, -7);
-        jDateDesde.setDate(cal.getTime());
+        jDateDesde.setDate(hoy);
 
         btnVer.setEnabled(false);
         btnImprimir.setEnabled(false);
@@ -323,7 +320,7 @@ public class AuditoriaFormBinder {
         }
 
         DefaultTableModel model = (DefaultTableModel) tableAuditoria.getModel();
-        model.setRowCount(0);
+        java.util.Vector<java.util.Vector> filas = new java.util.Vector<>();
 
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
@@ -335,7 +332,7 @@ public class AuditoriaFormBinder {
             }
             String user = AuditoriaTextos.usuario(a);
 
-            model.addRow(new Object[]{
+            filas.add(new java.util.Vector<>(java.util.Arrays.asList(new Object[]{
                 Boolean.FALSE,
                 fecha,
                 user,
@@ -344,9 +341,14 @@ public class AuditoriaFormBinder {
                 AuditoriaTextos.modulo(a.getModulo()),
                 AuditoriaTextos.descripcion(a.getDescripcion()),
                 AuditoriaTextos.resultado(a.getResultado())
-            });
+            })));
         }
 
+        // Reemplazar filas en bloque sin recrear columnas ni renderizadores.
+        java.util.Vector datos = model.getDataVector();
+        datos.clear();
+        datos.addAll(filas);
+        model.fireTableDataChanged();
         paginacion.actualizar();
         cantidad.setText(cache.size() + (cache.size()==1 ? " evento encontrado" : " eventos encontrados"));
         actualizarBotones();
@@ -356,10 +358,7 @@ public class AuditoriaFormBinder {
         Date hoy = new Date();
         jDateHasta.setDate(hoy);
 
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        cal.setTime(hoy);
-        cal.add(java.util.Calendar.DAY_OF_MONTH, -7);
-        jDateDesde.setDate(cal.getTime());
+        jDateDesde.setDate(hoy);
 
         if (jcbUsuario.getItemCount() > 0) {
             jcbUsuario.setSelectedIndex(0);
