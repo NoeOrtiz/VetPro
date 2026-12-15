@@ -60,6 +60,35 @@ public final class AgendaPeluqueriaService {
             res.sort(Comparator.comparing(AgendaSlot::getHoraInicio));return res;
         }finally{em.close();}
     }
+    /** Una mascota no puede tener dos turnos pendientes o confirmados el mismo día. */
+    public void validarTurnoActivo(Integer idMascota,String nombre,LocalDate dia,Integer excluir){
+        var em=JPAUtil.getEntityManager();
+        try{validarTurnoActivo(em,idMascota,nombre,dia,excluir,false);}
+        finally{em.close();}
+    }
+    private static void validarTurnoActivo(EntityManager em,Integer idMascota,String nombre,
+            LocalDate dia,Integer excluir,boolean bloquear){
+        if(idMascota==null||dia==null)throw new IllegalArgumentException("Complete paciente y fecha.");
+        String jpql="SELECT p FROM Peluqueria p WHERE p.mascota.idMascota=:mascota AND p.fecha=:dia "
+                +"AND p.estado IN :estados"+(excluir==null?"":" AND p.idTurno<>:excluir")+" ORDER BY p.hora, p.idTurno";
+        var consulta=em.createQuery(jpql,Peluqueria.class)
+                .setParameter("mascota",idMascota).setParameter("dia",dia)
+                .setParameter("estados",List.of(EstadoPeluqueriaEnum.PENDIENTE,EstadoPeluqueriaEnum.CONFIRMADO));
+        if(excluir!=null)consulta.setParameter("excluir",excluir);
+        if(bloquear)consulta.setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        var existentes=consulta.setMaxResults(1).getResultList();
+        if(existentes.isEmpty())return;
+        var existente=existentes.get(0);
+        var formato=java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+        String horario=existente.getHora()==null?"Sin horario":existente.getHora().format(formato);
+        LocalTime hasta=existente.getHoraFinServicio();
+        if(hasta!=null)horario+=" - "+hasta.format(formato);
+        String paciente=nombre==null||nombre.isBlank()?"La mascota":nombre;
+        throw new IllegalArgumentException(paciente+" ya tiene un turno activo de peluquería el "
+                +dia.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                +" a las "+horario+" ("+existente.getEstado().getLabel()+", turno N.º "+existente.getIdTurno()+").\n"
+                +"Editá o cancelá el turno existente antes de reservar otro para ese día.");
+    }
     public boolean guardar(Peluqueria datos,AgendaSlot horario){
         var sesion=SesionUsuario.getInstancia();boolean nuevo=datos.getIdTurno()==null;
         if(sesion.getUsuario()==null||!sesion.puede("FormTurnosPeluqueria.GUARDAR")||!sesion.puede("FormTurnosPeluqueria."+(nuevo?"NUEVO":"EDITAR")))throw new SecurityException("No tiene permiso para guardar turnos.");
@@ -74,6 +103,8 @@ public final class AgendaPeluqueriaService {
             if(elegido==null||(!mismoHorario&&!libre(turnos(em,horario.getFecha()),elegido,dur,datos.getIdTurno())))throw new IllegalArgumentException("El horario ya no está disponible. Elegí otro.");
             var mascota=em.find(Mascota.class,datos.getMascota().getIdMascota(),LockModeType.PESSIMISTIC_WRITE);
             if(mascota==null||!mascota.isActivo())throw new IllegalArgumentException("La mascota no está activa.");
+            // Se ejecuta bajo el mutex de agenda y antes de modificar o insertar el turno.
+            validarTurnoActivo(em,mascota.getIdMascota(),mascota.getNombre(),elegido.getFecha(),datos.getIdTurno(),true);
             var tipo=em.find(TipoCitaPeluqueria.class,datos.getTipoCitaPeluqueria().getId());
             if(tipo==null)throw new IllegalArgumentException("El tipo de cita no existe.");
             boolean mismoTipo=!nuevo&&p.getTipoCitaPeluqueria()!=null&&Objects.equals(p.getTipoCitaPeluqueria().getId(),tipo.getId());
