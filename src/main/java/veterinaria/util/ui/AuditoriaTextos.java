@@ -153,6 +153,76 @@ public final class AuditoriaTextos {
         }
         return "Sin usuario autenticado";
     }
+    /** Presentación de los snapshots de JsonUtil sin alterar lo almacenado. */
+    public static String datosLegibles(String datos) {
+        if (datos == null || datos.isBlank()) return "—";
+        if (!datos.stripLeading().startsWith("{")) return descripcion(datos);
+        try {
+            java.util.List<String> campos = new java.util.ArrayList<>();
+            java.io.StreamTokenizer tokens = new java.io.StreamTokenizer(new java.io.StringReader(datos));
+            tokens.resetSyntax();
+            tokens.whitespaceChars(0, 32);
+            tokens.wordChars('a', 'z');
+            tokens.wordChars('A', 'Z');
+            tokens.wordChars('0', '9');
+            tokens.wordChars('-', '-');
+            tokens.wordChars('+', '+');
+            tokens.wordChars('.', '.');
+            tokens.quoteChar('"');
+            if (tokens.nextToken() != '{') return datos;
+            leerCampos(tokens, campos, 0);
+            if (tokens.nextToken() != java.io.StreamTokenizer.TT_EOF) return datos;
+            return campos.isEmpty() ? "Sin datos registrados" : String.join("\n", campos);
+        } catch (java.io.IOException | IllegalArgumentException ex) {
+            return datos;
+        }
+    }
+    private static void leerCampos(java.io.StreamTokenizer t, java.util.List<String> campos, int nivel)
+            throws java.io.IOException {
+        if (nivel > 20) throw new IllegalArgumentException("Datos anidados");
+        int token = t.nextToken();
+        if (token == '}') return;
+        while (true) {
+            if (token != '"') throw new IllegalArgumentException("Campo no reconocido");
+            String clave = t.sval;
+            if (t.nextToken() != ':') throw new IllegalArgumentException("Campo incompleto");
+            int tipo = t.nextToken();
+            if (tipo == '{') {
+                leerCampos(t, campos, nivel + 1);
+            } else if (tipo == '"' || tipo == java.io.StreamTokenizer.TT_WORD) {
+                String valor = t.sval;
+                boolean literal = tipo == java.io.StreamTokenizer.TT_WORD;
+                String etiqueta = switch (clave) {
+                    case "idUsuario" -> "Código de usuario";
+                    case "nombreUsuario" -> "Usuario";
+                    case "email" -> "Correo electrónico";
+                    case "rol", "nombreRol" -> "Rol";
+                    case "profesionalVeterinario" -> "Profesional veterinario";
+                    case "fotoPerfil" -> "Foto de perfil";
+                    case "activo" -> "Estado";
+                    case "idPersona" -> "Código de persona";
+                    case "idCliente" -> "Código de cliente";
+                    case "idRubro" -> "Código de rubro";
+                    case "idRol" -> "Código de rol";
+                    case "razonSocial" -> "Razón social";
+                    case "stockMinimoDefault" -> "Stock mínimo por defecto";
+                    case "cuit" -> "CUIT";
+                    default -> legible(clave);
+                };
+                if (literal && "true".equals(valor)) valor = "activo".equals(clave) ? "Activo" : "Sí";
+                else if (literal && "false".equals(valor)) valor = "activo".equals(clave) ? "Inactivo" : "No";
+                else if (literal && "null".equals(valor)) valor = "Sin informar";
+                campos.add(etiqueta + ": " + valor);
+            } else {
+                throw new IllegalArgumentException("Valor no reconocido");
+            }
+            token = t.nextToken();
+            if (token == '}') return;
+            if (token != ',') throw new IllegalArgumentException("Separador no reconocido");
+            token = t.nextToken();
+        }
+    }
+
     private static String legible(String valor) {
         if (valor == null || valor.isBlank()) return "Sin especificar";
         String s = valor.replace('_',' ').replaceAll("(?<=[a-záéíóú])(?=[A-Z])", " ").trim();
