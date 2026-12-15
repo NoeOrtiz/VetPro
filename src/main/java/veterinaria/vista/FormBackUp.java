@@ -1,91 +1,109 @@
 package veterinaria.vista;
 
-import veterinaria.util.ui.EstiloHibrido;
-import javax.swing.*;
 import java.awt.*;
+import java.nio.file.Path;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
+import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import net.miginfocom.swing.MigLayout;
+import veterinaria.servicio.AuditoriaService;
 import veterinaria.util.BackupAlertaUtil;
 import veterinaria.util.BackupUtil;
+import veterinaria.util.RestauracionBackupService;
+import veterinaria.util.SesionUsuario;
+import veterinaria.util.ui.ConfiguracionEditable;
+import veterinaria.util.ui.EstiloHibrido;
+import veterinaria.vista.application.form.FichaDialog;
 
-public class FormBackUp extends JPanel {
+public class FormBackUp extends JPanel implements ConfiguracionEditable {
+    private final JButton btnGenerar=new JButton("Generar copia de seguridad");
+    private final JButton btnRestaurar=new JButton("Restaurar respaldo");
+    private final JLabel estado=new JLabel("Listo");
+    private final JTextArea resultado=new JTextArea(3,50);
+    private final JProgressBar progreso=new JProgressBar();
+    private boolean ocupado;
 
-    private final JButton btnGenerar = new JButton("Generar Copia de Seguridad Ahora");
-    private final JTextArea txtResultado = new JTextArea(8, 40);
-
-    public FormBackUp() {
-        setLayout(new BorderLayout(15, 15));
-        setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-
-        JLabel titulo = new JLabel("Respaldo de la base de datos");
-        EstiloHibrido.tituloPrincipal(titulo);
-
-        EstiloHibrido.botonesPrimarios(btnGenerar);
-        EstiloHibrido.iconosBoton("guardar_usuario.svg", btnGenerar);
-        EstiloHibrido.alturaAcciones(btnGenerar);
-        JPanel acciones = EstiloHibrido.filaAcciones();
-        acciones.add(btnGenerar);
-
-        JPanel encabezado = new JPanel(new BorderLayout(10, 0));
-        encabezado.add(titulo, BorderLayout.WEST);
-        encabezado.add(acciones, BorderLayout.CENTER);
-        add(encabezado, BorderLayout.NORTH);
-
-        txtResultado.setEditable(false);
-        txtResultado.setLineWrap(true);
-        txtResultado.setWrapStyleWord(true);
-        txtResultado.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
-        txtResultado.setText("Generá un archivo .sql de respaldo de la base de datos.");
-
-        JPanel resultado = new JPanel(new BorderLayout(0, 8));
-        EstiloHibrido.superficies(resultado);
-        resultado.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
-        JLabel estado = new JLabel("Resultado del respaldo");
-        EstiloHibrido.titulos(estado);
-        resultado.add(estado, BorderLayout.NORTH);
-        JScrollPane detalle = new JScrollPane(txtResultado);
-        detalle.setBorder(BorderFactory.createEmptyBorder());
-        resultado.add(detalle, BorderLayout.CENTER);
-        add(resultado, BorderLayout.CENTER);
-
-        // Evento del botón
-        btnGenerar.addActionListener(e -> ejecutarBackup());
+    public FormBackUp(){
+        setLayout(new BorderLayout(0,10));setBorder(BorderFactory.createEmptyBorder(10,16,12,16));
+        JLabel titulo=new JLabel("Respaldo de la base de datos");EstiloHibrido.tituloPrincipal(titulo);add(titulo,BorderLayout.NORTH);
+        JPanel cuerpo=new JPanel(new MigLayout("insets 0,fillx,wrap 1,gapy 12","[grow,fill]"));cuerpo.setOpaque(false);
+        JPanel datos=tarjeta("Configuración del respaldo");
+        datos.add(new JLabel("Base de datos:"));String base;
+        try{base=BackupUtil.getBaseActual();}catch(Exception e){base="No disponible";}
+        datos.add(valor(base),"wrap");
+        datos.add(new JLabel("Carpeta sugerida:"));datos.add(valor(BackupUtil.resolverCarpeta().toString()),"growx,wrap");
+        datos.add(new JLabel("Recordatorio:"));datos.add(valor("Cada 30 días"),"wrap");cuerpo.add(datos);
+        JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 8","[grow][] []"));acciones.setOpaque(false);
+        acciones.add(new JPanel(),"growx");acciones.add(btnGenerar,"h 34!");acciones.add(btnRestaurar,"h 34!");
+        EstiloHibrido.botonesPrimarios(btnGenerar);EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGenerar);
+        EstiloHibrido.botonesSecundarios(btnRestaurar);EstiloHibrido.alturaAcciones(btnGenerar,btnRestaurar);cuerpo.add(acciones);
+        JPanel detalle=tarjeta("Resultado de la operación");
+        detalle.add(estado,"span 2,wrap");
+        resultado.setEditable(false);resultado.setFocusable(false);resultado.setLineWrap(true);resultado.setWrapStyleWord(true);resultado.setOpaque(false);resultado.setFont(UIManager.getFont("Label.font"));resultado.setBorder(null);
+        resultado.setText("Generá una copia en formato SQL o recuperá un respaldo en una base de prueba independiente.");
+        detalle.add(resultado,"span 2,growx,wrap");
+        progreso.setIndeterminate(true);progreso.setVisible(false);detalle.add(progreso,"span 2,growx,hidemode 3");cuerpo.add(detalle);
+        add(cuerpo,BorderLayout.CENTER);
+        btnGenerar.addActionListener(e->ejecutarBackup());btnRestaurar.addActionListener(e->iniciarRestauracion());
+        actualizarBotones();
     }
-
-    private void ejecutarBackup() {
-
-        try {
-
-            String ruta = BackupUtil.generarBackup();
-
-            BackupAlertaUtil.registrarNuevoBackup();
-
-            txtResultado.setText(
-                    "✓ Copia de seguridad realizada correctamente.\n\n"
-                    + "Archivo generado:\n"
-                    + ruta
-            );
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "La copia de seguridad se generó correctamente.",
-                    "Backup realizado",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
-
-        } catch (Exception ex) {
-
-            txtResultado.setText(
-                    "✗ Error al generar la copia de seguridad.\n\n"
-                    + ex.getMessage()
-            );
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    ex.getMessage(),
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
-        }
+    private JPanel tarjeta(String titulo){
+        JPanel p=new JPanel(new MigLayout("insets 13 16,fillx,wrap 2,gapx 18,gapy 6","[135!][grow,fill]"));
+        p.putClientProperty("FlatLaf.styleClass","tarjeta");p.add(FichaDialog.tituloSeccion(titulo),"span 2,wrap");return p;
     }
+    private JLabel valor(String s){JLabel l=new JLabel(s);l.putClientProperty("html.disable",true);l.setToolTipText(s);return l;}
+    private boolean autenticado(){var s=SesionUsuario.getInstancia();return s.getUsuario()!=null&&s.getUsuario().isActivo()&&s.puede("FormBackUp");}
+    private void actualizarBotones(){
+        btnGenerar.setEnabled(!ocupado&&autenticado());
+        btnRestaurar.setEnabled(!ocupado&&RestauracionBackupService.autorizado());
+        btnRestaurar.setToolTipText("Recuperar una copia en una base nueva. Solo Administrador.");
+    }
+    @Override public boolean confirmarSalidaBorrador(){
+        if(!ocupado)return true;
+        JOptionPane.showMessageDialog(this,"Hay una operación de respaldo en curso.","Operación en curso",JOptionPane.INFORMATION_MESSAGE);return false;
+    }
+    private void ejecutarBackup(){
+        if(ocupado||!autenticado())return;
+        JFileChooser selector=new JFileChooser(BackupUtil.resolverCarpeta().toFile());
+        selector.setDialogTitle("Elegir carpeta para el respaldo");selector.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);selector.setSelectedFile(BackupUtil.resolverCarpeta().toFile());
+        if(selector.showDialog(this,"Usar esta carpeta")!=JFileChooser.APPROVE_OPTION||selector.getSelectedFile()==null)return;
+        Path destino=selector.getSelectedFile().toPath();
+        ejecutar("Generando copia de seguridad","BACKUP_CREATE",()->BackupUtil.generarBackup(destino),ruta->{
+            BackupAlertaUtil.registrarNuevoBackup();estado.setText("Copia generada correctamente");resultado.setText("Archivo generado:\n"+ruta);
+        });
+    }
+    private void iniciarRestauracion(){
+        if(ocupado||!RestauracionBackupService.autorizado())return;
+        JFileChooser selector=new JFileChooser(BackupUtil.resolverCarpeta().toFile());
+        selector.setDialogTitle("Seleccionar respaldo a restaurar");selector.setFileFilter(new FileNameExtensionFilter("Respaldos SQL (*.sql)","sql"));selector.setAcceptAllFileFilterUsed(false);
+        if(selector.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION||selector.getSelectedFile()==null)return;
+        Path archivo=selector.getSelectedFile().toPath();
+        try{BackupUtil.validarArchivoRespaldo(archivo);}catch(Exception ex){mostrarError(ex);return;}
+        Object[] opciones={"Restaurar en base de prueba","Cancelar"};
+        if(JOptionPane.showOptionDialog(this,"Archivo: "+archivo.getFileName()+"\n\nSe creará una base de prueba nueva.\nLa base actual no se reemplazará.\n\n¿Confirmás la restauración?","Confirmar restauración",JOptionPane.DEFAULT_OPTION,JOptionPane.QUESTION_MESSAGE,null,opciones,opciones[1])!=0)return;
+        ejecutar("Restaurando respaldo","BACKUP_RESTORE",()->RestauracionBackupService.restaurarEnPrueba(archivo),r->{
+            estado.setText("Restauración completada");resultado.setText("Base de prueba: "+r.base()+"\nTablas recuperadas: "+r.tablas()+"\nLa conexión de VetPRO no se modificó.");
+        });
+    }
+    private <T> void ejecutar(String texto,String accion,Callable<T> operacion,Consumer<T> exito){
+        ocupado=true;actualizarBotones();estado.setText(texto+"...");resultado.setText("Operación en curso.");progreso.setVisible(true);
+        var actor=SesionUsuario.getInstancia().getUsuario();
+        new SwingWorker<T,Void>(){
+            @Override protected T doInBackground()throws Exception{return operacion.call();}
+            @Override protected void done(){
+                try{T r=get();exito.accept(r);auditar(actor,accion,AuditoriaService.RESULT_OK,resultado.getText(),null);}
+                catch(InterruptedException ex){Thread.currentThread().interrupt();mostrarError(ex);auditar(actor,accion,AuditoriaService.RESULT_ERROR,texto,"Operación interrumpida");}
+                catch(ExecutionException ex){Throwable causa=ex.getCause()==null?ex:ex.getCause();mostrarError(causa);auditar(actor,accion,AuditoriaService.RESULT_ERROR,texto,causa.getMessage());}
+                finally{ocupado=false;progreso.setVisible(false);actualizarBotones();}
+            }
+        }.execute();
+    }
+    private void auditar(veterinaria.entidad.Usuario actor,String accion,String res,String descripcion,String error){
+        new AuditoriaService().registrarConUsuario(actor,accion,"Backup",null,"FormBackUp",descripcion,res,null,null,error);
+    }
+    private void mostrarError(Throwable ex){estado.setText("No se completó la operación");resultado.setText(java.util.Objects.toString(ex.getMessage(),"Error inesperado"));JOptionPane.showMessageDialog(this,resultado.getText(),"Respaldo de la base de datos",JOptionPane.WARNING_MESSAGE);}
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents

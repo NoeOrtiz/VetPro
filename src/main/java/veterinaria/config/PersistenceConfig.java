@@ -44,6 +44,16 @@ public final class PersistenceConfig {
         return props;
     }
 
+    public static String getBackupDir() {
+        return resolve("vetpro.backup.dir","VETPRO_BACKUP_DIR","");
+    }
+    public static String getMysqldumpPath() {
+        return resolve("vetpro.backup.mysqldump","VETPRO_MYSQLDUMP","");
+    }
+    public static String getMysqlClientPath() {
+        return resolve("vetpro.backup.mysql","VETPRO_MYSQL_CLIENT","");
+    }
+
     public static String getDbUrl() {
         return resolve(PROP_DB_URL, ENV_DB_URL, DEFAULT_DB_URL);
     }
