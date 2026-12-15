@@ -1,97 +1,139 @@
 package veterinaria.vista.componentes;
 
-import veterinaria.util.ui.EstiloHibrido;
-import veterinaria.util.ui.AuditoriaTextos;
-import java.awt.BorderLayout;
-import java.awt.Dimension;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.awt.*;
 import java.time.format.DateTimeFormatter;
-
-import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JFrame;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
-import javax.swing.JLabel;
-import javax.swing.BoxLayout;
-import javax.swing.BorderFactory;
-
+import javax.swing.*;
+import net.miginfocom.swing.MigLayout;
 import veterinaria.entidad.Auditoria;
-import veterinaria.entidad.Usuario;
+import veterinaria.util.ui.AuditoriaTextos;
+import veterinaria.util.ui.EstiloHibrido;
 
+/** Ficha de consulta: presenta el evento sin modificar su contenido persistido. */
 public class AuditoriaDetalleDialog extends JDialog {
-
     public AuditoriaDetalleDialog(JFrame parent, Auditoria a) {
-        super(parent, "Detalle de Auditoría", true);
-        setLayout(new BorderLayout());
-
-        JPanel header = new JPanel();
-        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
-        header.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-
+        super(parent, "Detalle de auditoría", true);
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        JPanel contenido = new JPanel(new MigLayout("insets 16, fillx, wrap 1, gapy 9", "[grow,fill]"));
+        JPanel referencia = new JPanel(new MigLayout("insets 0, gapx 10", "[][]"));
+        referencia.setOpaque(false);
+        String resultado = AuditoriaTextos.resultado(a.getResultado());
+        JLabel estado = new JLabel(resultado);
+        estado.setOpaque(true);
+        estado.setBorder(BorderFactory.createEmptyBorder(3,10,3,10));
+        Color fondoEstado = switch (resultado) {
+            case "Correcto" -> new Color(0x285A46);
+            case "Error" -> new Color(0x763D41);
+            default -> new Color(0x586570);
+        };
+        estado.setBackground(fondoEstado);
+        estado.setForeground(Color.WHITE);
+        referencia.add(estado);
+        referencia.add(new JLabel("Evento #" + a.getIdAuditoria()));
+        contenido.add(referencia);
         JLabel titulo = new JLabel(AuditoriaTextos.accion(a.getAccion()));
         EstiloHibrido.tituloPrincipal(titulo);
-        header.add(titulo);
+        contenido.add(titulo);
+        String fecha = a.getFechaHora() == null ? "Sin fecha"
+                : a.getFechaHora().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+        JLabel subtitulo = new JLabel(fecha);
+        subtitulo.setForeground(colorSecundario());
+        contenido.add(subtitulo, "gapbottom 3");
 
-        String fecha = "";
-        if (a.getFechaHora() != null) {
-            // Como ya es LocalDateTime, usamos el formateador directo
-            fecha = a.getFechaHora().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+        JPanel evento = tarjeta();
+        evento.add(encabezado("Evento"), "span 2, wrap");
+        evento.add(campo("Usuario", AuditoriaTextos.usuario(a)), "growx");
+        evento.add(campo("Módulo", AuditoriaTextos.modulo(a.getModulo())), "growx, wrap");
+        String entidad = AuditoriaTextos.entidad(a.getEntidad())
+                + (a.getEntidadId() == null ? "" : " #" + a.getEntidadId());
+        evento.add(campo("Entidad", entidad), "span 2, growx, wrap");
+        evento.add(campo("Descripción", AuditoriaTextos.descripcion(a.getDescripcion())), "span 2, growx, wrap");
+        contenido.add(evento);
+
+        if (presente(a.getErrorDetalle())) {
+            JPanel error = tarjeta();
+            error.add(encabezado("Detalle del error"), "span 2, wrap");
+            error.add(texto(a.getErrorDetalle(), 530), "span 2, growx, wrap");
+            contenido.add(error);
         }
-        Usuario u = a.getUsuario();
-
-        header.add(new JLabel("Evento #" + a.getIdAuditoria() + " — " + AuditoriaTextos.resultado(a.getResultado())));
-        header.add(new JLabel("Fecha/Hora: " + fecha));
-        header.add(new JLabel("Usuario: " + AuditoriaTextos.usuario(a)));
-        header.add(new JLabel("Acción: " + AuditoriaTextos.accion(a.getAccion())));
-        header.add(new JLabel("Entidad: " + AuditoriaTextos.entidad(a.getEntidad()) + (a.getEntidadId() != null ? (" #" + a.getEntidadId()) : "")));
-        header.add(new JLabel("Módulo: " + AuditoriaTextos.modulo(a.getModulo())));
-        header.add(new JLabel("Resultado: " + AuditoriaTextos.resultado(a.getResultado())));
-        add(header, BorderLayout.NORTH);
-
-        JTextArea area = new JTextArea();
-        area.setEditable(false);
-        area.setLineWrap(true);
-        area.setWrapStyleWord(true);
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("Descripción:\n").append(safe(a.getDescripcion())).append("\n\n");
-
-        if (notEmpty(a.getDatosAntes())) {
-            sb.append("Datos antes:\n").append(a.getDatosAntes()).append("\n\n");
+        if (presente(a.getDatosAntes()) || presente(a.getDatosDespues())) {
+            JPanel cambios = tarjeta();
+            cambios.add(encabezado("Datos del evento"), "span 2, wrap");
+            if (presente(a.getDatosAntes())) cambios.add(campo("Antes", a.getDatosAntes()), "span 2, growx, wrap");
+            if (presente(a.getDatosDespues())) cambios.add(campo("Después", a.getDatosDespues()), "span 2, growx, wrap");
+            contenido.add(cambios);
         }
-        if (notEmpty(a.getDatosDespues())) {
-            sb.append("Datos después:\n").append(a.getDatosDespues()).append("\n\n");
-        }
-        if (notEmpty(a.getErrorDetalle())) {
-            sb.append("Detalle de error:\n").append(a.getErrorDetalle()).append("\n\n");
-        }
-
-        area.setText(sb.toString());
-
-        add(new JScrollPane(area), BorderLayout.CENTER);
 
         JButton cerrar = new JButton("Cerrar");
-        EstiloHibrido.botonesSecundarios(cerrar);
+        EstiloHibrido.botonesPrimarios(cerrar);
+        EstiloHibrido.iconosBoton("cancelar_usuario.svg", cerrar);
         EstiloHibrido.alturaAcciones(cerrar);
         cerrar.addActionListener(e -> dispose());
+        JPanel pie = EstiloHibrido.filaAcciones();
+        pie.setOpaque(false);
+        pie.setBorder(BorderFactory.createEmptyBorder(0, 12, 8, 12));
+        pie.add(cerrar);
 
-        JPanel footer = EstiloHibrido.filaAcciones();
-        footer.add(cerrar);
-        add(footer, BorderLayout.SOUTH);
+        setLayout(new BorderLayout());
+        JScrollPane scroll = new JScrollPane(contenido,
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        add(scroll, BorderLayout.CENTER);
+        add(pie, BorderLayout.SOUTH);
+        getRootPane().setDefaultButton(cerrar);
+        getRootPane().registerKeyboardAction(e -> dispose(),
+                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
 
-        setPreferredSize(new Dimension(700, 500));
+        int altoMax = Math.max(280, Math.min(650, GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds().height - 80));
+        int alto = Math.min(altoMax, Math.max(330, contenido.getPreferredSize().height
+                + pie.getPreferredSize().height + 45));
+        setPreferredSize(new Dimension(640, alto));
         pack();
         EstiloHibrido.centrarDialogo(this);
     }
 
-    private boolean notEmpty(String s) {
-        return s != null && !s.trim().isEmpty();
+    private static JPanel tarjeta() {
+        JPanel panel = new JPanel(new MigLayout("insets 14, fillx, wrap 2, gapx 16, gapy 8",
+                "[grow,fill][grow,fill]"));
+        panel.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        Color fondo = UIManager.getColor("Table.background");
+        if (fondo != null) panel.setBackground(fondo);
+        return panel;
     }
-
-    private String safe(String s) {
-        return s == null ? "" : s;
+    private static JLabel encabezado(String titulo) {
+        JLabel l = new JLabel(titulo);
+        l.setFont(l.getFont().deriveFont(Font.BOLD, 15f));
+        return l;
+    }
+    private static JPanel campo(String nombre, String valor) {
+        JPanel panel = new JPanel(new BorderLayout(0, 3));
+        panel.setOpaque(false);
+        JLabel etiqueta = new JLabel(nombre);
+        etiqueta.setForeground(colorSecundario());
+        panel.add(etiqueta, BorderLayout.NORTH);
+        int ancho = "Usuario".equals(nombre) || "Módulo".equals(nombre) ? 250 : 530;
+        panel.add(texto(valor, ancho), BorderLayout.CENTER);
+        return panel;
+    }
+    private static JTextArea texto(String valor, int ancho) {
+        JTextArea area = new JTextArea(presente(valor) ? valor : "—");
+        area.setFont(UIManager.getFont("Label.font"));
+        area.setForeground(UIManager.getColor("Label.foreground"));
+        area.setEditable(false);
+        area.setFocusable(false);
+        area.setOpaque(false);
+        area.setBorder(null);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setSize(ancho, Short.MAX_VALUE);
+        area.setPreferredSize(new Dimension(ancho, area.getPreferredSize().height));
+        return area;
+    }
+    private static boolean presente(String s) { return s != null && !s.isBlank(); }
+    private static Color colorSecundario() {
+        Color c = UIManager.getColor("Label.disabledForeground");
+        return c != null ? c : UIManager.getColor("Label.foreground");
     }
 }
