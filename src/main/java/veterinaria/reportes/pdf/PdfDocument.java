@@ -185,7 +185,7 @@ public class PdfDocument implements Closeable {
         cs.beginText();
         cs.setFont(font, size);
         cs.newLineAtOffset(x, y);
-        cs.showText(t != null ? t : "");
+        cs.showText(textoCompatible(t));
         cs.endText();
     }
 
@@ -195,7 +195,7 @@ public class PdfDocument implements Closeable {
      */
     public void textJustified(PDFont font, int size, float x, float baseline,
             String value, float targetWidth, boolean justify) throws IOException {
-        String line = value == null ? "" : value;
+        String line = textoCompatible(value);
         int spaces = 0;
         for (int i = 0; i < line.length(); i++) {
             if (line.charAt(i) == ' ') spaces++;
@@ -220,14 +220,32 @@ public class PdfDocument implements Closeable {
     }
 
     public void textRight(PDFont font, int size, float xRight, String t) throws IOException {
-        String s = t != null ? t : "";
+        String s = textoCompatible(t);
         float w = font.getStringWidth(s) / 1000f * size;
         text(font, size, xRight - w, y, s);
     }
 
     public float textWidth(PDFont font, int size, String t) throws IOException {
-        String s = (t != null) ? t : "";
+        String s = textoCompatible(t);
         return font.getStringWidth(s) / 1000f * size;
+    }
+
+    /**
+     * Equivalencias de símbolos no disponibles en Helvetica/WinAnsi.
+     * Solo se aplican a la salida PDF; no alteran los datos clínicos.
+     * Se usa el mismo texto para calcular anchos y para dibujarlo.
+     */
+    private static String textoCompatible(String valor) {
+        if (valor == null) return "";
+        return java.text.Normalizer.normalize(valor, java.text.Normalizer.Form.NFC)
+                .replace("\u2192", "->")
+                .replace("\u2190", "<-")
+                .replace("\u2194", "<->")
+                .replace("\u2264", "<=")
+                .replace("\u2265", ">=")
+                .replace("\u2212", "-")
+                .replace("\u00a0", " ")
+                .replace("\u202f", " ");
     }
 
     public List<String> wrapText(PDFont font, int size, String text, float maxWidth) throws IOException {
@@ -236,7 +254,7 @@ public class PdfDocument implements Closeable {
             out.add("");
             return out;
         }
-        String[] paragraphs = text.replace("\r", "").split("\n", -1);
+        String[] paragraphs = textoCompatible(text).replace("\r", "").split("\n", -1);
         for (String p : paragraphs) {
             String s = (p == null) ? "" : p.trim();
             if (s.isEmpty()) {
