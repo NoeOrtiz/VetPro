@@ -40,6 +40,7 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
     private final JButton todo = new JButton("Cargar todo lo pendiente");
     private final JButton cargarCantidad = new JButton("Cargar cantidad");
     private final JButton usarCosto = new JButton("Usar costo de la orden");
+    private final JButton registrarFactura = new JButton("Registrar factura");
     private final JLabel resumen = new JLabel();
     private final JLabel datosOrden = new JLabel();
     private final JLabel datosHistorial = new JLabel();
@@ -253,7 +254,10 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
         EstiloHibrido.estilizarAccionOperacion(volver, "cancelar_usuario.svg");
         volver.addActionListener(e -> volverListado());
         JPanel ah = EstiloHibrido.filaAcciones();
-        ah.add(btnAnular); ah.add(btnVer); ah.add(volver);
+        EstiloHibrido.botonesPrimarios(registrarFactura);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg",registrarFactura);
+        EstiloHibrido.alturaAcciones(registrarFactura);
+        ah.add(btnAnular); ah.add(btnVer); ah.add(registrarFactura); ah.add(volver);
         hc.add(ah, BorderLayout.SOUTH);
         his.add(hc, BorderLayout.CENTER);
         vistas.add(his, "historial");
@@ -298,6 +302,7 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
         tableHistorialDeRecepciones.getSelectionModel().addListSelectionListener(e -> actualizarHistorial());
         btnVer.addActionListener(e -> { CompraRecepcion r = recepcionElegida(); if (r != null) mostrarComprobante(r); });
         btnAnular.addActionListener(e -> anularRecepcion());
+        registrarFactura.addActionListener(e -> abrirFacturaRecepcion());
     }
 
     private void cargarOrdenes() {
@@ -585,9 +590,28 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
         return f < 0 ? null : (Long) modelRecepciones.getValueAt(tableHistorialDeRecepciones.convertRowIndexToModel(f), 0);
     }
     private CompraRecepcion recepcionElegida() { Long id = idRecepcion(); return id == null ? null : recepCtrl.buscarPorId(id); }
+    private boolean permisoFacturar(){
+        var sesion=Application.getSesionUsuario();
+        return sesion!=null&&sesion.getUsuario()!=null&&sesion.puede("FormProveedores")
+            &&sesion.puede("FormCajaRegistradora")&&sesion.puede("FormCajaRegistradora.GUARDAR");
+    }
+    private void abrirFacturaRecepcion(){
+        if(!permisoFacturar())return;
+        CompraRecepcion r=recepcionElegida();
+        if(r==null||r.getEstado()!=CompraRecepcionEstado.CONFIRMADA)return;
+        try{
+            if(new veterinaria.persistencia.CompraProveedorDAO().recepcionFacturada(r.getIdCompraRecepcion())){
+                JOptionPane.showMessageDialog(this,"Esta recepción ya está vinculada a una factura activa.");return;
+            }
+            FormCajaRegistradora form=new FormCajaRegistradora(true);
+            form.prepararFacturaDesdeRecepcion(r);
+            Application.mostrarFormularioEnMenu(form,7,4);
+        }catch(RuntimeException ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Factura",JOptionPane.ERROR_MESSAGE);}
+    }
     private void actualizarHistorial() {
         int f = tableHistorialDeRecepciones.getSelectedRow();
         btnVer.setEnabled(f >= 0);
+        registrarFactura.setEnabled(permisoFacturar() && f>=0 && "Confirmada".equals(modelRecepciones.getValueAt(tableHistorialDeRecepciones.convertRowIndexToModel(f),4)));
         btnAnular.setEnabled(permisoAnular && f >= 0 && "Confirmada".equals(modelRecepciones.getValueAt(tableHistorialDeRecepciones.convertRowIndexToModel(f), 4)));
     }
     private void anularRecepcion() {
