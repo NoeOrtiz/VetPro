@@ -69,15 +69,7 @@ public class PagoProveedorService {
                 throw new IllegalArgumentException("Cuenta Corriente no es un medio de pago.");
             Usuario u = em.find(Usuario.class, usuario.getIdUsuario());
             if (u == null || !u.isActivo()) throw new IllegalStateException("El usuario no está activo.");
-            CajaSesion sesion = em.createQuery("SELECT s FROM CajaSesion s WHERE s.estado = :e ORDER BY s.fechaApertura DESC", CajaSesion.class)
-                    .setParameter("e", CajaSesion.Estado.ABIERTA).setMaxResults(1).getResultStream().findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Debe abrir la caja antes de pagar una deuda a proveedor."));
-
-            // Bloquea la sesión durante el pago: un cierre concurrente no puede
-            // confirmar mientras se registra el egreso.
-            em.lock(sesion, LockModeType.PESSIMISTIC_WRITE);
-            if (sesion.getEstado() != CajaSesion.Estado.ABIERTA)
-                throw new IllegalStateException("La caja se cerró antes de confirmar el pago.");
+            CajaSesion sesion = CajaSesionService.bloquearAbierta(em,"Debe abrir la caja antes de pagar una deuda a proveedor.");
 
             if(mp.isAfectaEfectivo()){
                 BigDecimal disponible=EgresoCajaService.efectivo(em,sesion,true);
@@ -101,6 +93,9 @@ public class PagoProveedorService {
             aplicacion.setCompra(factura);aplicacion.setMetodoPago(mp);aplicacion.setMonto(monto);aplicacion.setCajaMovimiento(caja);
             em.persist(aplicacion);
             em.flush();
+            AuditoriaService.registrarOperacion(em,u,"PAGO_DEUDA_PROVEEDOR","CompraProveedor",factura.getIdCompraProveedor(),"CAJA",
+                    "Pago a proveedor | Factura "+factura.getNumeroFactura()+" | Importe: "+monto+" | Medio: "+mp.getNombre(),
+                    deuda.toPlainString(),nuevoSaldo.toPlainString());
             return movCC.getIdMovimiento();
         });
         if (idMov != null && idMov > 0) {
