@@ -35,7 +35,7 @@ public final class CatalogoGastosService {
         for(var c:iniciales())resultado.put(c.codigo(),c);
         var q=em.createQuery("SELECT c FROM Configuracion c WHERE c.clave LIKE :p",Configuracion.class)
             .setParameter("p",PREFIJO+"%");
-        if(bloquear)q.setLockMode(javax.persistence.LockModeType.PESSIMISTIC_READ);
+        if(bloquear)q.setLockMode(javax.persistence.LockModeType.PESSIMISTIC_WRITE);
         for(var fila:q.getResultList()){
             if(!fila.getClave().startsWith(PREFIJO))continue;
             String codigo=fila.getClave().substring(PREFIJO.length());
