@@ -60,16 +60,21 @@ public class PanelConfigVentas extends JPanel {
     private final RubroTableModel rubroModel = new RubroTableModel();
     private final JTable tblRubros = new JTable(rubroModel);
 
-    private final JButton btnGuardar = new JButton("Guardar");
+    private final JButton btnGuardar = new JButton("Guardar cambios");
+    private final JButton btnEditarGanancia = new JButton("Editar ganancia");
     private final JButton btnRecargar = new JButton("Recargar");
 
     public PanelConfigVentas() {
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(0, 8));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         JLabel title = new JLabel("Configuraciones de Ventas");
         EstiloHibrido.tituloPrincipal(title);
         EstiloHibrido.botonesPrimarios(btnGuardar);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGuardar);
+        EstiloHibrido.estilizarAccionOperacion(btnEditarGanancia,"editar_usuario.svg");
+        EstiloHibrido.alturaAcciones(btnEditarGanancia);
+        btnEditarGanancia.setEnabled(false);
         EstiloHibrido.botonesSecundarios(btnRecargar);
         EstiloHibrido.iconosBoton("actualizar.svg", btnRecargar);
         EstiloHibrido.alturaAcciones(btnGuardar);
@@ -94,7 +99,18 @@ public class PanelConfigVentas extends JPanel {
         tblRubros.setRowHeight(30);
         tblRubros.setFillsViewportHeight(true);
         tblRubros.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
-        tblRubros.setToolTipText("Doble clic en el porcentaje para editar. Dejar vacío utiliza el porcentaje global.");
+        tblRubros.setToolTipText("Seleccioná un rubro y presioná Editar ganancia.");
+        tblRubros.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tblRubros.setCellSelectionEnabled(false);
+        tblRubros.setRowSelectionAllowed(true);
+        tblRubros.setColumnSelectionAllowed(false);
+        for(int c=0;c<tblRubros.getColumnCount();c++){
+            var renderer=new veterinaria.vista.table.TableGradientCell(-1);
+            renderer.setHorizontalAlignment(c==1?javax.swing.SwingConstants.LEFT:javax.swing.SwingConstants.CENTER);
+            tblRubros.getColumnModel().getColumn(c).setCellRenderer(renderer);
+        }
+        tblRubros.getSelectionModel().addListSelectionListener(e->btnEditarGanancia.setEnabled(tblRubros.getSelectedRow()>=0));
+        btnEditarGanancia.addActionListener(e->editarGanancia());
         tblRubros.getTableHeader().setReorderingAllowed(false);
         JScrollPane sp = new JScrollPane(tblRubros);
         sp.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
@@ -111,10 +127,14 @@ public class PanelConfigVentas extends JPanel {
         paginas.activarTamanoAdaptable();
         buscar.setLayout(new BorderLayout());
         buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
-        JPanel encabezadoRubros = new JPanel(new BorderLayout(8,0));
-        encabezadoRubros.add(lbRubros,BorderLayout.WEST);
-        encabezadoRubros.add(buscar,BorderLayout.EAST);
+        JPanel encabezadoRubros = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, fillx, wrap 2, gapx 10, gapy 5", "[grow,fill][]"));
+        encabezadoRubros.setOpaque(false);
+        encabezadoRubros.add(lbRubros,"span 2, wrap");
+        encabezadoRubros.add(buscar,"growx, h 34!");
+        encabezadoRubros.add(btnEditarGanancia,"h 34!, wrap");
         rubros.add(encabezadoRubros,BorderLayout.NORTH);
+        paginas.getControles().setOpaque(false);
         rubros.add(paginas.getControles(),BorderLayout.SOUTH);
         // El modelo completo de rubros sigue siendo la fuente de guardado.
         rubroModel.addTableModelListener(e -> {
@@ -126,7 +146,8 @@ public class PanelConfigVentas extends JPanel {
         body.add(rubros,BorderLayout.CENTER);
         add(body,BorderLayout.CENTER);
 
-        JPanel south = new JPanel();
+        JPanel south = EstiloHibrido.filaAcciones();
+        south.setOpaque(false);
         south.add(btnRecargar);
         south.add(btnGuardar);
         add(south, BorderLayout.SOUTH);
@@ -136,6 +157,40 @@ public class PanelConfigVentas extends JPanel {
 
         // carga inicial
         SwingUtilities.invokeLater(this::cargar);
+    }
+
+    private void editarGanancia() {
+        int vista=tblRubros.getSelectedRow();
+        if(vista<0)return;
+        int fila=tblRubros.convertRowIndexToModel(vista);
+        Rubro rubro=rubroModel.getData().get(fila);
+        javax.swing.JTextField importe=new javax.swing.JTextField(rubro.getPorcentajeGanancia()==null?"":rubro.getPorcentajeGanancia().toPlainString().replace(".",","));
+        importe.setColumns(12);
+        JCheckBox activo=new JCheckBox("Rubro activo",rubro.isActivo());
+        JPanel datos=new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 10, fillx, wrap 1, gapy 8", "[grow,fill]"));
+        datos.add(new JLabel("Rubro: "+rubro.getNombre()));
+        datos.add(new JLabel("Ganancia sobre costo (%)"));
+        datos.add(importe,"h 34!");
+        datos.add(new JLabel("Dejá vacío para utilizar la ganancia global."));
+        datos.add(activo);
+        datos.add(new JLabel("Los cambios se aplican al guardar la configuración."));
+        while(JOptionPane.showConfirmDialog(this,datos,"Editar ganancia",JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION){
+            try{
+                String valor=importe.getText().trim();
+                BigDecimal porcentaje=valor.isEmpty()?null:new BigDecimal(valor.replace(",","."));
+                if(porcentaje!=null&&(porcentaje.signum()<0||porcentaje.compareTo(new BigDecimal("999"))>0
+                        ||porcentaje.stripTrailingZeros().scale()>2))throw new NumberFormatException();
+                rubro.setPorcentajeGanancia(porcentaje);
+                rubro.setActivo(activo.isSelected());
+                rubroModel.fireTableRowsUpdated(fila,fila);
+                return;
+            }catch(NumberFormatException ex){
+                JOptionPane.showMessageDialog(this,"Ingresá un porcentaje entre 0 y 999, con hasta dos decimales.",
+                        "Ganancia inválida",JOptionPane.WARNING_MESSAGE);
+            }
+        }
     }
 
     public final void cargar() {
@@ -191,7 +246,7 @@ public class PanelConfigVentas extends JPanel {
 
     private void cargarClientesCombo() {
         cbClienteDefault.removeAllItems();
-        cbClienteDefault.addItem(new ClienteItem(0, "Sin default"));
+        cbClienteDefault.addItem(new ClienteItem(0, "Consumidor Final"));
 
         List<Cliente> clientes = clienteControlador.buscarTodosLosClientes();
         for (Cliente c : clientes) {
@@ -221,7 +276,7 @@ public class PanelConfigVentas extends JPanel {
 
     private void cargarMetodosPagoCombo() {
         cbMetodoPagoDefault.removeAllItems();
-        cbMetodoPagoDefault.addItem(new MetodoPagoItem(0, "Sin default"));
+        cbMetodoPagoDefault.addItem(new MetodoPagoItem(0, "Sin seleccionar"));
 
         List<MetodoPago> metodos = metodoPagoControlador.obtenerTodosLosMetodosPago();
         for (MetodoPago mp : metodos) {
@@ -349,7 +404,7 @@ private static class RubroTableModel extends AbstractTableModel {
         @Override public int getColumnCount() { return cols.length; }
         @Override public String getColumnName(int column) { return cols[column]; }
         @Override public boolean isCellEditable(int rowIndex, int columnIndex) {
-            return columnIndex == 2 || columnIndex == 3;
+            return false;
         }
 
         @Override
@@ -358,8 +413,8 @@ private static class RubroTableModel extends AbstractTableModel {
             switch (columnIndex) {
                 case 0: return r.getIdRubro();
                 case 1: return r.getNombre();
-                case 2: return r.getPorcentajeGanancia() == null ? "" : r.getPorcentajeGanancia().toPlainString();
-                case 3: return r.isActivo();
+                case 2: return r.getPorcentajeGanancia() == null ? "Ganancia global" : r.getPorcentajeGanancia().setScale(2,RoundingMode.HALF_UP).toPlainString().replace(".",",")+" %";
+                case 3: return r.isActivo() ? "Activo" : "Inactivo";
                 default: return "";
             }
         }
@@ -394,7 +449,6 @@ private static class RubroTableModel extends AbstractTableModel {
 
         @Override
         public Class<?> getColumnClass(int columnIndex) {
-            if (columnIndex == 3) return Boolean.class;
             return String.class;
         }
     }
