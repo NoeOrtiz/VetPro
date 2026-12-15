@@ -53,6 +53,10 @@ public final class AgendaExtraccionDialog {
         DefaultTableModel modelo = new DefaultTableModel(new String[]{"Horario", "Laboratorio".equals(nombreServicio)||"Peluquería".equals(nombreServicio)?"Servicio":"Veterinario", "Disponibilidad"}, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
+        JLabel mensajeCentral = new JLabel("Consultando horarios disponibles...", SwingConstants.CENTER);
+        mensajeCentral.setFont(mensajeCentral.getFont().deriveFont(Font.BOLD, 16f));
+        mensajeCentral.setForeground(UIManager.getColor("Label.foreground"));
+        mensajeCentral.setOpaque(false);
         JTable tabla = new JTable(modelo);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         EstiloHibrido.tablaClientes(tabla, -1);
@@ -99,10 +103,26 @@ public final class AgendaExtraccionDialog {
         scroll.setPreferredSize(new Dimension(730, 370));
         JComponent tablaContenedor = EstiloHibrido.tablaRedondeada(scroll);
         tablaContenedor.setMinimumSize(new Dimension(0, 0));
-        cuerpo.add(tablaContenedor, "grow");
+        JPanel areaTabla = new JPanel(new BorderLayout()) {
+            @Override public void doLayout() {
+                tablaContenedor.setBounds(0,0,getWidth(),getHeight());
+                mensajeCentral.setBounds(12, 40, Math.max(0,getWidth()-24), Math.max(0,getHeight()-40));
+            }
+        };
+        areaTabla.add(tablaContenedor, BorderLayout.CENTER);
+        areaTabla.add(mensajeCentral, BorderLayout.NORTH);
+        areaTabla.setComponentZOrder(mensajeCentral, 0);
+        cuerpo.add(areaTabla, "grow");
         paginas.activarTamanoAdaptable();
         cuerpo.add(paginas.getControles(), "align center");
         JLabel aviso = new JLabel("Seleccioná un horario disponible.");
+        aviso.setFont(aviso.getFont().deriveFont(Font.BOLD, 13f));
+        java.util.function.Consumer<String> mostrarAviso = texto -> {
+            aviso.setText(texto);
+            mensajeCentral.setText(texto);
+            mensajeCentral.setVisible(modelo.getRowCount()==0);
+            areaTabla.repaint();
+        };
         JButton cancelar = new JButton("Cancelar"), usar = new JButton("Usar este horario");
         EstiloHibrido.botonesSecundarios(cancelar); EstiloHibrido.botonesPrimarios(usar);
         EstiloHibrido.iconosBoton("cancelar_usuario.svg", cancelar);
@@ -123,8 +143,8 @@ public final class AgendaExtraccionDialog {
             LocalDate dia = fecha[0];
             tabla.clearSelection(); modelo.setRowCount(0); opciones.clear(); usar.setEnabled(false);
             paginas.actualizar();
-            if (!habilitado.test(dia)) { aviso.setText("El servicio no atiende este día."); return; }
-            aviso.setText("Consultando horarios disponibles...");
+            if (!habilitado.test(dia)) { mostrarAviso.accept("El servicio no atiende este día."); return; }
+            mostrarAviso.accept("Consultando horarios disponibles...");
             new SwingWorker<List<AgendaSlot>, Void>() {
                 @Override protected List<AgendaSlot> doInBackground() {
                     return disponibles.apply(dia);
@@ -137,8 +157,8 @@ public final class AgendaExtraccionDialog {
                         for (AgendaSlot s : opciones) modelo.addRow(new Object[]{s.getHoraInicio().format(HORA)+" - "+s.getHoraFin().format(HORA),
                                 nombreServicio, turnoActual.test(s) ? "Turno actual" : "Libre"});
                         paginas.actualizar();
-                        aviso.setText(opciones.isEmpty() ? "No hay horarios libres para este día." : opciones.size()+" horarios disponibles");
-                    } catch (Exception ex) { aviso.setText("No se pudieron consultar los horarios. Elegí otro día para reintentar."); }
+                        mostrarAviso.accept(opciones.isEmpty() ? "No hay horarios libres para este día." : opciones.size()+" horarios disponibles");
+                    } catch (Exception ex) { mostrarAviso.accept("No se pudieron consultar los horarios. Elegí otro día para reintentar."); }
                 }
             }.execute();
         };
