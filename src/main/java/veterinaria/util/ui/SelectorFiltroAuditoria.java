@@ -14,7 +14,7 @@ import veterinaria.vista.table.TableGradientCell;
 final class SelectorFiltroAuditoria {
     private SelectorFiltroAuditoria() {}
 
-    static JComponent campo(JComboBox<String> modelo, String titulo, Function<String,String> rotulo) {
+    static <T> JComponent campo(JComboBox<T> modelo, String titulo, Function<T,String> rotulo) {
         JPanel panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);
         JTextField valor = new JTextField();
@@ -53,8 +53,9 @@ final class SelectorFiltroAuditoria {
         extremo.add(desplegar,BorderLayout.CENTER);
         valor.putClientProperty("JTextField.trailingComponent",extremo);
         Runnable actualizar = () -> {
-            String seleccionado = (String) modelo.getSelectedItem();
-            String texto = seleccionado == null || "Todas".equals(seleccionado) ? "Todas" : rotulo.apply(seleccionado);
+            int indice = modelo.getSelectedIndex();
+            T seleccionado = indice < 0 ? null : modelo.getItemAt(indice);
+            String texto = seleccionado == null ? "" : "Todas".equals(seleccionado) ? "Todas" : rotulo.apply(seleccionado);
             valor.setText(texto);
             valor.setToolTipText(texto + " — " + desplegar.getToolTipText());
         };
@@ -77,7 +78,7 @@ final class SelectorFiltroAuditoria {
         return panel;
     }
 
-    private static void abrir(Component origen, JComboBox<String> opciones, String titulo, Function<String,String> rotulo) {
+    private static <T> void abrir(Component origen, JComboBox<T> opciones, String titulo, Function<T,String> rotulo) {
         JDialog dialogo = new JDialog(SwingUtilities.getWindowAncestor(origen), "Buscar " + titulo.toLowerCase(java.util.Locale.ROOT), Dialog.ModalityType.APPLICATION_MODAL);
         dialogo.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         JPanel contenido = new JPanel(new BorderLayout(0,10));
@@ -86,12 +87,12 @@ final class SelectorFiltroAuditoria {
         JTextField filtro = new JTextField();
         filtro.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT, "Buscar " + titulo.toLowerCase(java.util.Locale.ROOT));
         contenido.add(filtro,BorderLayout.NORTH);
-        List<String> codigos = new ArrayList<>();
+        List<T> codigos = new ArrayList<>();
         DefaultTableModel filas = new DefaultTableModel(new String[]{titulo},0) {
             @Override public boolean isCellEditable(int f,int c) { return false; }
         };
         for (int i=0;i<opciones.getItemCount();i++) {
-            String codigo=opciones.getItemAt(i);
+            T codigo=opciones.getItemAt(i);
             codigos.add(codigo);
             filas.addRow(new Object[]{"Todas".equals(codigo) ? "Todas" : rotulo.apply(codigo)});
         }
