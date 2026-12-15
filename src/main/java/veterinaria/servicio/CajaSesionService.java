@@ -34,11 +34,17 @@ public class CajaSesionService {
         }
 
         CajaSesion sesionAbierta = tx.runInTx(em -> {
-            Long abiertas = em.createQuery(
-                    "SELECT COUNT(s) FROM CajaSesion s WHERE s.estado = :estado", Long.class)
+            // El rol administrativo preexistente actúa como punto común de bloqueo
+            // para aperturas, incluso cuando aún no hay sesiones de caja.
+            var coordinacion = em.createQuery("SELECT r FROM Rol r WHERE LOWER(r.nombreRol) = :rol ORDER BY r.idRol",
+                    veterinaria.entidad.Rol.class).setParameter("rol","administrador")
+                    .setLockMode(LockModeType.PESSIMISTIC_WRITE).setMaxResults(1).getResultList();
+            if(coordinacion.isEmpty()) throw new IllegalStateException("No se encontró el rol Administrador para coordinar la apertura.");
+            var abiertas = em.createQuery(
+                    "SELECT s FROM CajaSesion s WHERE s.estado = :estado", CajaSesion.class)
                     .setParameter("estado", CajaSesion.Estado.ABIERTA)
-                    .getSingleResult();
-            if (abiertas != null && abiertas > 0L) {
+                    .setLockMode(LockModeType.PESSIMISTIC_WRITE).setMaxResults(1).getResultList();
+            if (!abiertas.isEmpty()) {
                 throw new IllegalStateException("Ya existe una sesión de caja abierta.");
             }
 
@@ -54,13 +60,23 @@ public class CajaSesionService {
             sesion.setUsuarioApertura(managed);
             em.persist(sesion);
             em.flush();
+            AuditoriaService.registrarOperacion(em,managed,"APERTURA_CAJA","CajaSesion",
+                    sesion.getIdCajaSesion(),"CAJA","Apertura de caja. Efectivo inicial: "+montoInicial,null,null);
             return sesion;
         });
-        auditoria.registrarConUsuario(usuario, "APERTURA_CAJA", "CajaSesion",
-                sesionAbierta.getIdCajaSesion(), "CAJA",
-                "Apertura de caja. Efectivo inicial: " + montoInicial,
-                AuditoriaService.RESULT_OK, null, null, null);
         return sesionAbierta;
+    }
+
+    /** Lectura actual bajo bloqueo hasta finalizar la operación. Compatible con MariaDB. */
+    public static CajaSesion bloquearAbierta(EntityManager em, String mensaje) {
+        var sesiones=em.createQuery("SELECT s FROM CajaSesion s WHERE s.estado = :estado ORDER BY s.fechaApertura DESC",CajaSesion.class)
+                .setParameter("estado",CajaSesion.Estado.ABIERTA)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE).setMaxResults(1).getResultList();
+        if(sesiones.isEmpty())throw new IllegalStateException(mensaje);
+        CajaSesion sesion=sesiones.get(0);
+        em.refresh(sesion,LockModeType.PESSIMISTIC_WRITE);
+        if(sesion.getEstado()!=CajaSesion.Estado.ABIERTA)throw new IllegalStateException("La caja se cerró antes de confirmar la operación.");
+        return sesion;
     }
 
     public BigDecimal calcularEfectivoEsperado(Long idSesion) {
@@ -81,7 +97,7 @@ public class CajaSesionService {
                 throw new IllegalStateException("La sesión de caja no está abierta.");
             }
 
-            BigDecimal esperado = calcularEfectivoEsperado(em, idSesion);
+            BigDecimal esperado = EgresoCajaService.efectivo(em, sesion, true);
             BigDecimal diferencia = efectivoContado.subtract(esperado);
             String motivo = motivoDiferencia == null ? "" : motivoDiferencia.trim();
             if (diferencia.compareTo(BigDecimal.ZERO) != 0 && motivo.isEmpty()) {
@@ -101,16 +117,11 @@ public class CajaSesionService {
             sesion.setUsuarioCierre(managed);
             sesion.setEstado(CajaSesion.Estado.CERRADA);
             em.merge(sesion);
+            AuditoriaService.registrarOperacion(em,managed,"CIERRE_CAJA","CajaSesion",sesion.getIdCajaSesion(),
+                    "CAJA","Cierre de caja. Esperado: "+esperado+", contado: "+efectivoContado+", diferencia: "+diferencia,
+                    null,motivo);
             return sesion;
         });
-        BigDecimal esperado = sesionCerrada.getEfectivoEsperado();
-        BigDecimal diferencia = sesionCerrada.getDiferencia();
-        auditoria.registrarConUsuario(usuario, "CIERRE_CAJA", "CajaSesion",
-                sesionCerrada.getIdCajaSesion(), "CAJA",
-                "Cierre de caja. Esperado: " + esperado + ", contado: " + efectivoContado
-                + ", diferencia: " + diferencia
-                + (diferencia == null || diferencia.signum() == 0 ? "" : ", motivo: " + sesionCerrada.getMotivoDiferencia()),
-                AuditoriaService.RESULT_OK, null, null, null);
         return sesionCerrada;
     }
 
