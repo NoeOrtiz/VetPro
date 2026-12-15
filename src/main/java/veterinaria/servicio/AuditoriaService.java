@@ -19,12 +19,18 @@ public class AuditoriaService {
     /** Registro de negocio dentro de la misma transacción. */
     public static void registrarEnTransaccion(javax.persistence.EntityManager em, String accion,
             String entidad, Integer id, String modulo, String descripcion, String antes, String despues) {
-        Usuario actor=SesionUsuario.getInstancia().getUsuario();
+        registrarOperacion(em,SesionUsuario.getInstancia().getUsuario(),accion,entidad,
+                id==null?null:id.longValue(),modulo,descripcion,antes,despues);
+    }
+
+    /** Auditoría atómica con el actor explícito de la operación financiera. */
+    public static void registrarOperacion(javax.persistence.EntityManager em, Usuario actor, String accion,
+            String entidad, Long id, String modulo, String descripcion, String antes, String despues) {
         if(actor==null || actor.getIdUsuario()==null) throw new SecurityException("La operación requiere un usuario autenticado.");
         Auditoria a=new Auditoria();
         a.setUsuario(em.getReference(Usuario.class,actor.getIdUsuario()));
         a.setFechaHora(LocalDateTime.now());a.setAccion(accion);a.setEntidad(entidad);
-        a.setEntidadId(id==null?null:id.longValue());a.setModulo(modulo);a.setDescripcion(descripcion);
+        a.setEntidadId(id);a.setModulo(modulo);a.setDescripcion(descripcion);
         a.setResultado(RESULT_OK);a.setDatosAntes(antes);a.setDatosDespues(despues);
         em.persist(a);
     }
