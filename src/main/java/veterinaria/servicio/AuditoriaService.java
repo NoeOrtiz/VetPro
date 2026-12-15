@@ -105,7 +105,15 @@ public class AuditoriaService {
         }
     }
 
+    public AuditoriaDAO.OpcionesFiltro opcionesFiltro() {
+        return auditoriaDAO.opcionesFiltro();
+    }
+
     public List<Auditoria> buscar(Date desde, Date hasta, Integer usuarioId, String accion, String entidad) {
+        return buscar(desde, hasta, usuarioId, accion, entidad, null);
+    }
+
+    public List<Auditoria> buscar(Date desde, Date hasta, Integer usuarioId, String accion, String entidad, String resultado) {
         java.time.LocalDateTime desdeLDT = null;
         java.time.LocalDateTime hastaLDT = null;
 
@@ -120,10 +128,10 @@ public class AuditoriaService {
             hastaLDT = hasta.toInstant()
                     .atZone(java.time.ZoneId.systemDefault())
                     .toLocalDate()
-                    .atTime(23, 59, 59);
+                    .atTime(java.time.LocalTime.MAX);
         }
 
-        return auditoriaDAO.buscar(desdeLDT, hastaLDT, usuarioId, accion, entidad);
+        return auditoriaDAO.buscar(desdeLDT, hastaLDT, usuarioId, accion, entidad, resultado);
     }
 
     public Auditoria obtenerPorId(Long id) {
