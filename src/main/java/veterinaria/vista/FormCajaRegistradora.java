@@ -3961,6 +3961,14 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         proveedores.setSelectedIndex(-1);
         javax.swing.JComboBox<MetodoPago> medio = new javax.swing.JComboBox<>(metodos.toArray(new MetodoPago[0]));
         medio.setSelectedIndex(-1);
+        javax.swing.JComboBox<CompraProveedor> facturas = new javax.swing.JComboBox<>();
+        facturas.setRenderer(new javax.swing.DefaultListCellRenderer(){
+            @Override public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> l,Object v,int i,boolean sel,boolean foco){
+                super.getListCellRendererComponent(l,v,i,sel,foco);
+                if(v instanceof CompraProveedor f)setText(f.getNumeroFactura()+" — "+formatoPesos(f.getSaldoPendiente()));
+                return this;
+            }
+        });
         JTextField saldo = new JTextField();
         JTextField importe = new JTextField();
         JTextField restante = new JTextField();
@@ -3971,7 +3979,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         datos.putClientProperty("FlatLaf.styleClass", "tarjeta");
         datos.add(new JLabel("Proveedor:"));
         datos.add(proveedores, "growx, hmin 34");
-        datos.add(new JLabel("Saldo adeudado:"));
+        datos.add(new JLabel("Factura pendiente:"));
+        datos.add(facturas,"growx, hmin 34");
+        datos.add(new JLabel("Saldo de la factura:"));
         datos.add(saldo, "growx, hmin 34");
         datos.add(new JLabel("Importe a pagar:"));
         datos.add(importe, "growx, hmin 34");
@@ -3996,18 +4006,35 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         limpiar.setEnabled(habilitado);
         Runnable actualizar = () -> {
             int i = proveedores.getSelectedIndex();
-            saldo.setText(i < 0 ? "" : formatoPesos(deudas.get(i).getSaldoActual()));
+            CompraProveedor factura=(CompraProveedor)facturas.getSelectedItem();
+            saldo.setText(factura==null?"":formatoPesos(factura.getSaldoPendiente()));
             restante.setText("");
             revisar.setEnabled(false);
-            if (!habilitado || i < 0) return;
+            if (!habilitado || i < 0 || factura==null) return;
             try {
                 BigDecimal valor = leerImporteProveedor(importe.getText());
-                BigDecimal pendiente = deudas.get(i).getSaldoActual().subtract(valor);
+                BigDecimal pendiente = factura.getSaldoPendiente().subtract(valor);
                 restante.setText(formatoPesos(pendiente));
                 revisar.setEnabled(valor.signum() > 0 && pendiente.signum() >= 0 && medio.getSelectedItem() != null);
             } catch (IllegalArgumentException ignored) { }
         };
-        proveedores.addActionListener(e -> { importe.setText(""); actualizar.run(); });
+        facturas.setEnabled(false);
+        proveedores.addActionListener(e -> {
+            facturas.removeAllItems();facturas.setEnabled(false);importe.setText("");
+            int i=proveedores.getSelectedIndex();
+            if(i>=0)try{
+                var pendientes=new CompraProveedorDAO().pendientesPorProveedor(deudas.get(i).getProveedor().getIdProveedor());
+                BigDecimal suma=pendientes.stream().map(CompraProveedor::getSaldoPendiente).reduce(BigDecimal.ZERO,BigDecimal::add);
+                if(suma.compareTo(deudas.get(i).getSaldoActual())!=0){
+                    JOptionPane.showMessageDialog(dialogo,"El saldo de la cuenta no coincide con las facturas. Revisá los movimientos históricos antes de pagar.","Saldo a revisar",JOptionPane.WARNING_MESSAGE);
+                }else{
+                    for(var f:pendientes)facturas.addItem(f);
+                    facturas.setSelectedIndex(-1);facturas.setEnabled(habilitado&&!pendientes.isEmpty());
+                }
+            }catch(RuntimeException ex){JOptionPane.showMessageDialog(dialogo,ex.getMessage(),"Facturas",JOptionPane.ERROR_MESSAGE);}
+            actualizar.run();
+        });
+        facturas.addActionListener(e->{importe.setText("");actualizar.run();});
         medio.addActionListener(e -> actualizar.run());
         importe.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { actualizar.run(); }
@@ -4028,10 +4055,14 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             int i = proveedores.getSelectedIndex();
             if (i < 0 || !(medio.getSelectedItem() instanceof MetodoPago mp)) return;
             CuentaCorrienteProveedor cc = deudas.get(i);
+            CompraProveedor factura=(CompraProveedor)facturas.getSelectedItem();
+            if(factura==null)return;
             BigDecimal monto = leerImporteProveedor(importe.getText());
             JPanel resumenPago = new JPanel(new MigLayout("insets 8, fillx, wrap 2, gapy 12", "[grow,fill][right]"));
             resumenPago.add(new JLabel("Proveedor:"));
             resumenPago.add(new JLabel(proveedores.getSelectedItem().toString()), "wrap");
+            resumenPago.add(new JLabel("Factura:"));
+            resumenPago.add(new JLabel(factura.getNumeroFactura()),"wrap");
             resumenPago.add(new JLabel("Medio de pago:"));
             resumenPago.add(new JLabel(mp.getNombre()), "wrap");
             resumenPago.add(new JLabel("Importe a pagar:"));
@@ -4039,14 +4070,14 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             totalPago.setFont(totalPago.getFont().deriveFont(java.awt.Font.BOLD, 22f));
             resumenPago.add(totalPago, "wrap");
             resumenPago.add(new JLabel("Saldo restante:"));
-            resumenPago.add(new JLabel(formatoPesos(cc.getSaldoActual().subtract(monto))), "wrap");
+            resumenPago.add(new JLabel(formatoPesos(factura.getSaldoPendiente().subtract(monto))), "wrap");
             // El diálogo de revisión debe pertenecer a esta ventana modal.
             int opcion = JOptionPane.showConfirmDialog(dialogo, resumenPago, "Confirmar pago",
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (opcion != JOptionPane.OK_OPTION) return;
             revisar.setEnabled(false);
             try {
-                pagoProveedorService.registrarPago(cc.getIdCuentaCorrienteProveedor(), mp.getIdMetodoPago(), monto, usuario, clave);
+                pagoProveedorService.registrarPagoFactura(cc.getIdCuentaCorrienteProveedor(), factura.getIdCompraProveedor(), mp.getIdMetodoPago(), monto, usuario, clave);
                 actualizarForm();
                 dialogo.dispose();
                 JOptionPane.showMessageDialog(this, "Pago registrado correctamente.");
