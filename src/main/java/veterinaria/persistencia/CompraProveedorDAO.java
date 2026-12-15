@@ -173,6 +173,9 @@ public class CompraProveedorDAO {
             String numeroFactura = compra.getNumeroFactura() == null ? "" : compra.getNumeroFactura().trim();
             if (idProveedor == null || numeroFactura.isEmpty())
                 throw new IllegalArgumentException("Proveedor y número de factura son obligatorios");
+            // Serializa el alta de facturas del mismo proveedor.
+            Proveedor proveedorBloqueado=em.find(Proveedor.class,idProveedor,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if(proveedorBloqueado==null)throw new IllegalStateException("El proveedor no existe.");
             Long duplicadas = em.createQuery(
                     "SELECT COUNT(c) FROM CompraProveedor c WHERE c.proveedor.idProveedor = :idProv "
                     + "AND c.numeroFactura = :nf AND c.estado <> :anulada", Long.class)
@@ -204,6 +207,14 @@ public class CompraProveedorDAO {
                     throw new IllegalArgumentException("Cuenta Corriente no es un medio de pago de la compra");
                 }
                 CajaSesion sesion = buscarCajaAbierta(em);
+                em.lock(sesion,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+                if(sesion.getEstado()!=CajaSesion.Estado.ABIERTA)throw new IllegalStateException("La caja se cerró antes de registrar el pago.");
+                if(mp.isAfectaEfectivo()){
+                    em.flush();
+                    BigDecimal disponible=veterinaria.servicio.EgresoCajaService.efectivo(em,sesion,true);
+                    if(pago.getMonto().compareTo(disponible)>0)
+                        throw new IllegalStateException("Efectivo insuficiente en Caja. Disponible: "+veterinaria.util.MoneyUtil.formatPesos(disponible));
+                }
                 pago.setMetodoPago(mp);
                 pago.setCompra(compraManaged);
                 CajaMovimiento mov = new CajaMovimiento();
