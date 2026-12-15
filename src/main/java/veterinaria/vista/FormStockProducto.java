@@ -130,7 +130,7 @@ public class FormStockProducto extends javax.swing.JPanel {
 
 
         jpListaProductos.removeAll();
-        jpListaProductos.setLayout(new BorderLayout(0, 4));
+        jpListaProductos.setLayout(new BorderLayout(0, 2));
         jpListaProductos.setOpaque(false);
         scroll1.setBorder(BorderFactory.createEmptyBorder());
         scroll1.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
@@ -217,6 +217,8 @@ public class FormStockProducto extends javax.swing.JPanel {
         tableStockProducto.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         tableStockProducto.setOpaque(true);
         EstiloHibrido.tablaClientes(tableStockProducto, -1);
+        // Informe denso: aprovechar el alto disponible sin reducir fuente ni truncar textos.
+        tableStockProducto.setRowHeight(com.formdev.flatlaf.util.UIScale.scale(28));
         int[] anchos = {85,70,195,125,245,95,95,115};
         for (int i = 0; i < tableStockProducto.getColumnCount(); i++) {
             var col = tableStockProducto.getColumnModel().getColumn(i);
@@ -246,12 +248,14 @@ public class FormStockProducto extends javax.swing.JPanel {
                     tableStockProducto.convertColumnIndexToView(col), col == 1 || col == 2 ? txtBuscar : null);
             if (col != 1) alturas.add(medir);
         }
+        // Mantener la altura real de cada registro: las descripciones largas siguen completas.
         paginas.activarFilasMultilinea(fila -> {
             int alto = tableStockProducto.getRowHeight();
             for (var medir : alturas) alto = Math.max(alto, medir.applyAsInt(fila));
             return alto;
         });
         pieTabla.setOpaque(false);
+        if (paginas.getControles().getLayout() instanceof java.awt.FlowLayout flujo) flujo.setVgap(1);
         pieTabla.add(paginas.getControles(), "paginas");
         pieTabla.add(estadoConsulta, "estado");
         jpListaProductos.add(pieTabla, BorderLayout.SOUTH);
