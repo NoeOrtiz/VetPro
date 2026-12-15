@@ -96,7 +96,7 @@ public final class EgresoCajaService {
             if (datos.proveedorId()!=null && proveedor == null) throw new IllegalStateException("El proveedor no existe.");
             String descripcion = datos.descripcion(proveedor==null?null:nombre(proveedor));
             CajaMovimiento previo = em.createQuery("SELECT m FROM CajaMovimiento m WHERE m.claveOperacion = :clave", CajaMovimiento.class)
-                    .setParameter("clave", clave).setLockMode(LockModeType.PESSIMISTIC_READ).getResultStream().findFirst().orElse(null);
+                    .setParameter("clave", clave).setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultStream().findFirst().orElse(null);
             if (previo != null) {
                 if (previo.getMonto().compareTo(datos.monto()) != 0 || !descripcion.equals(previo.getDescripcion())
                         || !Objects.equals(previo.getUsuario().getIdUsuario(), usuario.getIdUsuario())
@@ -112,9 +112,9 @@ public final class EgresoCajaService {
             Usuario registrado = em.find(Usuario.class, usuario.getIdUsuario());
             if (registrado == null || !registrado.isActivo()) throw new IllegalStateException("El usuario está inactivo.");
             MetodoPago medio = datos.metodoPagoId()!=null
-                    ? em.find(MetodoPago.class,datos.metodoPagoId(),LockModeType.PESSIMISTIC_READ)
+                    ? em.find(MetodoPago.class,datos.metodoPagoId(),LockModeType.PESSIMISTIC_WRITE)
                     : em.createQuery("SELECT m FROM MetodoPago m WHERE m.activo = true AND m.afectaEfectivo = true AND LOWER(TRIM(m.nombre)) IN ('efectivo', 'pago efectivo') ORDER BY m.idMetodoPago", MetodoPago.class)
-                    .setLockMode(LockModeType.PESSIMISTIC_READ).getResultList().stream()
+                    .setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList().stream()
                     .sorted(java.util.Comparator.comparingInt(m -> "efectivo".equalsIgnoreCase(m.getNombre().trim()) ? 0 : 1))
                     .findFirst().orElseThrow(() -> new IllegalStateException("No hay un medio de pago Efectivo habilitado."));
             if(!esMedioReal(medio))throw new IllegalArgumentException("Seleccioná un medio de pago real y activo.");
@@ -155,7 +155,8 @@ public final class EgresoCajaService {
     public static BigDecimal efectivo(EntityManager em, CajaSesion sesion, boolean bloquear) {
         var q = em.createQuery("SELECT m FROM CajaMovimiento m WHERE m.cajaSesion.idCajaSesion = :id AND m.eliminado = false AND m.afectaEfectivo = true", CajaMovimiento.class)
                 .setParameter("id", sesion.getIdCajaSesion());
-        if (bloquear) q.setLockMode(LockModeType.PESSIMISTIC_READ);
+        // MariaDB no admite FOR SHARE generado por MySQL8Dialect. Mantener lectura bloqueante con FOR UPDATE.
+        if (bloquear) q.setLockMode(LockModeType.PESSIMISTIC_WRITE);
         BigDecimal saldo = sesion.getMontoInicial() == null ? BigDecimal.ZERO : sesion.getMontoInicial();
         for (CajaMovimiento m : q.getResultList()) {
             if (m.getTipoMovimiento() == CajaMovimiento.TipoMovimiento.CREDITO) saldo = saldo.add(m.getMonto());
