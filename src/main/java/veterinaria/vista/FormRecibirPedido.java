@@ -77,7 +77,7 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
             @Override public boolean isCellEditable(int f, int c) { return c == 0; }
         };
         modelPendientes = lectura("ID", "Código", "Producto", "Unidad", "Pedido", "Recibido", "Pendiente", "A recibir", "Costo orden", "Costo entrega");
-        modelRecepciones = lectura("ID", "Fecha", "Remito", "Factura", "Estado");
+        modelRecepciones = lectura("ID", "Fecha", "Remito", "Factura", "Estado", "Facturación");
         tableOrdenesConfirmadas.setModel(modelOrdenes);
         tablePendientePorProducto.setModel(modelPendientes);
         tableHistorialDeRecepciones.setModel(modelRecepciones);
@@ -102,7 +102,7 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
             columna.setMinWidth(minimo);
             columna.setPreferredWidth(Math.max(columna.getPreferredWidth(), minimo));
         }
-        prepararTabla(tableHistorialDeRecepciones, new int[]{0, 180, 180, 180, 140}, true);
+        prepararTabla(tableHistorialDeRecepciones, new int[]{0, 155, 145, 160, 125, 140}, true);
         tablePendientePorProducto.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
     }
 
@@ -247,7 +247,7 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
         JPanel his = pantalla("Historial de recepciones");
         JPanel hc = new JPanel(new BorderLayout(0, 8));
         hc.add(datosHistorial, BorderLayout.NORTH);
-        paginasHistorial = new PaginacionTablas(tableHistorialDeRecepciones, new JTextField(), 15, 1, 2, 3);
+        paginasHistorial = new PaginacionTablas(tableHistorialDeRecepciones, new JTextField(), 15, 1, 2, 3, 4, 5);
         paginasHistorial.preservarRenderizadoresPersonalizados();
         hc.add(tablaConPaginas(jspHistorialDeRecepciones, paginasHistorial), BorderLayout.CENTER);
         JButton volver = new JButton("Volver");
@@ -577,9 +577,15 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
         if (ordenSeleccionada == null) { volverListado(); return; }
         datosHistorial.setText(descripcionOrden(ordenSeleccionada));
         modelRecepciones.setRowCount(0);
+        java.util.Map<Long,String> facturas=null;
+        try{facturas=new veterinaria.persistencia.CompraProveedorDAO().facturasPorOrden(ordenSeleccionada.getIdCompraOrden());}
+        catch(RuntimeException ex){JOptionPane.showMessageDialog(this,"No se pudo consultar la vinculación de facturas: "+ex.getMessage(),"Recepciones",JOptionPane.WARNING_MESSAGE);}
         for (CompraRecepcion r : recepCtrl.buscarPorOrden(ordenSeleccionada.getIdCompraOrden())) {
+            String vinculada=facturas==null?null:facturas.get(r.getIdCompraRecepcion());
+            boolean anulada=r.getEstado()==CompraRecepcionEstado.ANULADA;
             modelRecepciones.addRow(new Object[]{r.getIdCompraRecepcion(), r.getFecha() == null ? "" : fechaHora.format(r.getFecha()),
-                r.getNumeroRemito(), r.getNumeroFactura(), r.getEstado() == CompraRecepcionEstado.ANULADA ? "Anulada" : "Confirmada"});
+                r.getNumeroRemito(), vinculada==null?r.getNumeroFactura():vinculada, anulada?"Anulada":"Confirmada",
+                anulada?"—":facturas==null?"No verificada":vinculada==null?"Pendiente":"Facturada"});
         }
         paginasHistorial.actualizar();
         actualizarHistorial();
@@ -622,8 +628,9 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
     private void actualizarHistorial() {
         int f = tableHistorialDeRecepciones.getSelectedRow();
         btnVer.setEnabled(f >= 0);
-        registrarFactura.setEnabled(permisoFacturar() && f>=0 && "Confirmada".equals(modelRecepciones.getValueAt(tableHistorialDeRecepciones.convertRowIndexToModel(f),4)));
-        btnAnular.setEnabled(permisoAnular && f >= 0 && "Confirmada".equals(modelRecepciones.getValueAt(tableHistorialDeRecepciones.convertRowIndexToModel(f), 4)));
+        boolean pendiente=f>=0 && "Pendiente".equals(modelRecepciones.getValueAt(tableHistorialDeRecepciones.convertRowIndexToModel(f),5));
+        registrarFactura.setEnabled(permisoFacturar() && pendiente);
+        btnAnular.setEnabled(permisoAnular && pendiente);
     }
     private void anularRecepcion() {
         if (!permisoAnular) return;
