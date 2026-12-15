@@ -75,6 +75,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     private final javax.swing.JComboBox<String> filtroEstado=new javax.swing.JComboBox<>(new String[]{"Activos","Todos","Pendiente","Confirmado","Completado","Cancelado","Desactivado"});
     private final javax.swing.JButton limpiarFiltro=new javax.swing.JButton("Limpiar");
     private final javax.swing.JButton btnImprimirListado=new javax.swing.JButton("Imprimir listado");
+    private final javax.swing.JButton verFicha=new javax.swing.JButton("Ver ficha");
     private veterinaria.util.PaginacionTablas paginas;
     private java.util.List<?> borradorInicial;
     private boolean soloLectura;
@@ -122,14 +123,16 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         jdcFechaBuscar.setDateFormatString("dd/MM/yyyy");veterinaria.util.ui.DateChooserThemeSupport.calendarioVet(jdcFechaBuscar);
         filtros.add(new javax.swing.JLabel("Fecha del turno:"));filtros.add(jdcFechaBuscar,"w 175!,h 34!");filtros.add(new javax.swing.JLabel("Estado:"));filtros.add(filtroEstado,"w 145!,h 34!");filtros.add(limpiarFiltro,"h 34!");filtros.add(btnNuevo,"skip 1,h 34!");
         panelBotones.add(filtros);
-        var acciones=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 0,fillx,gapx 6","[grow][][][][][][]"));
+        var acciones=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 0,fillx,gapx 6","[grow][][][][][][][]"));
         acciones.add(new javax.swing.JPanel(),"growx");
-        for(var b:new javax.swing.JButton[]{btnEditar,btnConfirmarTurno,btnAtenderTurno,btnCancelarTurno,btnEliminar,btnImprimirListado})acciones.add(b,"h 34!");
+        for(var b:new javax.swing.JButton[]{verFicha,btnEditar,btnConfirmarTurno,btnAtenderTurno,btnCancelarTurno,btnEliminar,btnImprimirListado})acciones.add(b,"h 34!");
         panelBotones.add(acciones);jpListaTurnos.add(panelBotones,java.awt.BorderLayout.NORTH);
         btnNuevo.setText("Nuevo turno");btnEditar.setText("Editar turno");btnAtenderTurno.setText("Registrar atención");btnConfirmarTurno.setText("Confirmar turno");btnCancelarTurno.setText("Cancelar turno");btnEliminar.setText("Desactivar");
         EstiloHibrido.estilizarAccionOperacion(btnEditar,"editar_usuario.svg");EstiloHibrido.estilizarAccionOperacion(btnConfirmarTurno,"revisar_aprobacion.svg");EstiloHibrido.estilizarAccionOperacion(btnAtenderTurno,"registrar_ingreso.svg");EstiloHibrido.estilizarAccionOperacion(btnEliminar,"desactivar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(verFicha,"ver_recibo.svg");EstiloHibrido.alturaAcciones(verFicha);verFicha.addActionListener(e->{Long id=obtenerIdTurnoSeleccionado();if(id!=null){var r=operarTurno.buscarTurnoPorId(id);if(r!=null)mostrarFichaTurno(r);}});
         EstiloHibrido.botonesSutiles(limpiarFiltro);EstiloHibrido.iconosBoton("limpiar_usuario.svg",limpiarFiltro);
         tableTurnos.getColumnModel().getColumn(6).setHeaderValue("Atendido por");
+        if(tableTurnos instanceof veterinaria.vista.table.AutoTable auto){auto.setAjustarAlturaAutomaticamente(false);auto.setAjustarAnchoAutomaticamente(false);auto.setIgnorarActualizacionesCheckbox(true);}
         tableTurnos.setMinimumSize(new java.awt.Dimension(0,0));tableTurnos.setPreferredSize(new java.awt.Dimension(0,0));tableTurnos.setRowHeight(34);
         scroll.setMinimumSize(new java.awt.Dimension(0,0));scroll.setVerticalScrollBarPolicy(javax.swing.JScrollPane.VERTICAL_SCROLLBAR_NEVER);scroll.setHorizontalScrollBarPolicy(javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         EstiloHibrido.tablaClientes(tableTurnos,-1);
@@ -158,7 +161,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         var botones=new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT,8,0));botones.setOpaque(false);
         btnLimpiar.setText("Limpiar campos");btnCancelar.setText("Cancelar");btnGuardar.setText("Guardar");EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGuardar);EstiloHibrido.iconosBoton("cancelar_usuario.svg",btnCancelar);
         botones.add(btnLimpiar);botones.add(btnCancelar);botones.add(btnGuardar);jpDatosTurno.add(botones);
-        for(var b:new javax.swing.JButton[]{btnNuevo,btnEditar,btnConfirmarTurno,btnAtenderTurno,btnCancelarTurno,btnEliminar,btnImprimirListado,limpiarFiltro,buscarCliente,quitarCliente,elegirHorario,btnGuardar,btnCancelar,btnLimpiar}){b.setFont(javax.swing.UIManager.getFont("Button.font"));EstiloHibrido.alturaAcciones(b);}
+        for(var b:new javax.swing.JButton[]{btnNuevo,verFicha,btnEditar,btnConfirmarTurno,btnAtenderTurno,btnCancelarTurno,btnEliminar,btnImprimirListado,limpiarFiltro,buscarCliente,quitarCliente,elegirHorario,btnGuardar,btnCancelar,btnLimpiar}){b.setFont(javax.swing.UIManager.getFont("Button.font"));EstiloHibrido.alturaAcciones(b);}
         for(var b:new javax.swing.JButton[]{btnGuardar,btnCancelar,elegirHorario})b.setPreferredSize(new java.awt.Dimension(150,34));
         jpListaTurnos.setMinimumSize(new java.awt.Dimension(0,0));panelBotones.setMinimumSize(new java.awt.Dimension(0,0));actualizarSelectorCliente();
         add(jpListaTurnos,java.awt.BorderLayout.CENTER);
@@ -207,7 +210,23 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         if(refId==null)return;
         var registro=operarTurno.buscarTurnoPorId(refId.longValue());if(registro==null){JOptionPane.showMessageDialog(this,"No se encontró el turno.");return;}
         jdcFechaBuscar.setDate(Date.from(registro.getFecha().atStartOfDay(ZoneId.systemDefault()).toInstant()));filtroEstado.setSelectedItem("Todos");cargarTurnosSegunRol();
-        JOptionPane.showMessageDialog(this,"Paciente: "+registro.getMascota().getNombre()+"\nServicio: "+registro.getTipoDeCita()+"\nFecha: "+registro.getFecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))+" "+registro.getHora()+"\nEstado: "+registro.getEstado()+"\nAtendido por: "+registro.getUsuarioAtiende(),"Ficha del turno",JOptionPane.INFORMATION_MESSAGE);
+        mostrarFichaTurno(registro);
+    }
+    private void mostrarFichaTurno(Peluqueria registro){
+        var m=registro.getMascota();
+        var panel=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 16,fillx,wrap 2,gapx 24,gapy 12","[grow,fill][grow,fill]"));
+        var titulo=new javax.swing.JLabel("Turno N.º "+registro.getIdTurno());EstiloHibrido.tituloPrincipal(titulo);panel.add(titulo,"span 2");
+        panel.add(campo("Paciente",new javax.swing.JLabel(m==null?"—":m.getNombre())));
+        panel.add(campo("Cliente",new javax.swing.JLabel(nombreCliente(m==null?null:m.getCliente()))));
+        panel.add(campo("Servicio",new javax.swing.JLabel(registro.getTipoDeCita())));
+        panel.add(campo("Precio",new javax.swing.JLabel(registro.getPrecioCerrado()==null?registro.getPresupuesto():moneda(registro.getPrecioCerrado()))));
+        panel.add(campo("Fecha",new javax.swing.JLabel(registro.getFecha()==null?"—":registro.getFecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")))));
+        panel.add(campo("Horario",new javax.swing.JLabel(registro.getHora()==null?"—":registro.getHora().format(HORA_FMT)+(registro.getHoraFinServicio()==null?"":" - "+registro.getHoraFinServicio().format(HORA_FMT)))));
+        panel.add(campo("Estado",new javax.swing.JLabel(java.util.Objects.toString(registro.getEstado(),"—"))));
+        panel.add(campo("Atendido por",new javax.swing.JLabel(java.util.Objects.toString(registro.getUsuarioAtiende(),"—"))));
+        var d=new javax.swing.JDialog(SwingUtilities.getWindowAncestor(this),"Ficha del turno",java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        var cerrar=new javax.swing.JButton("Cerrar");EstiloHibrido.botonesPrimarios(cerrar);EstiloHibrido.alturaAcciones(cerrar);cerrar.setPreferredSize(new java.awt.Dimension(150,34));cerrar.addActionListener(e->d.dispose());panel.add(cerrar,"span 2,align right");
+        d.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);d.setContentPane(panel);d.pack();d.setSize(Math.max(520,d.getWidth()),d.getHeight());d.setLocationRelativeTo(this);d.setVisible(true);
     }
 
     private Integer buscarFilaPorId(Integer idTurno) {
@@ -1352,7 +1371,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         for (Peluqueria turno : turnos) {
             String fecha = (turno.getFecha() != null) ? turno.getFecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "Fecha no disponible";
             String hora = (turno.getHora() != null) ? turno.getHora().toString() : "Hora no disponible";
-            String fechaHora = fecha + " a las " + hora;
+            String fechaHora = fecha + " " + hora;
 
             String nombreMascota = (turno.getMascota() != null) ? turno.getMascota().getNombre() : "Sin mascota";
 
@@ -1514,6 +1533,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     private void actualizarEstadoBotonesAccion() {
         if(jpDatosTurno.isVisible())return;
         var estado=obtenerEstadoTurnoSeleccionadoEnTabla();boolean activo=estado==EstadoPeluqueriaEnum.PENDIENTE||estado==EstadoPeluqueriaEnum.CONFIRMADO;
+        verFicha.setEnabled(estado!=null);
         btnNuevo.setVisible(true);btnNuevo.setEnabled(permiso("NUEVO")&&permiso("GUARDAR"));
         btnEditar.setVisible(true);btnEditar.setEnabled(activo&&permiso("EDITAR"));
         btnConfirmarTurno.setVisible(true);btnConfirmarTurno.setEnabled(estado==EstadoPeluqueriaEnum.PENDIENTE&&permiso("GUARDAR"));
