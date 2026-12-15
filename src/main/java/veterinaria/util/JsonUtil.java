@@ -22,6 +22,7 @@ public final class JsonUtil {
                         kv("nombreUsuario", u.getNombreUsuario()) + "," +
                         kv("email", u.getEmail()) + "," +
                         kv("rol", (u.getRol() != null ? u.getRol().getNombreRol() : null)) + "," +
+                        kv("activo", u.isActivo()) + "," +
                         kv("profesionalVeterinario", u.isProfesionalVeterinario()) + "," +
                         kv("fotoPerfil", u.getRutaImagenPerfil() != null && !u.getRutaImagenPerfil().isBlank()) + "," +
                         kv("persona", personaMini(u.getPersona())) +
