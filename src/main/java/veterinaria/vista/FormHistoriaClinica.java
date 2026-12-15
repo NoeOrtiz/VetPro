@@ -315,6 +315,16 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                                     tabla, valor, seleccionado, foco, fila, columnaVista);
                             String completo = veterinaria.util.ui.PresentacionHistoriaClinica.normalizar(valor == null ? "" : String.valueOf(valor));
                             int columnaModelo = tabla.convertColumnIndexToModel(columnaVista);
+                            if (columnaModelo == 3 && !completo.isBlank()) {
+                                completo = switch (completo.toUpperCase(java.util.Locale.ROOT)) {
+                                    case "HOSPITALIZACION", "HOSPITALIZACIÓN" -> "Hospitalización";
+                                    case "VISITA" -> "Visita";
+                                    case "PELUQUERIA", "PELUQUERÍA" -> "Peluquería";
+                                    default -> completo.equals(completo.toUpperCase(java.util.Locale.ROOT))
+                                            ? completo.substring(0, 1) + completo.substring(1).toLowerCase(java.util.Locale.ROOT)
+                                            : completo;
+                                };
+                            }
                             String consulta = buscarRegistros.getText().trim();
                             boolean coincide = !consulta.isEmpty() && columnaModelo >= 2 && columnaModelo <= 5
                                     && veterinaria.util.ManejoTablas.coincideBusqueda(completo, consulta, true);
@@ -330,7 +340,8 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                             }
                             setText("<html>" + html + "</html>");
                             setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 9, 0, 9));
-                            setToolTipText(completo.isBlank() ? null : "Ver ficha para consultar el registro completo.");
+                            setToolTipText(completo.isBlank() ? null : "<html><div style='width:360px'>"
+                                    + escaparHtml(completo).replace("\n", "<br>") + "</div></html>");
                             return this;
                         }
                     });
@@ -344,7 +355,7 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
     private void configurarAnchosHistoria() {
         javax.swing.table.TableColumnModel columnas = tableHistoriaClinica.getColumnModel();
         // Orden visible: Seleccionar, Fecha, Tipo, Profesional, Resumen, Observaciones.
-        int[] fijos = {100, 168, 155, 185};
+        int[] fijos = {90, 145, 135, 155};
         for (int i = 0; i < fijos.length; i++) {
             javax.swing.table.TableColumn columna = columnas.getColumn(i);
             columna.setMinWidth(i == 0 ? 82 : (i == 1 ? 120 : 78));
@@ -352,9 +363,9 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
             columna.setPreferredWidth(fijos[i]);
         }
         columnas.getColumn(4).setMinWidth(100);
-        columnas.getColumn(4).setPreferredWidth(330);
+        columnas.getColumn(4).setPreferredWidth(440);
         columnas.getColumn(5).setMinWidth(120);
-        columnas.getColumn(5).setPreferredWidth(490);
+        columnas.getColumn(5).setPreferredWidth(300);
         tableHistoriaClinica.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS);
     }
 

@@ -65,8 +65,13 @@ public class AuditoriaDetalleDialog extends JDialog {
                 cambios.add(texto("Los datos anteriores y posteriores guardados son iguales. No se registró el valor modificado.", 530),
                         "span 2, growx, wrap");
             } else if (presente(a.getDatosAntes()) && presente(a.getDatosDespues())) {
-                cambios.add(campo("Antes", antes, 250), "growx, aligny top");
-                cambios.add(campo("Después", despues, 250), "growx, aligny top, wrap");
+                JPanel comparacion = comparar(antes, despues);
+                if (comparacion != null) {
+                    cambios.add(comparacion, "span 2, growx, wrap");
+                } else {
+                    cambios.add(campo("Antes", antes, 330), "growx, aligny top");
+                    cambios.add(campo("Después", despues, 330), "growx, aligny top, wrap");
+                }
             } else if (presente(a.getDatosAntes())) {
                 cambios.add(campo("Antes", antes), "span 2, growx, wrap");
             } else {
@@ -104,9 +109,64 @@ public class AuditoriaDetalleDialog extends JDialog {
                 .getMaximumWindowBounds().height - 80));
         int alto = Math.min(altoMax, Math.max(330, contenido.getPreferredSize().height
                 + pie.getPreferredSize().height + 45));
-        setPreferredSize(new Dimension(640, alto));
+        setPreferredSize(new Dimension(Math.min(860, GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds().width - 40), alto));
         pack();
         EstiloHibrido.centrarDialogo(this);
+    }
+
+    private static java.util.Map<String, String> campos(String datos) {
+        java.util.Map<String, String> mapa = new java.util.LinkedHashMap<>();
+        for (String linea : datos.split("\\R|\\s+\\|\\s+(?=[\\p{L}][\\p{L}\\p{N} _/-]*:)")) {
+            int separador = linea.indexOf(':');
+            if (separador <= 0) return null;
+            String clave = linea.substring(0, separador).strip();
+            if (!clave.matches("[\\p{L}][\\p{L}\\p{N} _/-]*")) return null;
+            if (mapa.putIfAbsent(clave, linea.substring(separador + 1).strip()) != null) return null;
+        }
+        return mapa;
+    }
+
+    private static String valorVisible(String valor) {
+        if (valor == null) return "—";
+        if ("null".equalsIgnoreCase(valor)) return "Sin registrar";
+        if (valor.matches("\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}.*")) {
+            try {
+                return java.time.LocalDateTime.parse(valor.replace(' ', 'T'))
+                        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+            } catch (java.time.format.DateTimeParseException ex) {
+                return valor;
+            }
+        }
+        return valor;
+    }
+
+    private static JPanel comparar(String antes, String despues) {
+        java.util.Map<String, String> previo = campos(antes);
+        java.util.Map<String, String> posterior = campos(despues);
+        if (previo == null || posterior == null) return null;
+        java.util.Set<String> claves = new java.util.LinkedHashSet<>(previo.keySet());
+        claves.addAll(posterior.keySet());
+        JPanel panel = new JPanel(new MigLayout("insets 0, fillx, wrap 3, gapx 12, gapy 6",
+                "[150!,fill][grow,fill][grow,fill]"));
+        panel.setOpaque(false);
+        for (String titulo : new String[]{"Campo", "Antes", "Después"}) {
+            JLabel etiqueta = new JLabel(titulo);
+            etiqueta.setFont(etiqueta.getFont().deriveFont(Font.BOLD));
+            panel.add(etiqueta);
+        }
+        java.util.List<String> orden = new java.util.ArrayList<>(claves);
+        orden.sort(java.util.Comparator.comparing(k -> java.util.Objects.equals(previo.get(k), posterior.get(k))));
+        for (String clave : orden) {
+            boolean cambio = !java.util.Objects.equals(previo.get(clave), posterior.get(clave));
+            panel.add(new JSeparator(), "span 3, growx, wrap");
+            panel.add(texto(clave, 150), "aligny top");
+            panel.add(texto(valorVisible(previo.get(clave)), 280), "aligny top");
+            JTextArea nuevo = texto(valorVisible(posterior.get(clave)), 280);
+            if (cambio) nuevo.setFont(nuevo.getFont().deriveFont(Font.BOLD));
+            panel.add(nuevo, "aligny top");
+        }
+        return panel;
     }
 
     private static JPanel tarjeta() {
