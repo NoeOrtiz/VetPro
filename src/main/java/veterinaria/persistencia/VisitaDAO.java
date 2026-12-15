@@ -358,39 +358,18 @@ public class VisitaDAO {
         }
     }
 
+    @Deprecated
     public boolean eliminar(Visita visita) throws Exception {
-        EntityManager em = getEntityManager();
-        boolean state = false;
-        try {
-            em.getTransaction().begin();
-            Visita visitaManaged = em.find(Visita.class, visita.getIdVisita());
-            if (visitaManaged != null) {
-                String estado = (visitaManaged.getEstado() != null) ? visitaManaged.getEstado().trim().toUpperCase() : "";
-                if (!"FINALIZADO".equals(estado) && !"CANCELADO".equals(estado)) {
-                    visitaManaged.setEstado("CANCELADO");
-                    em.merge(visitaManaged);
-                    em.getTransaction().commit();
-
-                    auditoriaService.registrar("CANCELAR", "Visita", (visita != null ? Long.valueOf(visita.getIdVisita()) : null), "VisitaDAO", "Cancelación lógica de visita", AuditoriaService.RESULT_OK, null, null, null);
-                    state = true;
-                } else {
-                    em.getTransaction().rollback();
-                }
-            }
-        } catch (Exception e) {
-            if (em.getTransaction().isActive()) {
-                em.getTransaction().rollback();
-            }
-            throw e;
-        } finally {
-            if (em != null) {
-                em.close();
-            }
-        }
-        return state;
+        return cancelar(visita);
     }
 
     public boolean cancelar(Visita visita) throws Exception {
+        return cancelar(visita, null);
+    }
+
+    public boolean cancelar(Visita visita, String motivo) throws Exception {
+        if (motivo == null || motivo.isBlank() || motivo.strip().length() > 500)
+            throw new IllegalArgumentException("Ingrese un motivo de cancelación válido (hasta 500 caracteres).");
         if (visita == null || visita.getIdVisita() == null) {
             return false;
         }
@@ -416,10 +395,9 @@ public class VisitaDAO {
             }
 
             managed.setEstado("CANCELADO");
-            em.merge(managed);
+            AuditoriaService.registrarEnTransaccion(em, "CANCELAR", "Visita", managed.getIdVisita(),
+                    "VisitaDAO", "Cancelación de consulta. Motivo: " + motivo.strip(), estado, "CANCELADO");
             em.getTransaction().commit();
-
-            auditoriaService.registrar("UPDATE", "Visita", (visita != null ? Long.valueOf(visita.getIdVisita()) : null), "VisitaDAO", "Cancelación de visita", AuditoriaService.RESULT_OK, null, null, null);
             ok = true;
         } catch (Exception e) {
             if (em.getTransaction().isActive()) {

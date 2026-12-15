@@ -443,6 +443,7 @@ public class MainForm extends JLayeredPane {
         if (component instanceof FormInformesCajaMovimientos
                 || component instanceof FormCuentaCorrienteMovimientos
                 || component instanceof FormGestionCuentasCorrientes
+                || component instanceof veterinaria.vista.FormConsulta
                 || component instanceof FormHistoriaClinica
                 || component instanceof FormBienvenida
                 || component instanceof ClassConfig

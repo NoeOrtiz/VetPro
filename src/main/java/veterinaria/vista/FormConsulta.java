@@ -688,6 +688,7 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         // Las consultas conservan su renderer de estado y comparten el degradado de Clientes.
         veterinaria.util.ui.EstiloHibrido.tablaClientes(tableVisitas, -1);
         scroll1.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll1.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
         scroll1.setMinimumSize(new java.awt.Dimension(0, 0));
         jpListaVisitas.setMinimumSize(new java.awt.Dimension(0, 0));
         setMinimumSize(new java.awt.Dimension(0, 0));
@@ -2039,7 +2040,17 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
                    + "El registro se conservará como CANCELADO.",
                 "Confirmar cancelación", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (confirmacion != JOptionPane.YES_OPTION) return false;
-        if (!visitaControlador.cancelarVisita(seleccionada)) {
+        String motivo;
+        while (true) {
+            motivo = JOptionPane.showInputDialog(this, "Ingrese el motivo de cancelación de la consulta (obligatorio):",
+                    "Motivo de cancelación", JOptionPane.QUESTION_MESSAGE);
+            if (motivo == null) return false;
+            motivo = motivo.strip();
+            if (!motivo.isEmpty() && motivo.length() <= 500) break;
+            JOptionPane.showMessageDialog(this, "Ingrese un motivo válido de hasta 500 caracteres.",
+                    "Motivo obligatorio", JOptionPane.WARNING_MESSAGE);
+        }
+        if (!visitaControlador.cancelarVisita(seleccionada, motivo)) {
             JOptionPane.showMessageDialog(this,
                     "No se pudo cancelar. Compruebe que la consulta siga abierta.",
                     "Cancelación no realizada", JOptionPane.WARNING_MESSAGE);

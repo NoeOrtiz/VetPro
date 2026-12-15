@@ -83,8 +83,12 @@ public class VisitaControlador {
     }
 
     public boolean cancelarVisita(Visita visita) {
+        return cancelarVisita(visita, null);
+    }
+
+    public boolean cancelarVisita(Visita visita, String motivo) {
         try {
-            return visitaDAO.cancelar(visita);
+            return visitaDAO.cancelar(visita, motivo);
         } catch (Exception ex) {
             Logger.getLogger(VisitaControlador.class.getName()).log(Level.SEVERE, null, ex);
             return false;
