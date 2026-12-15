@@ -186,7 +186,8 @@ final class PanelInformePagosProveedores extends JPanel {
                     .setParameter("inicio", inicio).setParameter("fin", fin).getResultList();
             for (CompraProveedorPago pago : compras) {
                 resultado.add(fila(pago.getCajaMovimiento(), pago.getCompra().getProveedor(),
-                        "Pago de compra", pago.getCompra().getNumeroFactura()));
+                        pago.getCajaMovimiento().getDescripcion()!=null && pago.getCajaMovimiento().getDescripcion().startsWith("Pago de deuda a proveedor - Factura ")
+                                ? "Pago de deuda" : "Pago de compra", pago.getCompra().getNumeroFactura()));
             }
             List<CajaMovimiento> deudas = em.createQuery(
                     "SELECT m FROM CajaMovimiento m WHERE m.fecha >= :inicio AND m.fecha < :fin "
