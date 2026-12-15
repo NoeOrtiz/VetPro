@@ -19,6 +19,12 @@ public final class AuditoriaTextos {
         Map.entry("CAMBIAR_ESTADO","Cambio de estado"),
         Map.entry("COMPLETAR_INFORME","Finalización de informe"),
         Map.entry("DERIVAR","Derivación"),
+        Map.entry("VENTA","Registro de venta"),
+        Map.entry("COBRO_RECIBO","Cobro de recibo"),
+        Map.entry("CUENTA_CORRIENTE_COBRO","Cobro de cuenta corriente"),
+        Map.entry("PAGO_DEUDA_PROVEEDOR","Pago a proveedor"),
+        Map.entry("EGRESO_CAJA","Registro de gasto / egreso"),
+        Map.entry("FACTURA_PROVEEDOR","Registro de factura de proveedor"),
         Map.entry("APERTURA_CAJA","Apertura de caja"),
         Map.entry("CIERRE_CAJA","Cierre de caja"),
         Map.entry("DESACTIVAR","Desactivación"),
@@ -54,7 +60,9 @@ public final class AuditoriaTextos {
         return switch(codigo.toLowerCase(Locale.ROOT)) {
             case "auditoria" -> "Auditoría";
             case "cuentacorriente", "cuenta_corriente" -> "Cuenta corriente";
-            case "sesioncaja", "sesion_caja" -> "Sesión de caja";
+            case "cajasesion", "sesioncaja", "sesion_caja" -> "Sesión de caja";
+            case "cajamovimiento" -> "Movimiento de caja";
+            case "compraproveedor" -> "Factura de proveedor";
             case "configuracion" -> "Configuración";
             case "hospitalizacion" -> "Hospitalización";
             case "peluqueria" -> "Peluquería";
