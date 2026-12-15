@@ -2708,6 +2708,10 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
     /** No cambia el estado del paciente: vincula la atención a una solicitud urgente. */
     private boolean prepararAtencionProvisional() {
+        if ("Fallecimiento".equalsIgnoreCase(java.util.Objects.toString(mascotaSeleccionada.getMotivoBaja(),"").strip())) {
+            JOptionPane.showMessageDialog(this, "El paciente figura como fallecido. Debe rectificar la baja antes de registrar una atención.", "Paciente fallecido", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
         if (mascotaSeleccionada.isActivo()) {
             visita.setAtencionProvisional(false);
             visita.setIdSolicitudReactivacion(null);

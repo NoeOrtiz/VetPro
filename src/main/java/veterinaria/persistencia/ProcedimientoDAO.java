@@ -262,6 +262,8 @@ public class ProcedimientoDAO {
         EstadoProcedimiento previo=anterior==null?null:EstadoProcedimiento.fromEtiqueta(anterior.getEstado());
         if(estado==null || estado==EstadoProcedimiento.SELECCIONAR_ESTADO || p.getMascota()==null || p.getFechaIngreso()==null || p.getHora()==null)
             throw new IllegalArgumentException("Complete los datos del procedimiento.");
+        if(estado==EstadoProcedimiento.PENDIENTE || estado==EstadoProcedimiento.EN_PREPARACION || estado==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO)
+            veterinaria.servicio.ValidacionPaciente.noFallecido(em, p.getMascota().getIdMascota());
         if(previo==EstadoProcedimiento.DADO_DE_ALTA || previo==EstadoProcedimiento.CANCELADO)
             throw new IllegalArgumentException("No se puede modificar un procedimiento finalizado.");
         if(estado!=EstadoProcedimiento.PENDIENTE && !sesion.puedeOperacionClinica("FormProcedimientos."+accion))

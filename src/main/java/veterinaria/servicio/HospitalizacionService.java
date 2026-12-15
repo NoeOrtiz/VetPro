@@ -106,6 +106,7 @@ public class HospitalizacionService {
 
     /** Debe ejecutarse después de adquirir el mutex transaccional. */
     public static void validarSinOtraActiva(EntityManager em, Integer idMascota, Integer idExcluir) {
+        veterinaria.servicio.ValidacionPaciente.noFallecido(em, idMascota);
         var activas = em.createQuery(
                 "SELECT h FROM Hospitalizacion h WHERE h.mascota.idMascota = :idMascota "
                 + "AND LOWER(TRIM(COALESCE(h.estado, ''))) IN ('pendiente', 'internado', 'en observación') "

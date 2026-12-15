@@ -90,6 +90,7 @@ public class LaboratorioService {
             if (!autorizado(lab) || EstadoLaboratorio.fromEtiqueta(lab.getEstado()) != esperado) return false;
             String antes=resumenAuditoria(lab);
             if (destino == EstadoLaboratorio.EN_EXTRACCION) {
+                veterinaria.servicio.ValidacionPaciente.noFallecido(em, lab.getMascota().getIdMascota());
                 if (!puedeGestionarClinica() || lab.getFechaExtraccion() == null || lab.getFechaExtraccion().isAfter(LocalDate.now())) return false;
                 var simultaneas=em.createQuery("SELECT COUNT(l) FROM Laboratorio l WHERE l.mascota.idMascota=:mascota AND l.idLaboratorio<>:id AND l.estado=:estado",Long.class)
                         .setParameter("mascota",lab.getMascota().getIdMascota()).setParameter("id",id)
@@ -125,6 +126,7 @@ public class LaboratorioService {
 
     public static void validarEstudioActivo(EntityManager em,Integer mascota,String estudio,Integer excluir) {
         if(mascota==null || estudio==null || estudio.isBlank())throw new IllegalArgumentException("Seleccione paciente y estudio.");
+        veterinaria.servicio.ValidacionPaciente.noFallecido(em, mascota);
         var lista=em.createQuery("SELECT l FROM Laboratorio l WHERE l.mascota.idMascota=:mascota",Laboratorio.class)
                 .setParameter("mascota",mascota).getResultList();
         for(var otro:lista){

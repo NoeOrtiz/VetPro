@@ -45,6 +45,7 @@ public class VisitaDAO {
                         + " ya tiene una consulta activa (N.º " + existente[0] + ", " + estado
                         + "). Utilice la consulta existente o finalícela antes de registrar otra.");
             }
+            veterinaria.servicio.ValidacionPaciente.noFallecido(em, paciente.getIdMascota());
             if (!paciente.isActivo()) {
                 veterinaria.util.SesionUsuario sesion =
                         veterinaria.vista.application.Application.getSesionUsuario();
@@ -195,6 +196,7 @@ public class VisitaDAO {
             Visita siguiente = em.find(Visita.class, id);
             if (siguiente == null || !"EN_ESPERA".equals(siguiente.getEstado()))
                 throw new IllegalStateException("La cola cambió. Vuelva a intentar.");
+            veterinaria.servicio.ValidacionPaciente.noFallecido(em, siguiente.getMascota().getIdMascota());
             siguiente.setUsuarioAtiende(profesional);
             siguiente.setEstado("ATENDIENDO");
             em.flush();
@@ -235,6 +237,8 @@ public class VisitaDAO {
                     (sesion.getNombreApellido() == null || managed.getUsuarioAtiende() == null ||
                      !sesion.getNombreApellido().trim().equalsIgnoreCase(managed.getUsuarioAtiende().trim())))
                 throw new SecurityException("Esta consulta fue asignada a otro veterinario. Consulte al administrador.");
+            if ("ATENDIENDO".equals(nuevoEstado))
+                veterinaria.servicio.ValidacionPaciente.noFallecido(em, managed.getMascota().getIdMascota());
             if ("OBSERVACION".equals(actual) && "ATENDIENDO".equals(nuevoEstado)) {
                 String profesional = managed.getUsuarioAtiende();
                 Number ocupadas = (Number) em.createNativeQuery(
