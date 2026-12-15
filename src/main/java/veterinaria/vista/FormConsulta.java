@@ -94,6 +94,9 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
 
     public FormConsulta() {
         initComponents();
+        jdcFecha.setDateFormatString("dd/MM/yyyy");
+        veterinaria.util.ui.DateChooserThemeSupport.calendarioVet(jdcFecha);
+        veterinaria.util.ui.DateChooserThemeSupport.aplicar(jdcFecha);
         veterinaria.util.ui.EstiloHibrido.superficies(jpDatos, jpListaVisitas);
         veterinaria.util.ui.EstiloHibrido.titulos(lbListaDeVisitas);
         configurarPresentacionConsultas();
@@ -915,6 +918,8 @@ public class FormConsulta extends javax.swing.JPanel implements HistoriaEventoAb
         columnaOrigen.add(panelOrigenConsulta, java.awt.BorderLayout.NORTH);
         // Misma fila y ancho de columna para el seguimiento y el control.
         fechaProximoControl.setDateFormatString("dd/MM/yyyy");
+        veterinaria.util.ui.DateChooserThemeSupport.calendarioVet(fechaProximoControl);
+        veterinaria.util.ui.DateChooserThemeSupport.aplicar(fechaProximoControl);
         fechaProximoControl.setPreferredSize(new java.awt.Dimension(200, 32));
         fechaProximoControl.setToolTipText("Seleccione el próximo control desde el calendario; no agenda turno.");
         panelFechaControl = campoConsulta(
