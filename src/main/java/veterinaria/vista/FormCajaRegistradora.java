@@ -121,6 +121,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     private Timer relojTimer = null;
 
     private final boolean soloFacturasProveedor;
+    private PanelFacturasProveedor listadoFacturas;
+    private final java.util.List<veterinaria.entidad.CompraRecepcion> recepcionesFactura=new java.util.ArrayList<>();
+    private final JLabel resumenRecepciones=new JLabel("Sin recepción vinculada");
     public FormCajaRegistradora() { this(false); }
 
     public FormCajaRegistradora(boolean soloFacturasProveedor) {
@@ -155,7 +158,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             lbCompras.setText("Registrar factura de proveedor");
             btnCompras.setText("Nueva factura");
             btnCompras.setEnabled(btnRegistrarCompra.isEnabled());
-            if(btnCompras.isEnabled()) btnComprasActionPerformed(null);
+            listadoFacturas=new PanelFacturasProveedor(()->{btnComprasActionPerformed(null);sincronizarVistaCaja();},btnRegistrarCompra.isEnabled());
+            zonaCaja.add(listadoFacturas,"facturas");
+            listadoFacturas.cargar();
         }
         sincronizarVistaCaja();
         this.revalidate();
@@ -393,7 +398,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         boolean operando = jpAperturaCaja.isVisible() || jpCierreCaja.isVisible()
                 || jpRegistrarVentas.isVisible() || jpRegistrarCobros.isVisible()
                 || jpRegistrarCompras.isVisible();
-        vistasCaja.show(zonaCaja, operando ? "operaciones" : "accesos");
+        vistasCaja.show(zonaCaja, operando ? "operaciones" : soloFacturasProveedor && listadoFacturas!=null ? "facturas" : "accesos");
         if (btnVolverCaja != null) btnVolverCaja.setVisible(jpRegistrarVentas.isVisible());
         if (tituloOperacionCaja != null) {
             tituloOperacionCaja.setText(jpRegistrarCobros.isVisible() ? "Cobros y pagos de cuenta corriente"
@@ -791,6 +796,16 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         veterinaria.util.ui.DateChooserThemeSupport.aplicar(jdcFechaFacturaDeCompra);
         jdcFechaFacturaDeCompra.setDateFormatString("dd/MM/yyyy");
         datos.add(jdcFechaFacturaDeCompra, alto); datos.add(txtTotalFacturaCompra, alto);
+        JButton vincular=new JButton("Buscar recepción"), quitar=new JButton("Quitar selección");
+        EstiloHibrido.botonesPrimarios(vincular);EstiloHibrido.botonesSutiles(quitar);
+        EstiloHibrido.iconosBoton("buscar_primario.svg",vincular);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg",quitar);
+        JPanel enlaces=new JPanel(new MigLayout("insets 0,fillx","[grow,fill][][]"));
+        enlaces.setOpaque(false);enlaces.add(resumenRecepciones);enlaces.add(vincular,"h 34!");enlaces.add(quitar,"h 34!");
+        datos.add(enlaces,"span 2, growx, wrap");
+        vincular.addActionListener(e->buscarRecepcionFactura());
+        quitar.addActionListener(e->limpiarRecepcionesFactura());
+        jcbProveedorCompra.addActionListener(e->limpiarRecepcionesFactura());
         jpRegistrarCompras.add(datos, "growx");
 
         JPanel pagos = new JPanel(new MigLayout("insets 12, fillx, wrap 3, gapx 12, gapy 5", "[grow,fill][grow,fill][]"));
@@ -864,6 +879,75 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         EstiloHibrido.alturaAcciones(btnCancelarCompra,btnRegistrarCompra);
         acciones.add(btnCancelarCompra); acciones.add(btnRegistrarCompra);
         jpRegistrarCompras.add(acciones,"growx");
+    }
+
+    private void limpiarRecepcionesFactura(){
+        recepcionesFactura.clear();
+        resumenRecepciones.setText("Sin recepción vinculada");
+        resumenRecepciones.setToolTipText(null);
+    }
+    private BigDecimal totalRecepcionesFactura(){
+        BigDecimal total=BigDecimal.ZERO;
+        for(var r:recepcionesFactura)for(var it:r.getItems()){
+            if(it.getPrecioCostoUnitario()==null)return null;
+            total=total.add(it.getPrecioCostoUnitario().multiply(BigDecimal.valueOf(it.getCantidadRecibida())));
+        }
+        return total;
+    }
+    private void agregarRecepcionFactura(veterinaria.entidad.CompraRecepcion r){
+        if(recepcionesFactura.stream().anyMatch(x->x.getIdCompraRecepcion().equals(r.getIdCompraRecepcion())))return;
+        String ref=java.util.Objects.toString(r.getNumeroFactura(),"").strip();
+        String actual=txtNumeroFactura.getText().strip();
+        if(!ref.isEmpty()&&!actual.isEmpty()&&!ref.equalsIgnoreCase(actual)){
+            JOptionPane.showMessageDialog(this,"La recepción corresponde a otro número de factura.");return;
+        }
+        BigDecimal previo=totalRecepcionesFactura(), ingresado=null;
+        try{ingresado=MoneyUtil.parse(txtTotalFacturaCompra.getText());}catch(RuntimeException ex){}
+        boolean sugerir=txtTotalFacturaCompra.getText().isBlank()||(!recepcionesFactura.isEmpty()&&previo!=null&&ingresado!=null&&previo.compareTo(ingresado)==0);
+        recepcionesFactura.add(r);
+        if(actual.isEmpty()&&!ref.isEmpty())txtNumeroFactura.setText(ref);
+        BigDecimal total=totalRecepcionesFactura();
+        if(sugerir&&total!=null&&total.signum()>0)txtTotalFacturaCompra.setText(MoneyUtil.formatStandard(total));
+        else if(sugerir&&total==null)txtTotalFacturaCompra.setText("");
+        String ids=recepcionesFactura.stream().map(x->"#"+x.getIdCompraRecepcion()+" / OC "+x.getOrden().getNumeroOrden()).collect(java.util.stream.Collectors.joining(", "));
+        resumenRecepciones.setText(recepcionesFactura.size()+" recepción(es) vinculada(s)");
+        resumenRecepciones.setToolTipText(ids+(total==null?" | Costos incompletos":" | Costo informado: "+MoneyUtil.formatPesos(total)));
+    }
+    private void buscarRecepcionFactura(){
+        ProveedorItem p=(ProveedorItem)jcbProveedorCompra.getSelectedItem();
+        if(p==null||p.getIdProveedor()==0){JOptionPane.showMessageDialog(this,"Seleccioná primero el proveedor.");return;}
+        try{
+            var disponibles=new CompraProveedorDAO().recepcionesDisponibles(p.getIdProveedor()).stream()
+                .filter(r->recepcionesFactura.stream().noneMatch(x->x.getIdCompraRecepcion().equals(r.getIdCompraRecepcion()))).toList();
+            if(disponibles.isEmpty()){JOptionPane.showMessageDialog(this,"No hay recepciones confirmadas sin factura vinculada.");return;}
+            DefaultTableModel m=new DefaultTableModel(new String[]{"Recepción","Orden de compra","Remito","Factura informada"},0){
+                @Override public boolean isCellEditable(int r,int c){return false;}
+            };
+            for(var r:disponibles)m.addRow(new Object[]{r.getIdCompraRecepcion(),r.getOrden().getNumeroOrden(),r.getNumeroRemito(),r.getNumeroFactura()});
+            JTable t=new JTable(m);EstiloHibrido.tablaClientes(t,-1);
+            t.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+            JScrollPane sp=new JScrollPane(t,JScrollPane.VERTICAL_SCROLLBAR_NEVER,JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);sp.setWheelScrollingEnabled(false);
+            JTextField filtro=new JTextField();
+            JPanel panel=new JPanel(new MigLayout("insets 8,fillx,wrap 1","[grow,fill]"));
+            panel.add(new JLabel("Seleccioná una recepción. Podés agregar otras de la misma factura."));
+            filtro.putClientProperty("JTextField.placeholderText","Buscar recepción, orden o factura");
+            panel.add(filtro,"h 34!");panel.add(sp,"w 650!,h 230!");
+            PaginacionTablas pag=new PaginacionTablas(t,filtro,7,0,1,2,3);pag.activarTamanoAdaptable();panel.add(pag.getControles());
+            if(JOptionPane.showConfirmDialog(this,panel,"Buscar recepción",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION&&t.getSelectedRow()>=0)
+                agregarRecepcionFactura(disponibles.get(t.convertRowIndexToModel(t.getSelectedRow())));
+        }catch(RuntimeException ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Recepciones",JOptionPane.ERROR_MESSAGE);}
+    }
+    public void prepararFacturaDesdeRecepcion(veterinaria.entidad.CompraRecepcion r){
+        if(!soloFacturasProveedor||!sesion.puede("FormCajaRegistradora.GUARDAR")||r==null)return;
+        btnComprasActionPerformed(null);
+        Integer id=r.getOrden().getProveedor().getIdProveedor();
+        for(int i=0;i<jcbProveedorCompra.getItemCount();i++){
+            ProveedorItem item=(ProveedorItem)jcbProveedorCompra.getItemAt(i);
+            if(java.util.Objects.equals(id,item.getIdProveedor())){
+                jcbProveedorCompra.setSelectedIndex(i);agregarRecepcionFactura(r);break;
+            }
+        }
+        sincronizarVistaCaja();
     }
 
     private void configurarCobrosCuentaCorriente() {
@@ -3665,6 +3749,10 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             return;
         }
 
+        // Una factura independiente no modifica stock ni debe duplicar una recepción.
+        if(recepcionesFactura.isEmpty() && JOptionPane.showConfirmDialog(this,
+                "La factura se registrará sin recepción vinculada. ¿Continuar?", "Factura independiente",
+                JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
         // Confirmación final antes de registrar
         try {
             Object[] opciones = {"Sí", "No"};
@@ -3710,6 +3798,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             compra.setSaldoPendiente(montoCuentaCorriente);
             compra.setProveedor(proveedor);
             compra.setUsuario(usuario);
+            compra.getRecepciones().addAll(recepcionesFactura);
 
             List<CompraProveedorPago> pagos = new ArrayList<>();
 
@@ -3746,6 +3835,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
 
             compraDAO.crearCompraConPagosReales(compra, pagos, montoCuentaCorriente, usuario, ccpDAO, ccpMovDAO);
             actualizarForm();
+            if(listadoFacturas!=null)listadoFacturas.cargar();
 
             if (montoCuentaCorriente.signum() > 0 && sumaPagos.signum() > 0) {
                 JOptionPane.showMessageDialog(this, "Compra registrada con pago parcial. Saldo pendiente con el proveedor: $" + MoneyUtil.formatStandard(montoCuentaCorriente));
@@ -3813,6 +3903,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     }//GEN-LAST:event_btnLimpiarPagosComprasActionPerformed
 
     private void limpiarCompra() {
+        limpiarRecepcionesFactura();
         if (jcbProveedorCompra.getItemCount() > 0) {
             jcbProveedorCompra.setSelectedIndex(0);
         }
