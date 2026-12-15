@@ -57,15 +57,30 @@ public class AuditoriaDetalleDialog extends JDialog {
         }
         if (presente(a.getDatosAntes()) || presente(a.getDatosDespues())) {
             JPanel cambios = tarjeta();
-            cambios.add(encabezado("Datos del evento"), "span 2, wrap");
-            if (presente(a.getDatosAntes())) cambios.add(campo("Antes", a.getDatosAntes()), "span 2, growx, wrap");
-            if (presente(a.getDatosDespues())) cambios.add(campo("Después", a.getDatosDespues()), "span 2, growx, wrap");
+            cambios.add(encabezado("Cambios registrados"), "span 2, wrap");
+            String antes = AuditoriaTextos.datosLegibles(a.getDatosAntes());
+            String despues = AuditoriaTextos.datosLegibles(a.getDatosDespues());
+            if (presente(a.getDatosAntes()) && presente(a.getDatosDespues()) && antes.equals(despues)) {
+                cambios.add(campo("Información registrada", antes), "span 2, growx, wrap");
+                cambios.add(texto("Los datos anteriores y posteriores guardados son iguales. No se registró el valor modificado.", 530),
+                        "span 2, growx, wrap");
+            } else if (presente(a.getDatosAntes()) && presente(a.getDatosDespues())) {
+                cambios.add(campo("Antes", antes, 250), "growx, aligny top");
+                cambios.add(campo("Después", despues, 250), "growx, aligny top, wrap");
+            } else if (presente(a.getDatosAntes())) {
+                cambios.add(campo("Antes", antes), "span 2, growx, wrap");
+            } else {
+                cambios.add(campo("Después", despues), "span 2, growx, wrap");
+            }
             contenido.add(cambios);
         }
 
         JButton cerrar = new JButton("Cerrar");
         EstiloHibrido.botonesPrimarios(cerrar);
         EstiloHibrido.iconosBoton("cancelar_usuario.svg", cerrar);
+        if (cerrar.getIcon() instanceof com.formdev.flatlaf.extras.FlatSVGIcon icono) {
+            icono.setColorFilter(new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(c -> new Color(0x111111)));
+        }
         EstiloHibrido.alturaAcciones(cerrar);
         cerrar.addActionListener(e -> dispose());
         JPanel pie = EstiloHibrido.filaAcciones();
@@ -95,7 +110,7 @@ public class AuditoriaDetalleDialog extends JDialog {
     }
 
     private static JPanel tarjeta() {
-        JPanel panel = new JPanel(new MigLayout("insets 14, fillx, wrap 2, gapx 16, gapy 8",
+        JPanel panel = new JPanel(new MigLayout("insets 12, fillx, wrap 2, gapx 14, gapy 5",
                 "[grow,fill][grow,fill]"));
         panel.putClientProperty("FlatLaf.styleClass", "tarjeta");
         Color fondo = UIManager.getColor("Table.background");
@@ -108,12 +123,15 @@ public class AuditoriaDetalleDialog extends JDialog {
         return l;
     }
     private static JPanel campo(String nombre, String valor) {
+        int ancho = "Usuario".equals(nombre) || "Módulo".equals(nombre) ? 250 : 530;
+        return campo(nombre, valor, ancho);
+    }
+    private static JPanel campo(String nombre, String valor, int ancho) {
         JPanel panel = new JPanel(new BorderLayout(0, 3));
         panel.setOpaque(false);
         JLabel etiqueta = new JLabel(nombre);
         etiqueta.setForeground(colorSecundario());
         panel.add(etiqueta, BorderLayout.NORTH);
-        int ancho = "Usuario".equals(nombre) || "Módulo".equals(nombre) ? 250 : 530;
         panel.add(texto(valor, ancho), BorderLayout.CENTER);
         return panel;
     }
