@@ -96,17 +96,12 @@ public class CompraProveedorDAO {
     }
 
     public List<CompraProveedor> listarFacturas() {
-        try (var em = new EmCierre(getEntityManager())) {
-            return em.valor.createQuery("SELECT DISTINCT c FROM CompraProveedor c JOIN FETCH c.proveedor "
+        EntityManager em=getEntityManager();
+        try {
+            return em.createQuery("SELECT DISTINCT c FROM CompraProveedor c JOIN FETCH c.proveedor "
                     + "LEFT JOIN FETCH c.recepciones r LEFT JOIN FETCH r.orden ORDER BY c.fecha DESC, c.idCompraProveedor DESC",
                     CompraProveedor.class).getResultList();
-        }
-    }
-    // EntityManager JPA 2.2 no implementa AutoCloseable.
-    private static final class EmCierre implements AutoCloseable {
-        final EntityManager valor;
-        EmCierre(EntityManager valor){this.valor=valor;}
-        @Override public void close(){valor.close();}
+        } finally {em.close();}
     }
     public List<CompraProveedor> pendientesPorProveedor(Integer proveedor) {
         EntityManager em=getEntityManager();
@@ -116,6 +111,70 @@ public class CompraProveedorDAO {
                     .setParameter("p",proveedor).setParameter("anulada",CompraProveedorEstado.ANULADA).getResultList();
         } finally {em.close();}
     }
+    public java.util.Set<Integer> proveedoresConSaldoInconsistente() {
+        EntityManager em=getEntityManager();
+        try {
+            java.util.Map<Integer,BigDecimal> saldos=new java.util.HashMap<>();
+            for(Object[] fila:em.createQuery("SELECT f.proveedor.idProveedor,SUM(f.saldoPendiente) FROM CompraProveedor f "
+                    +"WHERE f.estado<>:a GROUP BY f.proveedor.idProveedor",Object[].class)
+                    .setParameter("a",CompraProveedorEstado.ANULADA).getResultList())
+                saldos.put((Integer)fila[0],fila[1]==null?BigDecimal.ZERO:(BigDecimal)fila[1]);
+            java.util.Set<Integer> diferencias=new java.util.HashSet<>();
+            for(Object[] fila:em.createQuery("SELECT c.proveedor.idProveedor,c.saldoActual FROM CuentaCorrienteProveedor c",Object[].class).getResultList()){
+                Integer id=(Integer)fila[0];BigDecimal suma=saldos.remove(id);
+                BigDecimal saldo=fila[1]==null?BigDecimal.ZERO:(BigDecimal)fila[1];
+                if(saldo.compareTo(suma==null?BigDecimal.ZERO:suma)!=0)diferencias.add(id);
+            }
+            saldos.forEach((id,saldo)->{if(saldo.signum()!=0)diferencias.add(id);});
+            return diferencias;
+        }finally{em.close();}
+    }
+
+    public Long facturaActivaPorNumero(Integer proveedor,String numero){
+        if(numero==null||numero.isBlank())return null;
+        EntityManager em=getEntityManager();
+        try{return em.createQuery("SELECT c.idCompraProveedor FROM CompraProveedor c WHERE c.proveedor.idProveedor=:p "
+                    +"AND c.numeroFactura=:n AND c.estado<>:a",Long.class)
+            .setParameter("p",proveedor).setParameter("n",numero.strip())
+            .setParameter("a",CompraProveedorEstado.ANULADA).setMaxResults(1).getResultStream().findFirst().orElse(null);}
+        finally{em.close();}
+    }
+
+    /** Una entrega posterior puede corresponder a una factura ya registrada. No crea otro pago ni deuda. */
+    public void vincularRecepcionExistente(Long idFactura,Long idRecepcion){
+        var sesion=veterinaria.util.SesionUsuario.getInstancia();
+        if(sesion.getUsuario()==null||!sesion.getUsuario().isActivo()||!sesion.puede("FormProveedores")
+                ||!sesion.puede("FormCajaRegistradora")||!sesion.puede("FormCajaRegistradora.GUARDAR"))
+            throw new SecurityException("No tiene permiso para vincular facturas.");
+        EntityManager em=getEntityManager();
+        try{
+            em.getTransaction().begin();
+            var factura=em.find(CompraProveedor.class,idFactura);
+            if(factura==null)throw new IllegalArgumentException("Factura inexistente.");
+            Integer proveedor=factura.getProveedor().getIdProveedor();
+            em.find(Proveedor.class,proveedor,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            var r=em.find(veterinaria.entidad.CompraRecepcion.class,idRecepcion,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            em.refresh(factura,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if(factura.getEstado()==CompraProveedorEstado.ANULADA||r==null
+                    ||r.getEstado()!=veterinaria.entidad.CompraRecepcionEstado.CONFIRMADA
+                    ||!proveedor.equals(r.getOrden().getProveedor().getIdProveedor()))
+                throw new IllegalStateException("Factura o recepción inválida.");
+            if(r.getNumeroFactura()!=null&&!r.getNumeroFactura().isBlank()
+                    &&!factura.getNumeroFactura().equalsIgnoreCase(r.getNumeroFactura().strip()))
+                throw new IllegalArgumentException("El número de factura no coincide.");
+            var existentes=em.createQuery("SELECT c FROM CompraProveedor c JOIN c.recepciones cr "
+                    +"WHERE cr.idCompraRecepcion=:id AND c.estado<>:a",CompraProveedor.class)
+                .setParameter("id",idRecepcion).setParameter("a",CompraProveedorEstado.ANULADA)
+                .setLockMode(javax.persistence.LockModeType.PESSIMISTIC_WRITE).getResultList();
+            if(!existentes.isEmpty())throw new IllegalStateException("La recepción ya está facturada.");
+            factura.getRecepciones().add(r);
+            veterinaria.servicio.AuditoriaService.registrarEnTransaccion(em,"UPDATE","CompraProveedor",null,"Proveedores",
+                "Vinculación de recepción con factura",null,"Factura ID "+idFactura+" | Recepción ID "+idRecepcion);
+            em.getTransaction().commit();
+        }catch(RuntimeException ex){if(em.getTransaction().isActive())em.getTransaction().rollback();throw ex;}
+        finally{em.close();}
+    }
+
     public boolean recepcionFacturada(Long id) {
         EntityManager em=getEntityManager();
         try{return !em.createQuery("SELECT c.idCompraProveedor FROM CompraProveedor c JOIN c.recepciones r "
