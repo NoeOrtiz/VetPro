@@ -140,7 +140,16 @@ public class PanelMetodosPago extends JPanel {
         veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(table,buscar,10,new int[]{2,3,6},new int[]{2,3,6});
         paginas.activarBusquedaPorPrefijo();
         paginas.preservarRenderizadoresPersonalizados();
-        paginas.activarTamanoAdaptable();
+        EstiloHibrido.tablaClientes(table,6);
+        table.getColumnModel().getColumn(0).setCellRenderer(new veterinaria.vista.table.TableGradientCheckBoxRenderer());
+        for(int c=4;c<=5;c++){
+            var renderer=new veterinaria.vista.table.TableGradientCell(0);
+            renderer.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+            table.getColumnModel().getColumn(c).setCellRenderer(renderer);
+        }
+        var altoNombre=EstiloHibrido.envolverColumnaAjustada(table,2,buscar);
+        var altoDescripcion=EstiloHibrido.envolverColumnaAjustada(table,3,buscar);
+        paginas.activarFilasMultilinea(fila -> Math.max(altoNombre.applyAsInt(fila),altoDescripcion.applyAsInt(fila)));
         buscar.setLayout(new BorderLayout());
         buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
         top.add(buscar,BorderLayout.CENTER);
@@ -159,6 +168,8 @@ public class PanelMetodosPago extends JPanel {
         });
         politica.setSelectedIndex(configuracion.getBoolean(clave, false) ? 1 : 0);
         JButton guardar = new JButton("Guardar regla");
+        EstiloHibrido.botonesPrimarios(guardar);
+        EstiloHibrido.alturaAcciones(guardar);
         guardar.addActionListener(e -> {
             boolean guardado = configuracion.setBoolean(clave, politica.getSelectedIndex() == 1,
                     "Aplicar el descuento de efectivo al importe asignado en pagos mixtos");
