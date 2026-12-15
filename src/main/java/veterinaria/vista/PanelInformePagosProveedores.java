@@ -90,8 +90,14 @@ final class PanelInformePagosProveedores extends JPanel {
         tabla.setFillsViewportHeight(true);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.getSelectionModel().addListSelectionListener(e -> detalle.setEnabled(tabla.getSelectedRow() >= 0));
-        add(EstiloHibrido.tablaRedondeada(new JScrollPane(tabla)), BorderLayout.CENTER);
+        tabla.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        JScrollPane scrollTabla = new JScrollPane(tabla,
+                JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollTabla.setWheelScrollingEnabled(false);
+        add(EstiloHibrido.tablaRedondeada(scrollTabla), BorderLayout.CENTER);
         paginas = new PaginacionTablas(tabla, new JTextField(), 15);
+        paginas.preservarRenderizadoresPersonalizados();
+        paginas.activarTamanoAdaptable();
         JPanel pie = new JPanel(new BorderLayout());
         pie.add(paginas.getControles(), BorderLayout.NORTH);
         JPanel totales = new JPanel(new MigLayout("insets 4 0 8 0", "[][]"));
