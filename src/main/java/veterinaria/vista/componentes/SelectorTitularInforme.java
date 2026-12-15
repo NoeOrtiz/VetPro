@@ -26,6 +26,7 @@ public final class SelectorTitularInforme extends JPanel {
     private Opcion seleccion;
     private boolean compra;
     private boolean clienteActivo;
+    private boolean proveedorFactura;
 
     private SelectorTitularInforme(String titulo, Supplier<List<Opcion>> consultar) {
         super(new MigLayout("insets 0, fillx, gapx 6", "[0:pref,grow,fill][]"));
@@ -130,6 +131,13 @@ public final class SelectorTitularInforme extends JPanel {
         return selector;
     }
 
+    /** Mismo selector de proveedores activos, con paginación sin barras para facturas. */
+    public static SelectorTitularInforme proveedoresParaFactura() {
+        SelectorTitularInforme selector = proveedorProducto();
+        selector.proveedorFactura = true;
+        return selector;
+    }
+
     /** Reflejar un proveedor ya guardado (también si posteriormente fue dado de baja).
      * No dispara una nueva elección ni consulta a la base. */
     public void mostrarProveedor(Integer id, String nombre) {
@@ -210,16 +218,16 @@ public final class SelectorTitularInforme extends JPanel {
         filtro.add(paginas.getBotonLimpiar(), BorderLayout.EAST);
         cuerpo.add(filtro, "growx, hmin 34");
         JScrollPane scroll = new JScrollPane(tabla);
-        scroll.setVerticalScrollBarPolicy(clienteActivo ? JScrollPane.VERTICAL_SCROLLBAR_NEVER : JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
-        if (clienteActivo) { scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER); scroll.setWheelScrollingEnabled(false); }
+        scroll.setVerticalScrollBarPolicy(clienteActivo || proveedorFactura ? JScrollPane.VERTICAL_SCROLLBAR_NEVER : JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        if (clienteActivo || proveedorFactura) { scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER); scroll.setWheelScrollingEnabled(false); }
         // Un listado pequeño no necesita una ventana con espacio vacío excesivo.
         int filasIniciales = Math.max(3, Math.min(15, opciones.size()));
         int altoPreferido = filasIniciales * tabla.getRowHeight() + tabla.getTableHeader().getPreferredSize().height + 8;
         Rectangle pantalla = EstiloHibrido.areaUtilDialogo(dialogo);
         altoPreferido = Math.min(altoPreferido, Math.max(120, pantalla.height - 260));
         scroll.setPreferredSize(new Dimension(compra ? 900 : 770, altoPreferido));
-        cuerpo.add(clienteActivo ? EstiloHibrido.tablaRedondeada(scroll) : scroll, "grow, w 460:pref, h 100:pref");
-        if (clienteActivo) paginas.activarTamanoAdaptable();
+        cuerpo.add(clienteActivo || proveedorFactura ? EstiloHibrido.tablaRedondeada(scroll) : scroll, "grow, w 460:pref, h 100:pref");
+        if (clienteActivo || proveedorFactura) paginas.activarTamanoAdaptable();
         paginas.activarFilasMultilinea(fila -> Math.max(alturaNombre.applyAsInt(fila),
                 Math.max(alturaCodigo.applyAsInt(fila), Math.max(alturaDocumento.applyAsInt(fila), alturaRubro.applyAsInt(fila)))));
         JButton cancelar = new JButton("Cancelar");
