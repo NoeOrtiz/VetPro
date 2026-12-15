@@ -54,7 +54,6 @@ import veterinaria.vista.FormProveedores;
 import veterinaria.vista.FormRecibirPedido;
 import veterinaria.vista.FormStockProducto;
 import veterinaria.vista.FormTurnosPeluqueria;
-import veterinaria.vista.PanelTiposCitaPeluqueria;
 import veterinaria.vista.FormUsuario;
 import veterinaria.vista.FormConsulta;
 import veterinaria.vista.FormBienvenida;
@@ -286,9 +285,6 @@ public class MainForm extends JLayeredPane {
                 break;
             case 2:
                 showFormConPermiso(new FormHistorialTurnos());
-                break;
-            case 3:
-                showFormConPermiso(new PanelTiposCitaPeluqueria());
                 break;
 
             default:

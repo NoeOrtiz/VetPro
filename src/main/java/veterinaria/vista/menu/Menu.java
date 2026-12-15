@@ -42,7 +42,7 @@ public class Menu extends JPanel {
         {"PROVEEDORES", "Gestión de Proveedores", "Órdenes de Compras", "Recepcionar Pedidos"}, // 7
         {"LABORATORIO", "Gestión de Pedidos"}, // 8
         {"HOSPITALIZACION", "Hospitalización", "Prodecimientos"}, // 9
-        {"TURNOS DE PELUQUERIA", "Gestionar Turnos", "Historial de Turnos", "Tipos de cita (Config.)"}, // 10
+        {"TURNOS DE PELUQUERIA", "Gestionar Turnos", "Historial de Turnos"}, // 10
         {"BACKUP", "Generar Respaldo"}, // 11
         {"AUDITORÍA"}, // 12
         {"CONFIGURACION", "Configuración General"}, // 13
@@ -268,9 +268,6 @@ public class Menu extends JPanel {
                 }
                 if (subIndex == 2) {
                     return "FormHistorialTurnos";
-                }
-                if (subIndex == 3) {
-                    return "PanelTiposCitaPeluqueria";
                 }
                 return null;
             case 11:

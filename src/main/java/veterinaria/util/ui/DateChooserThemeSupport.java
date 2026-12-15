@@ -3,6 +3,18 @@ package veterinaria.util.ui;
 import com.formdev.flatlaf.FlatLaf;
 import com.toedter.calendar.JDateChooser;
 import java.awt.AWTEvent;
+import java.awt.BorderLayout;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Insets;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import javax.swing.AbstractAction;
+import javax.swing.JButton;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -20,6 +32,84 @@ import javax.swing.SwingUtilities;
 public final class DateChooserThemeSupport {
 
     private static boolean instalado;
+    private static final String DISENO_INSTALADO="vetpro.dateChooser.disenoInstalado";
+    public static void calendarioVet(JDateChooser chooser) {
+        if (Boolean.TRUE.equals(chooser.getClientProperty(DISENO_INSTALADO))) {
+            return;
+        }
+        JButton boton = chooser.getCalendarButton();
+        Component ui = chooser.getDateEditor().getUiComponent();
+        if (boton == null || !(ui instanceof JTextField campo)) {
+            return;
+        }
+        chooser.putClientProperty(DISENO_INSTALADO, Boolean.TRUE);
+
+        boton.removeActionListener(chooser);
+        boton.addActionListener(e -> CalendarioFecha.mostrar(chooser));
+        if (boton.getParent() == chooser) {
+            chooser.remove(boton);
+        }
+        /*
+         * JTextFieldDateEditor calcula su ancho preferido solo con el patrón
+         * de fecha y no cuenta el botón interno. El selector suma el ancho del
+         * botón para ocupar lo mismo que antes y que el texto no se corte.
+         */
+        chooser.remove(ui);
+        chooser.setLayout(new DisposicionConBoton(boton));
+        chooser.add(ui, BorderLayout.CENTER);
+        boton.setText(null);
+        boton.setIcon(new CalendarioFecha.IconoCalendario());
+        boton.setDisabledIcon(null);
+        boton.setMnemonic(0);
+        boton.setMargin(new Insets(2, 4, 2, 4));
+        boton.putClientProperty("JButton.buttonType", "toolBarButton");
+        boton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        boton.setToolTipText("Abrir calendario (Alt + flecha abajo)");
+        boton.getAccessibleContext().setAccessibleName("Abrir calendario");
+        // FlatLaf quita el foco a los botones instalados directamente y trata de
+        // aplicar ese estilo sobre la clase anónima (no pública) de JCalendar.
+        JPanel extremo = new JPanel(new BorderLayout());
+        extremo.setOpaque(false);
+        extremo.setFocusable(false);
+        extremo.add(boton, BorderLayout.CENTER);
+        campo.putClientProperty("JTextField.trailingComponent", extremo);
+
+        String accion = "vetpro.abrirCalendario";
+        campo.getInputMap(JComponent.WHEN_FOCUSED).put(
+                KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, InputEvent.ALT_DOWN_MASK), accion);
+        campo.getInputMap(JComponent.WHEN_FOCUSED).put(
+                KeyStroke.getKeyStroke(KeyEvent.VK_F4, 0), accion);
+        campo.getActionMap().put(accion, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                CalendarioFecha.mostrar(chooser);
+            }
+        });
+
+        chooser.revalidate();
+        chooser.repaint();
+    }
+
+    /** BorderLayout que reserva en el ancho preferido el lugar del botón interno. */
+    private static final class DisposicionConBoton extends BorderLayout {
+        private static final long serialVersionUID = 1L;
+        private final transient JButton boton;
+
+        DisposicionConBoton(JButton boton) {
+            this.boton = boton;
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container target) {
+            Dimension d = super.preferredLayoutSize(target);
+            if (boton.isVisible()) {
+                d.width += boton.getPreferredSize().width + 2;
+            }
+            return d;
+        }
+    }
+
+
 
     private DateChooserThemeSupport() {
     }

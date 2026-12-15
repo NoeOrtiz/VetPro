@@ -82,6 +82,9 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         table.getColumnModel().getColumn(1).setPreferredWidth(75);
         table.getColumnModel().getColumn(2).setPreferredWidth(350);
         table.getColumnModel().getColumn(3).setPreferredWidth(115);
+        table.getColumnModel().getColumn(3).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer(){
+            @Override protected void setValue(Object v){try{setText("$ "+new java.text.DecimalFormat("#,##0.00",java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("es-AR"))).format(new BigDecimal(String.valueOf(v))));}catch(RuntimeException ex){super.setValue(v);}}
+        });
         table.getColumnModel().getColumn(4).setPreferredWidth(80);
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(800, 430));
@@ -105,7 +108,7 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         cargarTabla();
     }
 
-    private void cargarTabla() {
+    public void cargarTabla() {
         model.setRowCount(0);
         List<TipoCitaPeluqueria> lista = service.listarTodos();
         for (TipoCitaPeluqueria t : lista) {

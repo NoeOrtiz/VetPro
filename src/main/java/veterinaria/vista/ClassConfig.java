@@ -44,7 +44,7 @@ public class ClassConfig extends JPanel {
         tabs.addTab("Métodos de Pago", panelMetodosPago);
         tabs.addTab("Ventas", panelConfigVentas);
         tabs.addTab("Turnos y Horarios", panelConfigPeluqueria);
-        tabs.addTab("Tipos de Cita", panelTiposCitaPeluqueria);
+        tabs.addTab("Tipos de cita de peluquería", panelTiposCitaPeluqueria);
         tabs.addTab("Rubros / Stock", panelRubros);
         tabs.addTab("Historia Clínica", panelHistoriaClinica);
         tabs.addTab("Hospitalización", panelHospitalizacion);
@@ -72,6 +72,9 @@ public class ClassConfig extends JPanel {
                 break;
             case 3:
                 panelConfigPeluqueria.cargar();
+                break;
+            case 4:
+                panelTiposCitaPeluqueria.cargarTabla();
                 break;
             case 5:
                 panelRubros.refrescarTabla();

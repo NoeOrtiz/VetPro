@@ -30,6 +30,7 @@ import veterinaria.controlador.ClienteControlador;
 import veterinaria.controlador.PeluqueriaControlador;
 import veterinaria.entidad.Usuario;
 import veterinaria.entidad.Mascota;
+import veterinaria.entidad.Cliente;
 import veterinaria.entidad.AgendaSlot;
 import veterinaria.entidad.Peluqueria;
 import veterinaria.entidad.EstadoPeluqueriaEnum;
@@ -50,7 +51,9 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
 
     private final MascotaControlador operarMascota = new MascotaControlador();
     private final ClienteControlador clienteControlador = new ClienteControlador();
-    private ClienteMascotaSelector clienteMascotaSelector;
+    private Cliente clienteSeleccionado;
+    private final javax.swing.JTextField clienteVisible=new javax.swing.JTextField();
+    private final javax.swing.JButton buscarCliente=new javax.swing.JButton("Buscar cliente"), quitarCliente=new javax.swing.JButton("Quitar selección");
     private final PeluqueriaControlador operarTurno = new PeluqueriaControlador();
     private final ConfiguracionService configService = new ConfiguracionService();
     private final ManejoTablas operarTabla = new ManejoTablas();
@@ -77,7 +80,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     private boolean soloLectura;
     private java.util.List<?> datosBorrador(){
         Object tipo=jcbTipoDeCita.getSelectedItem();
-        return java.util.Arrays.asList(java.util.Objects.toString(jcbClienteDueño.getSelectedItem(),""),mascotaSeleccionada==null?null:mascotaSeleccionada.getIdMascota(),
+        return java.util.Arrays.asList(clienteSeleccionado==null?clienteVisible.getText():clienteSeleccionado.getIdCliente(),mascotaSeleccionada==null?null:mascotaSeleccionada.getIdMascota(),
             tipo instanceof TipoCitaPeluqueria tc?tc.getDescripcion():null,
             horarioServicio==null?null:horarioServicio.getFecha(),horarioServicio==null?null:horarioServicio.getHoraInicio(),txtPresupuesto.getText());
     }
@@ -99,16 +102,16 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         jcbTipoDeCita.addActionListener(e->actualizarEstadoBotonGuardar());
         wireTablaSeleccion();
         filtroEstado.addActionListener(e->cargarTurnosSegunRol());
-        jdcFechaBuscar.getDateEditor().addPropertyChangeListener("date",e->cargarTurnosSegunRol());
+        jdcFechaBuscar.addPropertyChangeListener("date",e->cargarTurnosSegunRol());
         limpiarFiltro.addActionListener(e->{jdcFechaBuscar.setDate(new Date());filtroEstado.setSelectedIndex(0);cargarTurnosSegunRol();});
         mostrarListado();
     }
     private javax.swing.JPanel campo(String etiqueta,javax.swing.JComponent componente){
-        var p=new javax.swing.JPanel(new java.awt.BorderLayout(0,4));p.setOpaque(false);p.add(new javax.swing.JLabel(etiqueta),java.awt.BorderLayout.NORTH);p.add(componente,java.awt.BorderLayout.CENTER);return p;
+        var p=new javax.swing.JPanel(new java.awt.BorderLayout(0,5));p.setOpaque(false);p.add(new javax.swing.JLabel(etiqueta),java.awt.BorderLayout.NORTH);p.add(componente,java.awt.BorderLayout.CENTER);java.awt.Dimension d=componente.getPreferredSize();componente.setPreferredSize(new java.awt.Dimension(d.width,34));componente.setMinimumSize(new java.awt.Dimension(0,34));return p;
     }
     private javax.swing.JPanel tarjeta(String titulo,String columnas){
         var p=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 13 16,fillx,gapx 10,gapy 6",columnas));
-        p.putClientProperty("FlatLaf.styleClass","tarjeta");var l=new javax.swing.JLabel(titulo);EstiloHibrido.tituloPrincipal(l);p.add(l,"span,wrap");return p;
+        p.putClientProperty("FlatLaf.styleClass","tarjeta");var l=new javax.swing.JLabel(titulo);l.setFont(l.getFont().deriveFont(java.awt.Font.BOLD));p.add(l,"span,wrap");return p;
     }
     private void construirVista(){
         removeAll();setLayout(new java.awt.BorderLayout(0,10));setBorder(javax.swing.BorderFactory.createEmptyBorder(10,16,12,16));
@@ -116,7 +119,8 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         jpListaTurnos.removeAll();jpListaTurnos.setLayout(new java.awt.BorderLayout(0,8));
         panelBotones.removeAll();panelBotones.setLayout(new net.miginfocom.swing.MigLayout("insets 0,fillx,wrap 1,gapy 6","[grow,fill]"));
         var filtros=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 0,fillx,gapx 8","[][175!][][145!][][grow][]"));
-        filtros.add(new javax.swing.JLabel("Fecha del turno:"));filtros.add(jdcFechaBuscar,"h 34!");filtros.add(new javax.swing.JLabel("Estado:"));filtros.add(filtroEstado,"h 34!");filtros.add(limpiarFiltro,"h 34!");filtros.add(btnNuevo,"skip 1,h 34!");
+        jdcFechaBuscar.setDateFormatString("dd/MM/yyyy");veterinaria.util.ui.DateChooserThemeSupport.calendarioVet(jdcFechaBuscar);
+        filtros.add(new javax.swing.JLabel("Fecha del turno:"));filtros.add(jdcFechaBuscar,"w 175!,h 34!");filtros.add(new javax.swing.JLabel("Estado:"));filtros.add(filtroEstado,"w 145!,h 34!");filtros.add(limpiarFiltro,"h 34!");filtros.add(btnNuevo,"skip 1,h 34!");
         panelBotones.add(filtros);
         var acciones=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 0,fillx,gapx 6","[grow][][][][][][]"));
         acciones.add(new javax.swing.JPanel(),"growx");
@@ -126,19 +130,27 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         EstiloHibrido.estilizarAccionOperacion(btnEditar,"editar_usuario.svg");EstiloHibrido.estilizarAccionOperacion(btnConfirmarTurno,"revisar_aprobacion.svg");EstiloHibrido.estilizarAccionOperacion(btnAtenderTurno,"registrar_ingreso.svg");EstiloHibrido.estilizarAccionOperacion(btnEliminar,"desactivar_usuario.svg");
         EstiloHibrido.botonesSutiles(limpiarFiltro);EstiloHibrido.iconosBoton("limpiar_usuario.svg",limpiarFiltro);
         tableTurnos.getColumnModel().getColumn(6).setHeaderValue("Atendido por");
-        tableTurnos.setMinimumSize(new java.awt.Dimension(0,0));tableTurnos.setPreferredSize(new java.awt.Dimension(0,0));tableTurnos.setRowHeight(32);
+        tableTurnos.setMinimumSize(new java.awt.Dimension(0,0));tableTurnos.setPreferredSize(new java.awt.Dimension(0,0));tableTurnos.setRowHeight(34);
         scroll.setMinimumSize(new java.awt.Dimension(0,0));scroll.setVerticalScrollBarPolicy(javax.swing.JScrollPane.VERTICAL_SCROLLBAR_NEVER);scroll.setHorizontalScrollBarPolicy(javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         EstiloHibrido.tablaClientes(tableTurnos,-1);
         tableTurnos.getColumnModel().getColumn(0).setCellRenderer(new veterinaria.vista.table.TableGradientCheckBoxRenderer());
         tableTurnos.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
-        for(int i=1;i<tableTurnos.getColumnCount();i++)tableTurnos.getColumnModel().getColumn(i).setCellRenderer(new veterinaria.vista.table.TableGradientCell(0));
+        int[] anchos={82,65,150,140,140,160,130,100,105};
+        for(int i=0;i<tableTurnos.getColumnCount();i++){var col=tableTurnos.getColumnModel().getColumn(i);col.setPreferredWidth(anchos[i]);if(i>0)col.setCellRenderer(i==8?new EstadoTurnoRenderer():new veterinaria.vista.table.TableGradientCell(0));}
+        tableTurnos.removeColumn(tableTurnos.getColumnModel().getColumn(6));tableTurnos.removeColumn(tableTurnos.getColumnModel().getColumn(4));
+        tableTurnos.getColumnModel().getColumn(1).setHeaderValue("N.º");tableTurnos.getColumnModel().getColumn(4).setHeaderValue("Servicio");
         jpListaTurnos.add(EstiloHibrido.tablaRedondeada(scroll),java.awt.BorderLayout.CENTER);
         EstiloHibrido.estilizarAccionOperacion(btnImprimirListado,"imprimir_recibo.svg");EstiloHibrido.alturaAcciones(btnImprimirListado);btnImprimirListado.addActionListener(e->imprimirListado());
         paginas=new veterinaria.util.PaginacionTablas(tableTurnos,new javax.swing.JTextField(),10,1,2,3,4,5,6,7,8);
         paginas.preservarRenderizadoresPersonalizados();paginas.activarTamanoAdaptable();jpListaTurnos.add(paginas.getControles(),java.awt.BorderLayout.SOUTH);
         jpDatosTurno.removeAll();jpDatosTurno.setLayout(new net.miginfocom.swing.MigLayout("insets 0,fillx,wrap 1,gapy 8","[grow,fill]"));
-        var paciente=tarjeta("Paciente","[grow,fill][grow,fill]");paciente.add(campo("Cliente: *",jcbClienteDueño),"growx");paciente.add(campo("Paciente: *",jcbPaciente),"growx,wrap");jpDatosTurno.add(paciente);
-        var servicio=tarjeta("Servicio","[grow,fill][grow,fill]");servicio.add(campo("Tipo de cita: *",jcbTipoDeCita),"growx");txtPresupuesto.setEditable(false);servicio.add(campo("Precio",txtPresupuesto),"growx,wrap");jpDatosTurno.add(servicio);
+        var paciente=tarjeta("Paciente","[grow,fill][0:260:400,grow,fill]");
+        var clientePanel=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 0,fillx,gapx 8","[160:250:500,grow,fill][][]"));clientePanel.setOpaque(false);
+        clienteVisible.putClientProperty("JTextField.placeholderText","Nombre, apellido o DNI");clientePanel.add(clienteVisible,"h 34!");clientePanel.add(buscarCliente,"h 34!");clientePanel.add(quitarCliente,"h 34!");
+        EstiloHibrido.botonesPrimarios(buscarCliente);EstiloHibrido.iconosBoton("buscar_primario.svg",buscarCliente);EstiloHibrido.botonesSutiles(quitarCliente);EstiloHibrido.iconosBoton("limpiar_usuario.svg",quitarCliente);EstiloHibrido.alturaAcciones(buscarCliente,quitarCliente);
+        paciente.add(campo("Cliente: *",clientePanel),"growx");paciente.add(campo("Paciente: *",jcbPaciente),"growx,wrap");jpDatosTurno.add(paciente);
+        buscarCliente.addActionListener(e->abrirBusquedaCliente());clienteVisible.addActionListener(e->abrirBusquedaCliente());quitarCliente.addActionListener(e->{seleccionarCliente(null,null);clienteVisible.requestFocusInWindow();});
+        var servicio=tarjeta("Servicio","[grow,fill][0:300:420,grow,fill]");servicio.add(campo("Tipo de cita: *",jcbTipoDeCita),"growx");txtPresupuesto.setEditable(false);servicio.add(campo("Precio",txtPresupuesto),"growx,wrap");jpDatosTurno.add(servicio);
         var agenda=tarjeta("Fecha y horario","[0:300:400,fill][][grow]");horarioVisible.setEditable(false);horarioVisible.putClientProperty("JTextField.placeholderText","Sin horario seleccionado");
         agenda.add(campo("Turno: *",horarioVisible),"growx");agenda.add(elegirHorario,"aligny bottom,h 34!");jpDatosTurno.add(agenda);
         EstiloHibrido.botonesPrimarios(elegirHorario);EstiloHibrido.iconosBoton("agendar_internacion.svg",elegirHorario);EstiloHibrido.alturaAcciones(elegirHorario);
@@ -146,7 +158,25 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         var botones=new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT,8,0));botones.setOpaque(false);
         btnLimpiar.setText("Limpiar campos");btnCancelar.setText("Cancelar");btnGuardar.setText("Guardar");EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGuardar);EstiloHibrido.iconosBoton("cancelar_usuario.svg",btnCancelar);
         botones.add(btnLimpiar);botones.add(btnCancelar);botones.add(btnGuardar);jpDatosTurno.add(botones);
+        for(var b:new javax.swing.JButton[]{btnNuevo,btnEditar,btnConfirmarTurno,btnAtenderTurno,btnCancelarTurno,btnEliminar,btnImprimirListado,limpiarFiltro,buscarCliente,quitarCliente,elegirHorario,btnGuardar,btnCancelar,btnLimpiar}){b.setFont(javax.swing.UIManager.getFont("Button.font"));EstiloHibrido.alturaAcciones(b);}
+        for(var b:new javax.swing.JButton[]{btnGuardar,btnCancelar,elegirHorario})b.setPreferredSize(new java.awt.Dimension(150,34));
+        jpListaTurnos.setMinimumSize(new java.awt.Dimension(0,0));panelBotones.setMinimumSize(new java.awt.Dimension(0,0));actualizarSelectorCliente();
         add(jpListaTurnos,java.awt.BorderLayout.CENTER);
+    }
+    private static final class EstadoTurnoRenderer extends veterinaria.vista.table.TableGradientCell{
+        private String texto="",tono="info";
+        EstadoTurnoRenderer(){super(0);}
+        @Override public java.awt.Component getTableCellRendererComponent(JTable t,Object v,boolean s,boolean f,int r,int c){
+            super.getTableCellRendererComponent(t,"",s,f,r,c);
+            var e=v instanceof EstadoPeluqueriaEnum ep?ep:PeluqueriaEstados.parse(java.util.Objects.toString(v,""));
+            texto=e==null?"":e.getLabel();tono=e==EstadoPeluqueriaEnum.COMPLETADO?"ok":e==EstadoPeluqueriaEnum.CANCELADO||e==EstadoPeluqueriaEnum.ELIMINADO?"error":e==EstadoPeluqueriaEnum.PENDIENTE?"warning":"info";return this;
+        }
+        @Override protected void paintComponent(java.awt.Graphics gr){
+            super.paintComponent(gr);if(texto.isBlank())return;
+            var g=(java.awt.Graphics2D)gr.create();try{g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,java.awt.RenderingHints.VALUE_ANTIALIAS_ON);g.setFont(getFont());var fm=g.getFontMetrics();int w=fm.stringWidth(texto)+16,h=fm.getHeight()+6,x=(getWidth()-w)/2,y=(getHeight()-h)/2;
+                var bg=javax.swing.UIManager.getColor("App.status."+tono+".background");var fg=javax.swing.UIManager.getColor("App.status."+tono+".foreground");g.setColor(bg==null?getBackground():bg);g.fillRoundRect(x,y,w,h,h,h);g.setColor(fg==null?getForeground():fg);g.drawString(texto,x+8,y+3+fm.getAscent());
+            }finally{g.dispose();}
+        }
     }
     private void imprimirListado(){
         if(!permiso("IMPRIMIR")||tableTurnos.getModel().getRowCount()==0)return;
@@ -159,7 +189,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         jLabel1.setText("Turnos — estética y peluquería");cargarTurnosSegunRol();revalidate();repaint();
     }
     private void mostrarEditor(String titulo){
-        remove(jpListaTurnos);jpListaTurnos.setVisible(false);add(jpDatosTurno,java.awt.BorderLayout.CENTER);jpDatosTurno.setVisible(true);jLabel1.setText(titulo);revalidate();repaint();actualizarEstadoBotonGuardar();borradorInicial=datosBorrador();
+        remove(jpListaTurnos);jpListaTurnos.setVisible(false);add(jpDatosTurno,java.awt.BorderLayout.CENTER);jpDatosTurno.setVisible(true);jLabel1.setText(titulo);revalidate();repaint();actualizarEstadoBotonGuardar();borradorInicial=datosBorrador();SwingUtilities.invokeLater(()->{if(clienteSeleccionado==null)clienteVisible.requestFocusInWindow();else jcbPaciente.requestFocusInWindow();});
     }
     private void abrirAgendaServicio(){
         if(soloLectura)return;
@@ -1147,25 +1177,43 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         actualizarEstadoBotonGuardar();
     }
 
-    private void cargarCombosBoxs() {
-        // Unificado: mismo patrón que FormHospitalizaciones (Cliente -> Mascota)
-        if (clienteMascotaSelector == null) {
-            clienteMascotaSelector = new ClienteMascotaSelector(
-                    jcbClienteDueño,
-                    jcbPaciente,
-                    clienteControlador,
-                    operarMascota,
-                    (m) -> {
-                        mascotaSeleccionada = m;
-                        // variable legacy (evita transient al persistir)
-                        mascota = m;
-                        try { actualizarEstadoBotonGuardar(); } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex); }
-                    }
-            );
-            clienteMascotaSelector.init();
-        } else {
-            clienteMascotaSelector.reset();
+    private void cargarCombosBoxs(){
+        jcbPaciente.setRenderer(new DefaultListCellRenderer(){
+            @Override public java.awt.Component getListCellRendererComponent(JList<?> l,Object v,int idx,boolean sel,boolean foco){
+                return super.getListCellRendererComponent(l,v instanceof Mascota m?m.getNombre():v,idx,sel,foco);
+            }
+        });
+        seleccionarCliente(null,null);
+    }
+    private static String nombreCliente(Cliente c){
+        if(c==null)return "";
+        return c.getPersona()==null?"Cliente N.º "+c.getIdCliente():
+            (java.util.Objects.toString(c.getPersona().getNombre(),"")+" "+java.util.Objects.toString(c.getPersona().getApellido(),"")).strip();
+    }
+    private void actualizarSelectorCliente(){
+        boolean libre=!soloLectura&&clienteSeleccionado==null;
+        clienteVisible.setEditable(libre);buscarCliente.setEnabled(libre);quitarCliente.setEnabled(!soloLectura&&clienteSeleccionado!=null);
+        jcbPaciente.setEnabled(!soloLectura&&clienteSeleccionado!=null&&jcbPaciente.getItemCount()>1);
+    }
+    private void seleccionarCliente(Cliente c,Mascota actual){
+        java.util.List<Mascota> mascotas=new java.util.ArrayList<>();
+        if(c!=null){
+            var todas=operarMascota.buscarTodasLasMascotas();
+            if(todas!=null)for(Mascota m:todas)if(m!=null&&m.isActivo()&&m.getCliente()!=null&&java.util.Objects.equals(m.getCliente().getIdCliente(),c.getIdCliente()))mascotas.add(m);
+            if(actual!=null&&mascotas.stream().noneMatch(m->java.util.Objects.equals(m.getIdMascota(),actual.getIdMascota())))mascotas.add(actual);
+            mascotas.sort(java.util.Comparator.comparing(Mascota::getNombre,String.CASE_INSENSITIVE_ORDER));
         }
+        clienteSeleccionado=c;clienteVisible.setText(nombreCliente(c));
+        DefaultComboBoxModel<Object> modelo=new DefaultComboBoxModel<>();modelo.addElement(c!=null&&mascotas.isEmpty()?"Sin mascotas activas":"Seleccionar mascota");
+        for(Mascota m:mascotas)modelo.addElement(m);
+        jcbPaciente.setModel(modelo);
+        if(actual!=null)for(int n=1;n<modelo.getSize();n++)if(java.util.Objects.equals(((Mascota)modelo.getElementAt(n)).getIdMascota(),actual.getIdMascota())){jcbPaciente.setSelectedIndex(n);break;}
+        enPacienteSeleccionado();actualizarSelectorCliente();actualizarEstadoBotonGuardar();
+    }
+    private void abrirBusquedaCliente(){
+        if(soloLectura||clienteSeleccionado!=null)return;
+        Cliente elegido=veterinaria.util.ui.BusquedaClienteTurno.elegir(this,clienteVisible.getText(),clienteControlador::buscarClientesActivos);
+        if(elegido!=null){seleccionarCliente(elegido,null);jcbPaciente.requestFocusInWindow();}
     }
 
     private void cargarComboVeterinarios() {
@@ -1329,9 +1377,9 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     }
 
     private void limpiarCamposFormulario() {
-        if(clienteMascotaSelector!=null)clienteMascotaSelector.reset();
+        seleccionarCliente(null,null);
         mascotaSeleccionada=null;mascota=null;horarioServicio=null;actualizarHoraLabel();
-        jcbClienteDueño.setEnabled(true);jcbPaciente.setEnabled(true);jcbTipoDeCita.setEnabled(true);
+        actualizarSelectorCliente();jcbTipoDeCita.setEnabled(true);
         cargarComboTipoCitaDesdeDB();jcbTipoDeCita.setSelectedIndex(0);txtPresupuesto.setText("");elegirHorario.setEnabled(!soloLectura);actualizarEstadoBotonGuardar();
     }
 
@@ -1362,7 +1410,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
             if (selectedRow == -1) {
                 return null;
             }
-            Object estadoObj = tableTurnos.getValueAt(selectedRow, 8);
+            Object estadoObj = tableTurnos.getModel().getValueAt(tableTurnos.convertRowIndexToModel(selectedRow), 8);
             if (estadoObj == null) return null;
             if (estadoObj instanceof EstadoPeluqueriaEnum) {
                 return (EstadoPeluqueriaEnum) estadoObj;
@@ -1377,13 +1425,13 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         Long id=obtenerIdTurnoSeleccionado();if(id==null)return false;
         turno=operarTurno.buscarTurnoPorId(id);if(turno==null)return false;
         if(!soloLectura&&PeluqueriaEstados.esNoEditable(turno.getEstado()))return false;
-        var m=turno.getMascota();if(m!=null&&m.getCliente()!=null){clienteMascotaSelector.seleccionarPorIds(m.getCliente().getIdCliente(),m.getIdMascota());mascotaSeleccionada=m;mascota=m;}
+        var m=turno.getMascota();if(m!=null&&m.getCliente()!=null){seleccionarCliente(m.getCliente(),m);}
         jcbTipoDeCita.setSelectedIndex(0);
         var tipoGuardado=turno.getTipoCitaPeluqueria();
         if(tipoGuardado!=null){boolean encontrado=false;for(int i=1;i<jcbTipoDeCita.getItemCount();i++){var t=jcbTipoDeCita.getItemAt(i);if(t!=null&&java.util.Objects.equals(t.getId(),tipoGuardado.getId())){jcbTipoDeCita.setSelectedIndex(i);encontrado=true;break;}}if(!encontrado){jcbTipoDeCita.addItem(tipoGuardado);jcbTipoDeCita.setSelectedItem(tipoGuardado);}}
         else seleccionarTipoCitaEnCombo(turno.getTipoDeCita());horarioServicio=agendaServicio.turnoActual(turno);actualizarHoraLabel();
         txtPresupuesto.setText(turno.getPrecioCerrado()==null?java.util.Objects.toString(turno.getPresupuesto(),""):moneda(turno.getPrecioCerrado()));
-        jcbClienteDueño.setEnabled(!soloLectura);jcbPaciente.setEnabled(!soloLectura);jcbTipoDeCita.setEnabled(!soloLectura);elegirHorario.setEnabled(!soloLectura);btnLimpiar.setEnabled(!soloLectura);
+        actualizarSelectorCliente();jcbTipoDeCita.setEnabled(!soloLectura);elegirHorario.setEnabled(!soloLectura);btnLimpiar.setEnabled(!soloLectura);
         return true;
     }
 
