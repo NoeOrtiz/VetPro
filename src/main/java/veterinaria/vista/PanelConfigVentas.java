@@ -79,77 +79,52 @@ public class PanelConfigVentas extends JPanel {
         header.add(title, BorderLayout.WEST);
         add(header, BorderLayout.NORTH);
 
-        JPanel center = new JPanel(new GridBagLayout());
-        GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(6, 6, 6, 6);
-        g.anchor = GridBagConstraints.WEST;
-        g.fill = GridBagConstraints.HORIZONTAL;
+        JPanel campos = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0,fillx,wrap 4,gapx 10,gapy 5","[][grow,fill][][grow,fill]"));
+        campos.add(new JLabel("% Ganancia global (por defecto)")); campos.add(spGananciaGlobal,"h 34!");
+        campos.add(new JLabel("Decimales en montos")); campos.add(spDecimales,"h 34!");
+        campos.add(new JLabel("Modo de redondeo")); campos.add(cbRedondeo,"h 34!");
+        campos.add(new JLabel("Método de pago por defecto")); campos.add(cbMetodoPagoDefault,"h 34!");
+        campos.add(new JLabel("Cliente por defecto")); campos.add(cbClienteDefault,"span 3,growx,h 34!");
+        campos.add(chkStockNegativo,"span 4");
+        campos.add(chkAbrirPdf,"span 2"); campos.add(chkImprimirAuto,"span 2");
 
-        int row = 0;
-
-        g.gridx = 0; g.gridy = row; g.weightx = 0;
-        center.add(new JLabel("% Ganancia global (fallback)"), g);
-        g.gridx = 1; g.weightx = 1;
-        center.add(spGananciaGlobal, g);
-
-        row++;
-        g.gridx = 0; g.gridy = row; g.weightx = 0;
-        center.add(new JLabel("Decimales en montos"), g);
-        g.gridx = 1; g.weightx = 1;
-        center.add(spDecimales, g);
-
-        row++;
-        g.gridx = 0; g.gridy = row; g.weightx = 0;
-        center.add(new JLabel("Modo de redondeo"), g);
-        g.gridx = 1; g.weightx = 1;
-        center.add(cbRedondeo, g);
-
-        row++;
-        g.gridx = 0; g.gridy = row; g.gridwidth = 2; g.weightx = 1;
-        center.add(chkStockNegativo, g);
-
-        row++;
-        g.gridy = row;
-        center.add(chkAbrirPdf, g);
-
-        row++;
-        g.gridy = row;
-        center.add(chkImprimirAuto, g);
-
-        row++;
-        g.gridwidth = 1;
-        g.gridx = 0; g.gridy = row; g.weightx = 0;
-        center.add(new JLabel("Cliente por defecto"), g);
-        g.gridx = 1; g.weightx = 1;
-        center.add(cbClienteDefault, g);
-
-        row++;
-        g.gridx = 0; g.gridy = row; g.weightx = 0;
-        center.add(new JLabel("Método de pago por defecto"), g);
-        g.gridx = 1; g.weightx = 1;
-        center.add(cbMetodoPagoDefault, g);
-
-        row++;
-        g.gridx = 0; g.gridy = row; g.gridwidth = 2; g.weightx = 1;
-        JLabel lbRubros = new JLabel("Ganancia por Rubro (opcional, si está vacío usa el global):");
-        lbRubros.setFont(lbRubros.getFont().deriveFont(java.awt.Font.BOLD));
-        center.add(lbRubros, g);
-
-        row++;
-        g.gridy = row;
-        g.fill = GridBagConstraints.BOTH;
-        g.weighty = 1;
+        JLabel lbRubros = new JLabel("Ganancia por rubro (opcional, si está vacío usa el global)");
+        EstiloHibrido.titulos(lbRubros);
         tblRubros.setRowHeight(30);
+        tblRubros.setFillsViewportHeight(true);
         tblRubros.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
         tblRubros.setToolTipText("Doble clic en el porcentaje para editar. Dejar vacío utiliza el porcentaje global.");
+        tblRubros.getTableHeader().setReorderingAllowed(false);
         JScrollPane sp = new JScrollPane(tblRubros);
-        sp.setPreferredSize(new Dimension(800, 150));
-        sp.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
-        center.add(sp, g);
-
-        JPanel body = new JPanel(new BorderLayout());
-        body.add(center, BorderLayout.NORTH);
-        add(body, BorderLayout.CENTER);
+        sp.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        sp.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setWheelScrollingEnabled(false);
+        JPanel rubros = new JPanel(new BorderLayout(0,5));
+        rubros.add(EstiloHibrido.tablaRedondeada(sp),BorderLayout.CENTER);
+        javax.swing.JTextField buscar = new javax.swing.JTextField();
+        buscar.putClientProperty("JTextField.placeholderText","Buscar rubro");
+        buscar.setPreferredSize(new Dimension(230,34));
+        veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(tblRubros,buscar,10,1,2);
+        paginas.activarBusquedaPorPrefijo();
+        paginas.preservarRenderizadoresPersonalizados();
+        paginas.activarTamanoAdaptable();
+        buscar.setLayout(new BorderLayout());
+        buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
+        JPanel encabezadoRubros = new JPanel(new BorderLayout(8,0));
+        encabezadoRubros.add(lbRubros,BorderLayout.WEST);
+        encabezadoRubros.add(buscar,BorderLayout.EAST);
+        rubros.add(encabezadoRubros,BorderLayout.NORTH);
+        rubros.add(paginas.getControles(),BorderLayout.SOUTH);
+        // El modelo completo de rubros sigue siendo la fuente de guardado.
+        rubroModel.addTableModelListener(e -> {
+            if(e.getFirstRow()==0 && e.getLastRow()==Integer.MAX_VALUE)
+                SwingUtilities.invokeLater(paginas::actualizar);
+        });
+        JPanel body = new JPanel(new BorderLayout(0,10));
+        body.add(campos,BorderLayout.NORTH);
+        body.add(rubros,BorderLayout.CENTER);
+        add(body,BorderLayout.CENTER);
 
         JPanel south = new JPanel();
         south.add(btnRecargar);
