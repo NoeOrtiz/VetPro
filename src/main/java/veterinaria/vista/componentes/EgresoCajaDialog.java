@@ -15,6 +15,7 @@ import veterinaria.entidad.Usuario;
 import veterinaria.entidad.MetodoPago;
 import veterinaria.entidad.util.ProveedorItem;
 import veterinaria.servicio.EgresoCajaService;
+import veterinaria.servicio.CatalogoGastosService;
 import veterinaria.util.MoneyUtil;
 import veterinaria.util.ui.EstiloHibrido;
 import veterinaria.util.ui.DateChooserThemeSupport;
@@ -24,7 +25,7 @@ public final class EgresoCajaDialog extends JDialog {
     private final EgresoCajaService servicio = new EgresoCajaService();
     private final Usuario usuario;
     private final String clave = "EGRESO-" + UUID.randomUUID();
-    private final JComboBox<EgresoCajaService.Categoria> categoria = new JComboBox<>(EgresoCajaService.Categoria.values());
+    private final JComboBox<CatalogoGastosService.Categoria> categoria = new JComboBox<>();
     private final JComboBox<MetodoPago> medio = new JComboBox<>();
     private final JTextField concepto = new JTextField();
     private final JTextField monto = new JTextField();
@@ -48,7 +49,7 @@ public final class EgresoCajaDialog extends JDialog {
     private EgresoCajaService.Datos borrador;
     private boolean ocupado;
     private boolean guardado;
-    private boolean mediosListos;
+    private boolean mediosListos, categoriasListas;
 
     private EgresoCajaDialog(Window owner, Usuario usuario) {
         super(owner, "Registrar gasto / egreso", ModalityType.APPLICATION_MODAL);
@@ -125,7 +126,9 @@ public final class EgresoCajaDialog extends JDialog {
         acciones();
         medio.addActionListener(e -> {actualizarRestante();acciones();});
         cargarProveedores();
+        categoria.addActionListener(e->acciones());
         cargarMedios();
+        cargarCategorias();
         cargarSaldo();
         SwingUtilities.invokeLater(concepto::requestFocusInWindow);
     }
@@ -175,6 +178,23 @@ public final class EgresoCajaDialog extends JDialog {
                 } catch (Exception ex) { error(ex); }
                 proveedor.setEnabled(proveedor.getItemCount()>0);
                 acciones();
+            }
+        }.execute();
+    }
+
+    private void cargarCategorias(){
+        categoria.setEnabled(false);
+        new SwingWorker<java.util.List<CatalogoGastosService.Categoria>,Void>(){
+            @Override protected java.util.List<CatalogoGastosService.Categoria> doInBackground(){return CatalogoGastosService.activas();}
+            @Override protected void done(){
+                if(!isDisplayable())return;
+                try{
+                    for(var c:get())categoria.addItem(c);
+                    categoria.setSelectedIndex(-1);
+                    categoriasListas=categoria.getItemCount()>0;
+                    if(!categoriasListas)aviso.setText("No hay categorías activas.");
+                }catch(Exception ex){error(ex);}
+                categoria.setEnabled(categoriasListas);acciones();
             }
         }.execute();
     }
@@ -246,7 +266,7 @@ public final class EgresoCajaDialog extends JDialog {
         revisar.setVisible(borrador==null);
         volver.setVisible(borrador!=null);
         confirmar.setVisible(borrador!=null);
-        revisar.setEnabled(!ocupado && borrador == null && estado != null && mediosListos && medio.getSelectedItem()!=null);
+        revisar.setEnabled(!ocupado && borrador == null && estado != null && mediosListos && medio.getSelectedItem()!=null && categoriasListas && categoria.getSelectedItem()!=null);
         confirmar.setEnabled(!ocupado && borrador != null && estado != null
                 && (!afectaEfectivo() || borrador.monto().compareTo(estado.disponible()) <= 0));
     }
@@ -261,7 +281,7 @@ public final class EgresoCajaDialog extends JDialog {
             var datos = new EgresoCajaService.Datos(importe(), concepto.getText(),
                     p == null || p.getIdProveedor()==0 ? null : p.getIdProveedor(), comprobante.getText(),
                     f == null ? null : f.toInstant().atZone(ZoneId.systemDefault()).toLocalDate(), observacion.getText(),
-                    (EgresoCajaService.Categoria)categoria.getSelectedItem(),mp.getIdMetodoPago());
+                    (CatalogoGastosService.Categoria)categoria.getSelectedItem(),mp.getIdMetodoPago());
             datos.descripcion(p==null?null:p.toString());
             if (mp.isAfectaEfectivo() && datos.monto().compareTo(estado.disponible()) > 0) throw new IllegalArgumentException("Efectivo insuficiente en Caja.");
             borrador = datos;
