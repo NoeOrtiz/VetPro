@@ -782,18 +782,18 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         jpRegistrarCompras.removeAll();
         jpRegistrarCompras.setOpaque(false);
         jpRegistrarCompras.setLayout(new java.awt.BorderLayout(0,4));
-        JPanel cuerpoFactura=new JPanel(new MigLayout("insets 6 12 4 12, fillx, wrap 1, gapy 6", "[grow,fill]"));
+        JPanel cuerpoFactura=new JPanel(new MigLayout("insets 6 12 4 12, fillx, wrap 1, gapy 12", "[grow,fill]"));
         cuerpoFactura.setOpaque(false);
         jpRegistrarCompras.add(cuerpoFactura,java.awt.BorderLayout.CENTER);
         String alto = "h 34!, growx, wmin 0";
-        JPanel datos = new JPanel(new MigLayout("insets 8 12 8 12, fillx, wrap 3, gapx 12, gapy 3", "[grow,fill][grow,fill][grow,fill]"));
+        JPanel datos = new JPanel(new MigLayout("insets 10 16 10 16, fillx, wrap 3, gapx 16, gapy 3", "[grow,fill][grow,fill][grow,fill]"));
         datos.putClientProperty("FlatLaf.styleClass", "tarjeta");
         JLabel titulo = new JLabel("Datos de la factura");
         titulo.putClientProperty("FlatLaf.styleClass", "seccion");
-        datos.add(titulo, "span 3, wrap");
+        datos.add(titulo, "span 3, gapbottom 4, wrap");
         selectorProveedorFactura=veterinaria.vista.componentes.SelectorTitularInforme.proveedoresParaFactura();
         datos.add(new JLabel("Proveedor: *"),"span 3, wrap");
-        datos.add(selectorProveedorFactura,"span 3, growx, h 34!, wrap");
+        datos.add(selectorProveedorFactura,"span 3, growx, h 34!, gapbottom 6, wrap");
         selectorProveedorFactura.addPropertyChangeListener("titular",e->{
             if(e.getNewValue() instanceof Integer id) seleccionarProveedorFactura(id);
         });
@@ -807,9 +807,9 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         EstiloHibrido.estilizarAccionOperacion(verRecepciones,"ver_recibo.svg");
         EstiloHibrido.iconosBoton("buscar_primario.svg",vincular);
         EstiloHibrido.iconosBoton("limpiar_usuario.svg",quitar);
-        JPanel enlaces=new JPanel(new MigLayout("insets 0,fillx","[grow,fill][][][]"));
+        JPanel enlaces=new JPanel(new MigLayout("insets 0,fillx,gapx 8","[grow,fill][][][]"));
         enlaces.setOpaque(false);enlaces.add(resumenRecepciones);enlaces.add(vincular,"h 34!");enlaces.add(verRecepciones,"h 34!");enlaces.add(quitar,"h 34!");
-        datos.add(enlaces,"span 3, growx, wrap");
+        datos.add(enlaces,"span 3, growx, gaptop 5, wrap");
         vincular.addActionListener(e->buscarRecepcionFactura());
         quitar.addActionListener(e->limpiarRecepcionesFactura());
         verRecepciones.addActionListener(e->mostrarRecepcionesFactura());
@@ -826,12 +826,12 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         });
         cuerpoFactura.add(datos, "growx");
 
-        JPanel pagos = new JPanel(new MigLayout("insets 8 12 8 12, fillx, wrap 3, gapx 12, gapy 3", "[grow,fill][grow,fill][]"));
+        JPanel pagos = new JPanel(new MigLayout("insets 10 16 10 16, fillx, wrap 3, gapx 16, gapy 3", "[grow,fill][grow,fill][]"));
         pagos.putClientProperty("FlatLaf.styleClass", "tarjeta");
         JLabel tituloPagos = new JLabel("Pagos realizados (opcional)");
         tituloPagos.putClientProperty("FlatLaf.styleClass", "seccion");
-        pagos.add(tituloPagos, "span 3, wrap");
-        pagos.add(new JLabel("Si no agregás pagos, el total queda pendiente con el proveedor."), "span 3, wrap");
+        pagos.add(tituloPagos, "span 3, gapbottom 2, wrap");
+        pagos.add(new JLabel("Si no agregás pagos, el total queda pendiente con el proveedor."), "span 3, gapbottom 5, wrap");
         pagos.add(new JLabel("Medio de pago:")); pagos.add(new JLabel("Importe del pago ($):"), "span 2, wrap");
         pagos.add(jcbMetodoDePagoCompra, alto); pagos.add(txtMontoFacturaCompra, alto);
         btnRegistrarPagoCompra.setText("Agregar pago");
@@ -857,17 +857,24 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         scroll4.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scroll4.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll4.setWheelScrollingEnabled(false);
-        pagos.add(EstiloHibrido.tablaRedondeada(scroll4), "span 3, growx, h 92!, wrap");
+        pagos.add(EstiloHibrido.tablaRedondeada(scroll4), "span 3, growx, h 92!, gaptop 7, wrap");
         PaginacionTablas paginasCompra = new PaginacionTablas(tablePagosCompra, new JTextField(), 2);
         paginasCompra.preservarRenderizadoresPersonalizados();
         paginasCompra.activarTamanoAdaptable();
-        pagos.add(paginasCompra.getControles(), "span 2, growx");
+        JPanel controlesCompra = paginasCompra.getControles();
+        controlesCompra.setOpaque(false);
+        JPanel piePagos = new JPanel(new MigLayout("insets 0, fillx, gapx 8", "[grow,fill][pref][grow,fill]"));
+        piePagos.setOpaque(false);
+        piePagos.add(controlesCompra, "cell 1 0, alignx center");
         btnLimpiarPagosCompras.setText("Limpiar pagos");
         EstiloHibrido.botonesSutiles(btnLimpiarPagosCompras);
         EstiloHibrido.iconosBoton("limpiar_usuario.svg",btnLimpiarPagosCompras);
-        pagos.add(btnLimpiarPagosCompras, "align right, wrap");
+        piePagos.add(btnLimpiarPagosCompras, "cell 2 0, alignx right");
+        pagos.add(piePagos, "span 3, growx, gaptop 3, wrap");
         JLabel resumen = new JLabel();
+        JLabel resumenPendiente = new JLabel();
         resumen.setFont(resumen.getFont().deriveFont(java.awt.Font.BOLD));
+        resumenPendiente.setFont(resumenPendiente.getFont().deriveFont(java.awt.Font.BOLD));
         Runnable actualizar = () -> {
             BigDecimal total = BigDecimal.ZERO, pagado = BigDecimal.ZERO;
             try { BigDecimal v = leerImporteProveedor(txtTotalFacturaCompra.getText()); if(v!=null)total=v; }
@@ -877,7 +884,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
                 Object v=modelo.getValueAt(i,1);
                 if(v instanceof Number n)pagado=pagado.add(new BigDecimal(n.toString()));
             }
-            resumen.setText("Pagado: "+MoneyUtil.formatPesos(pagado)+"    |    Saldo pendiente: "+MoneyUtil.formatPesos(total.subtract(pagado)));
+            resumen.setText("Pagado: "+MoneyUtil.formatPesos(pagado));
+            resumenPendiente.setText("Saldo pendiente: "+MoneyUtil.formatPesos(total.subtract(pagado)));
         };
         tablePagosCompra.getModel().addTableModelListener(e->actualizar.run());
         txtTotalFacturaCompra.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
@@ -886,7 +894,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e){actualizar.run();}
         });
         actualizar.run();
-        pagos.add(resumen, "span 3, wrap");
+        JPanel totalesFactura = new JPanel(new MigLayout("insets 0, fillx, gapx 28", "[pref][pref][grow]"));
+        totalesFactura.setOpaque(false);
+        totalesFactura.add(resumen);
+        totalesFactura.add(resumenPendiente);
+        pagos.add(totalesFactura, "span 3, growx, gaptop 4, wrap");
         cuerpoFactura.add(pagos, "growx");
 
         JPanel acciones = EstiloHibrido.filaAcciones();
