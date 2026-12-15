@@ -12,17 +12,20 @@ import javax.swing.event.DocumentListener;
 import net.miginfocom.swing.MigLayout;
 import com.toedter.calendar.JDateChooser;
 import veterinaria.entidad.Usuario;
+import veterinaria.entidad.MetodoPago;
 import veterinaria.entidad.util.ProveedorItem;
 import veterinaria.servicio.EgresoCajaService;
 import veterinaria.util.MoneyUtil;
 import veterinaria.util.ui.EstiloHibrido;
 import veterinaria.util.ui.DateChooserThemeSupport;
 
-/** Diálogo de captura y revisión de gastos en efectivo. */
+/** Diálogo de captura y revisión de gastos pagados. */
 public final class EgresoCajaDialog extends JDialog {
     private final EgresoCajaService servicio = new EgresoCajaService();
     private final Usuario usuario;
     private final String clave = "EGRESO-" + UUID.randomUUID();
+    private final JComboBox<EgresoCajaService.Categoria> categoria = new JComboBox<>(EgresoCajaService.Categoria.values());
+    private final JComboBox<MetodoPago> medio = new JComboBox<>();
     private final JTextField concepto = new JTextField();
     private final JTextField monto = new JTextField();
     private final JComboBox<ProveedorItem> proveedor = new JComboBox<>();
@@ -45,7 +48,7 @@ public final class EgresoCajaDialog extends JDialog {
     private EgresoCajaService.Datos borrador;
     private boolean ocupado;
     private boolean guardado;
-    private boolean proveedoresListos;
+    private boolean mediosListos;
 
     private EgresoCajaDialog(Window owner, Usuario usuario) {
         super(owner, "Registrar gasto / egreso", ModalityType.APPLICATION_MODAL);
@@ -54,32 +57,35 @@ public final class EgresoCajaDialog extends JDialog {
         JPanel cuerpo = new JPanel(new BorderLayout(0, 12));
         cuerpo.setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
         JPanel cabecera = new JPanel(new BorderLayout(0, 8));
+        EstiloHibrido.tituloPrincipal(titulo);
         titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 23f));
         cabecera.add(titulo, BorderLayout.NORTH);
-        cabecera.add(new JLabel("Salida de efectivo de la caja actual."), BorderLayout.SOUTH);
+        cabecera.add(new JLabel("Gastos pagados de funcionamiento. Solo el efectivo reduce el dinero físico de Caja."), BorderLayout.SOUTH);
         cuerpo.add(cabecera, BorderLayout.NORTH);
-        JPanel carga = new JPanel(new MigLayout("insets 8 0, fillx, wrap 2, gapy 12", "[pref]16[0:pref,grow,fill]"));
+        JPanel carga = new JPanel(new MigLayout("insets 4 0, fillx, wrap 2, gapy 5", "[grow,fill]12[grow,fill]"));
+        categoria.setSelectedIndex(-1);
+        campo(carga, "Categoría: *", categoria);
         campo(carga, "Concepto / descripción: *", concepto);
         monto.setFont(monto.getFont().deriveFont(Font.BOLD, 18f));
-        campo(carga, "Importe en efectivo: *", monto);
+        campo(carga, "Medio de pago: *", medio);
+        campo(carga, "Importe: *", monto);
         proveedor.setSelectedIndex(-1);
-        campo(carga, "Proveedor: *", proveedor);
+        campo(carga, "Proveedor (opcional):", proveedor);
         campo(carga, "Número de comprobante:", comprobante);
         fecha.setDateFormatString("dd/MM/yyyy");
         fecha.setDate(new Date());
         DateChooserThemeSupport.estiloInforme(fecha);
+        DateChooserThemeSupport.calendarioVet(fecha);
         campo(carga, "Fecha del comprobante (opcional):", fecha);
         observacion.setLineWrap(true);
         observacion.setWrapStyleWord(true);
-        carga.add(new JLabel("Observación:"));
-        carga.add(new JScrollPane(observacion), "growx, h 70:90");
+        JPanel obs = new JPanel(new BorderLayout(0,3));
+        obs.add(new JLabel("Observación:"),BorderLayout.NORTH);
+        obs.add(new JScrollPane(observacion),BorderLayout.CENTER);
+        carga.add(obs,"growx, h 76!");
         pasos.add(carga, "carga");
         pasos.add(revision, "revision");
-        JScrollPane scroll = new JScrollPane(pasos);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        cuerpo.add(scroll, BorderLayout.CENTER);
+        cuerpo.add(pasos, BorderLayout.CENTER);
 
         JPanel pie = new JPanel(new BorderLayout(0, 12));
         JPanel saldos = new JPanel(new GridLayout(1, 2, 16, 0));
@@ -89,8 +95,8 @@ public final class EgresoCajaDialog extends JDialog {
         aviso.putClientProperty("html.disable", Boolean.TRUE);
         pie.add(aviso, BorderLayout.CENTER);
         JPanel acciones = EstiloHibrido.filaAcciones();
-        EstiloHibrido.botonesSecundarios(recargar, volver, revisar, cancelar);
-        EstiloHibrido.botonesPrimarios(confirmar);
+        EstiloHibrido.botonesSecundarios(recargar, volver, cancelar);
+        EstiloHibrido.botonesPrimarios(revisar,confirmar);
         EstiloHibrido.iconosBoton("cancelar_usuario.svg", cancelar);
         EstiloHibrido.alturaAcciones(recargar, volver, revisar, confirmar, cancelar);
         for (JButton b : new JButton[]{recargar, volver, revisar, confirmar, cancelar}) acciones.add(b);
@@ -117,8 +123,11 @@ public final class EgresoCajaDialog extends JDialog {
         pack();
         setLocationRelativeTo(owner);
         acciones();
+        medio.addActionListener(e -> {actualizarRestante();acciones();});
         cargarProveedores();
+        cargarMedios();
         cargarSaldo();
+        SwingUtilities.invokeLater(concepto::requestFocusInWindow);
     }
 
     public static boolean mostrar(Component padre, Usuario usuario) {
@@ -130,8 +139,12 @@ public final class EgresoCajaDialog extends JDialog {
     private static void campo(JPanel panel, String nombre, JComponent campo) {
         JLabel label = new JLabel(nombre);
         label.setLabelFor(campo);
-        panel.add(label);
-        panel.add(campo, "growx, hmin 34");
+        JPanel bloque=new JPanel(new BorderLayout(0,3));
+        bloque.setOpaque(false);
+        bloque.add(label,BorderLayout.NORTH);
+        campo.setPreferredSize(new Dimension(160,34));
+        bloque.add(campo,BorderLayout.CENTER);
+        panel.add(bloque,"growx");
     }
 
     private static JPanel indicador(String etiqueta, JLabel valor) {
@@ -156,15 +169,36 @@ public final class EgresoCajaDialog extends JDialog {
             @Override protected void done() {
                 if (!isDisplayable()) return;
                 try {
+                    proveedor.addItem(new ProveedorItem(0,"Sin proveedor"));
                     for (ProveedorItem p : get()) proveedor.addItem(p);
-                    proveedor.setSelectedIndex(-1);
-                    proveedoresListos = proveedor.getItemCount() > 0;
-                    if (!proveedoresListos) aviso.setText("No hay proveedores activos.");
+                    proveedor.setSelectedIndex(0);
                 } catch (Exception ex) { error(ex); }
-                proveedor.setEnabled(proveedoresListos);
+                proveedor.setEnabled(proveedor.getItemCount()>0);
                 acciones();
             }
         }.execute();
+    }
+
+    private void cargarMedios(){
+        medio.setEnabled(false);
+        new SwingWorker<java.util.List<MetodoPago>,Void>(){
+            @Override protected java.util.List<MetodoPago> doInBackground(){return servicio.consultarMediosPago();}
+            @Override protected void done(){
+                if(!isDisplayable())return;
+                try{
+                    for(MetodoPago m:get())medio.addItem(m);
+                    medio.setSelectedIndex(-1);
+                    mediosListos=medio.getItemCount()>0;
+                    if(!mediosListos)aviso.setText("No hay medios de pago activos.");
+                }catch(Exception ex){error(ex);}
+                medio.setEnabled(mediosListos);acciones();
+            }
+        }.execute();
+    }
+
+    private boolean afectaEfectivo(){
+        MetodoPago seleccionado=(MetodoPago)medio.getSelectedItem();
+        return seleccionado!=null && seleccionado.isAfectaEfectivo();
     }
 
     private void cargarSaldo() {
@@ -183,7 +217,7 @@ public final class EgresoCajaDialog extends JDialog {
                     if (!sesionInicial.equals(nuevo.idSesion())) throw new IllegalStateException("La sesión cambió. Cerrá este diálogo e iniciá un nuevo egreso.");
                     estado = nuevo;
                     actual.setText(MoneyUtil.formatPesos(estado.disponible()));
-                    aviso.setText(proveedor.getItemCount() == 0 && proveedoresListos ? "No hay proveedores activos." : " ");
+                    aviso.setText(" ");
                 } catch (Exception ex) {
                     estado = null;
                     actual.setText("—");
@@ -199,7 +233,7 @@ public final class EgresoCajaDialog extends JDialog {
         if (estado == null) { restante.setText("—"); return; }
         try {
             BigDecimal valor = monto.getText().isBlank() ? BigDecimal.ZERO : importe();
-            BigDecimal saldo = estado.disponible().subtract(valor);
+            BigDecimal saldo = afectaEfectivo()?estado.disponible().subtract(valor):estado.disponible();
             restante.setText(MoneyUtil.formatPesos(saldo));
             restante.setForeground(saldo.signum() < 0 ? new Color(210, 75, 75) : UIManager.getColor("Label.foreground"));
         } catch (IllegalArgumentException ex) { restante.setText("—"); }
@@ -209,9 +243,12 @@ public final class EgresoCajaDialog extends JDialog {
         recargar.setEnabled(!ocupado);
         cancelar.setEnabled(!ocupado);
         volver.setEnabled(!ocupado && borrador != null);
-        revisar.setEnabled(!ocupado && borrador == null && estado != null && proveedoresListos);
+        revisar.setVisible(borrador==null);
+        volver.setVisible(borrador!=null);
+        confirmar.setVisible(borrador!=null);
+        revisar.setEnabled(!ocupado && borrador == null && estado != null && mediosListos && medio.getSelectedItem()!=null);
         confirmar.setEnabled(!ocupado && borrador != null && estado != null
-                && borrador.monto().compareTo(estado.disponible()) <= 0);
+                && (!afectaEfectivo() || borrador.monto().compareTo(estado.disponible()) <= 0));
     }
 
     private void revisar() {
@@ -219,24 +256,27 @@ public final class EgresoCajaDialog extends JDialog {
         try {
             ProveedorItem p = (ProveedorItem) proveedor.getSelectedItem();
             Date f = fecha.getDate();
+            MetodoPago mp=(MetodoPago)medio.getSelectedItem();
+            if(mp==null)throw new IllegalArgumentException("Seleccioná un medio de pago.");
             var datos = new EgresoCajaService.Datos(importe(), concepto.getText(),
-                    p == null ? null : p.getIdProveedor(), comprobante.getText(),
-                    f == null ? null : f.toInstant().atZone(ZoneId.systemDefault()).toLocalDate(), observacion.getText());
-            datos.descripcion(p.toString());
-            if (datos.monto().compareTo(estado.disponible()) > 0) throw new IllegalArgumentException("Efectivo insuficiente en Caja.");
+                    p == null || p.getIdProveedor()==0 ? null : p.getIdProveedor(), comprobante.getText(),
+                    f == null ? null : f.toInstant().atZone(ZoneId.systemDefault()).toLocalDate(), observacion.getText(),
+                    (EgresoCajaService.Categoria)categoria.getSelectedItem(),mp.getIdMetodoPago());
+            datos.descripcion(p==null?null:p.toString());
+            if (mp.isAfectaEfectivo() && datos.monto().compareTo(estado.disponible()) > 0) throw new IllegalArgumentException("Efectivo insuficiente en Caja.");
             borrador = datos;
             revision.removeAll();
             JLabel importe = new JLabel(MoneyUtil.formatPesos(datos.monto()));
             importe.setFont(importe.getFont().deriveFont(Font.BOLD, 30f));
             revision.add(importe, "span, wrap");
-            JTextArea detalle = new JTextArea(datos.descripcion(p.toString()).replace(" | ", "\n"));
+            JTextArea detalle = new JTextArea(datos.descripcion(p==null?null:p.toString()).replace(" | ", "\n")+"\nMedio de pago: "+mp.getNombre());
             detalle.setEditable(false);
             detalle.setOpaque(false);
             detalle.setLineWrap(true);
             detalle.setWrapStyleWord(true);
             detalle.setFont(UIManager.getFont("Label.font"));
             revision.add(detalle, "span, growx, wmin 0, wrap");
-            revision.add(new JLabel("Al confirmar se descontará efectivo de Caja."), "span, wrap");
+            revision.add(new JLabel(mp.isAfectaEfectivo()?"Al confirmar se descontará efectivo de Caja.":"No modifica el efectivo disponible en Caja."), "span, wrap");
             titulo.setText("Revisá el egreso");
             ((CardLayout) pasos.getLayout()).show(pasos, "revision");
             aviso.setText(" ");
