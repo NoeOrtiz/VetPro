@@ -1,6 +1,7 @@
 package veterinaria.vista.componentes;
 
 import veterinaria.util.ui.EstiloHibrido;
+import veterinaria.util.ui.AuditoriaTextos;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.time.LocalDateTime;
@@ -30,23 +31,24 @@ public class AuditoriaDetalleDialog extends JDialog {
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        JLabel titulo = new JLabel("Detalle del evento");
+        JLabel titulo = new JLabel(AuditoriaTextos.accion(a.getAccion()));
         EstiloHibrido.tituloPrincipal(titulo);
         header.add(titulo);
 
         String fecha = "";
         if (a.getFechaHora() != null) {
             // Como ya es LocalDateTime, usamos el formateador directo
-            fecha = a.getFechaHora().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            fecha = a.getFechaHora().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
         }
         Usuario u = a.getUsuario();
 
+        header.add(new JLabel("Evento #" + a.getIdAuditoria() + " — " + AuditoriaTextos.resultado(a.getResultado())));
         header.add(new JLabel("Fecha/Hora: " + fecha));
-        header.add(new JLabel("Usuario: " + (u != null ? u.getNombreUsuario() : "N/D")));
-        header.add(new JLabel("Acción: " + safe(a.getAccion())));
-        header.add(new JLabel("Entidad: " + safe(a.getEntidad()) + (a.getEntidadId() != null ? (" #" + a.getEntidadId()) : "")));
-        header.add(new JLabel("Módulo: " + safe(a.getModulo())));
-        header.add(new JLabel("Resultado: " + safe(a.getResultado())));
+        header.add(new JLabel("Usuario: " + AuditoriaTextos.usuario(a)));
+        header.add(new JLabel("Acción: " + AuditoriaTextos.accion(a.getAccion())));
+        header.add(new JLabel("Entidad: " + AuditoriaTextos.entidad(a.getEntidad()) + (a.getEntidadId() != null ? (" #" + a.getEntidadId()) : "")));
+        header.add(new JLabel("Módulo: " + AuditoriaTextos.modulo(a.getModulo())));
+        header.add(new JLabel("Resultado: " + AuditoriaTextos.resultado(a.getResultado())));
         add(header, BorderLayout.NORTH);
 
         JTextArea area = new JTextArea();
