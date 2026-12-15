@@ -63,11 +63,69 @@ public final class AuditoriaTextos {
             default -> legible(codigo);
         };
     }
+    private static final Map<String, String> NOMBRES = Map.ofEntries(
+            Map.entry("FormBienvenida", "Inicio"),
+            Map.entry("FormUsuario", "Gestión de usuarios"),
+            Map.entry("FormCliente", "Gestión de clientes"),
+            Map.entry("FormMascota", "Gestión de mascotas"),
+            Map.entry("FormConsulta", "Atención de consultas"),
+            Map.entry("FormHistoriaClinica", "Historia clínica"),
+            Map.entry("FormGestionCuentasCorrientes", "Gestión de cuentas corrientes"),
+            Map.entry("FormCuentaCorrienteMovimientos", "Movimientos de cuenta"),
+            Map.entry("FormCajaRegistradora", "Movimientos de caja"),
+            Map.entry("FormInformesCajaMovimientos", "Informes de caja"),
+            Map.entry("FormProducto", "Gestión de productos"),
+            Map.entry("FormStockProducto", "Informe de stock"),
+            Map.entry("FormProveedores", "Gestión de proveedores"),
+            Map.entry("FormOrdenesCompra", "Órdenes de compra"),
+            Map.entry("FormRecibirPedido", "Recepción de pedidos"),
+            Map.entry("FormLaboratorio", "Laboratorio — turnos y análisis"),
+            Map.entry("FormHospitalizaciones", "Gestión de hospitalizaciones"),
+            Map.entry("FormProcedimientos", "Procedimientos"),
+            Map.entry("FormTurnosPeluqueria", "Turnos de peluquería"),
+            Map.entry("FormHistorialTurnos", "Historial de turnos"),
+            Map.entry("FormBackUp", "Respaldo de la base de datos"),
+            Map.entry("FormAuditoria", "Auditoría"),
+            Map.entry("ClassConfig", "Configuración general"),
+            Map.entry("FormAccesoRestringido", "Acceso restringido"),
+            Map.entry("FormLogin", "Inicio de sesión"),
+            Map.entry("FormConfiguracion", "Configuración general"),
+            Map.entry("FormActualizarStock", "Ajuste de stock"),
+            Map.entry("FormGestionarPedidos", "Gestión de pedidos"),
+            Map.entry("FormConsumos", "Consumos"));
+
+    private static final java.util.regex.Pattern NOMBRE_TECNICO = java.util.regex.Pattern.compile("\\b(Form[A-Z]\\w*|ClassConfig)\\b");
+    private static final Map<String, String> MODULOS = Map.ofEntries(
+            Map.entry("UI", "Pantallas"),
+            Map.entry("CAJA", "Caja"),
+            Map.entry("CLIENTESERVICE", "Clientes"),
+            Map.entry("MASCOTASERVICE", "Mascotas"),
+            Map.entry("PRODUCTODAO", "Productos"),
+            Map.entry("PROVEEDORSERVICE", "Proveedores"),
+            Map.entry("RECUPERACIONCLAVESERVICE", "Usuarios"),
+            Map.entry("RUBRODAO", "Productos"),
+            Map.entry("USUARIOSERVICE", "Usuarios"),
+            Map.entry("VISITADAO", "Consultas"));
+    public static String descripcion(String texto) {
+        if (texto == null || texto.isBlank()) return "Sin descripción";
+        java.util.regex.Matcher m = NOMBRE_TECNICO.matcher(texto);
+        StringBuilder salida = new StringBuilder();
+        while (m.find()) {
+            m.appendReplacement(salida, java.util.regex.Matcher.quoteReplacement(
+                    NOMBRES.getOrDefault(m.group(1), m.group(1))));
+        }
+        m.appendTail(salida);
+        return salida.toString();
+    }
     public static String modulo(String codigo) {
         if (codigo == null || codigo.isBlank()) return "Sin especificar";
-        if ("FormLogin".equalsIgnoreCase(codigo)) return "Inicio de sesión";
-        if ("FormAuditoria".equalsIgnoreCase(codigo)) return "Auditoría";
-        return legible(codigo.replaceFirst("^Form(?=[A-Z])", "").replaceFirst("Service$", "").replaceFirst("DAO$", ""));
+        String limpio = codigo.strip();
+        if ("FormLogin".equalsIgnoreCase(limpio)) return "Inicio de sesión";
+        String nombre = MODULOS.get(limpio.toUpperCase(Locale.ROOT));
+        if (nombre != null) return nombre;
+        nombre = NOMBRES.get(limpio);
+        if (nombre != null) return nombre;
+        return legible(limpio.replaceFirst("^Form(?=[A-Z])", "").replaceFirst("Service$", "").replaceFirst("DAO$", ""));
     }
     public static String resultado(String codigo) {
         if ("OK".equalsIgnoreCase(codigo)) return "Correcto";
