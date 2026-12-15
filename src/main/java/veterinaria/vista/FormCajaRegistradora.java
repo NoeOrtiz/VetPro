@@ -4845,7 +4845,9 @@ private void generarReporte(Integer idRecibo) {
 
             if (imprimirAuto) {
                 try {
-                    comprobantePdf.imprimirArchivo(pdf);
+                    comprobantePdf.imprimirArchivo(pdf,
+                            veterinaria.reportes.core.ReporteTipo.RECIBO_VENTA,
+                            new veterinaria.reportes.core.ReporteRequest().put("idRecibo", idRecibo.longValue()));
                 } catch (Exception e) {
                     // No abortar por falla de impresión; dejamos el PDF generado.
                     AppLog.warning(FormCajaRegistradora.class, "No se pudo imprimir automáticamente: " + e.getMessage(), e);
