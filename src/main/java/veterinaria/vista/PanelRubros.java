@@ -33,7 +33,7 @@ public class PanelRubros extends JPanel {
 
     private final DefaultTableModel model = new DefaultTableModel(
             new Object[][]{},
-            new String[]{"ID", "Nombre", "Stock mínimo default", "% Ganancia", "Activo"}
+            new String[]{"ID", "Nombre", "Stock mínimo por defecto", "% Ganancia", "Activo"}
     ) {
         @Override public boolean isCellEditable(int row, int col) { return false; }
         @Override public Class<?> getColumnClass(int col) {
@@ -52,7 +52,7 @@ public class PanelRubros extends JPanel {
     private final JButton btnEditar = new JButton("Modificar");
     private final JButton btnActivarDesactivar = new JButton("Activar/Desactivar");
     private final JButton btnSincronizar = new JButton("Sincronizar desde Productos");
-    private final JButton btnRefrescar = new JButton("Refrescar");
+    private final JButton btnRefrescar = new JButton("Actualizar");
 
     public PanelRubros() {
         setLayout(new BorderLayout(12, 12));
@@ -61,23 +61,24 @@ public class PanelRubros extends JPanel {
         JLabel titulo = new JLabel("Configuración - Rubros");
         EstiloHibrido.tituloPrincipal(titulo);
         EstiloHibrido.botonesPrimarios(btnNuevo);
-        EstiloHibrido.botonesSecundarios(btnEditar, btnActivarDesactivar, btnSincronizar, btnRefrescar);
         EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
-        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
-        EstiloHibrido.iconosBoton("actualizar.svg", btnRefrescar);
-        EstiloHibrido.alturaAcciones(btnNuevo);
-        EstiloHibrido.alturaAcciones(btnEditar, btnActivarDesactivar, btnSincronizar, btnRefrescar);
+        EstiloHibrido.estilizarAccionOperacion(btnEditar, "editar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnActivarDesactivar, "desactivar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnSincronizar, "actualizar.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnRefrescar, "actualizar.svg");
+        EstiloHibrido.alturaAcciones(btnNuevo, btnEditar, btnActivarDesactivar, btnSincronizar, btnRefrescar);
         table.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
 
         JPanel top = new JPanel(new BorderLayout());
         top.add(titulo, BorderLayout.WEST);
 
-        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        acciones.add(btnNuevo);
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        acciones.setOpaque(false);
         acciones.add(btnEditar);
         acciones.add(btnActivarDesactivar);
         acciones.add(btnSincronizar);
         acciones.add(btnRefrescar);
+        acciones.add(btnNuevo);
 
         add(top, BorderLayout.NORTH);
         table.setRowHeight(32);
@@ -96,14 +97,15 @@ public class PanelRubros extends JPanel {
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setWheelScrollingEnabled(false);
-        JPanel tableArea = new JPanel(new BorderLayout());
+        JPanel tableArea = new JPanel(new BorderLayout(0, 4));
+        tableArea.setOpaque(false);
         tableArea.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
         JPanel content = new JPanel(new BorderLayout(8, 8));
         content.add(tableArea, BorderLayout.CENTER);
         content.add(acciones, BorderLayout.SOUTH);
         add(content, BorderLayout.CENTER);
         javax.swing.JTextField buscar = new javax.swing.JTextField();
-        buscar.putClientProperty("JTextField.placeholderText","Buscar");
+        buscar.putClientProperty("JTextField.placeholderText","Buscar rubro");
         buscar.setPreferredSize(new java.awt.Dimension(240,34));
         veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(table,buscar,10,new int[]{1,2,3,4},new int[]{1,2,3,4});
         paginas.activarBusquedaPorPrefijo();
@@ -115,16 +117,64 @@ public class PanelRubros extends JPanel {
             renderer.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
             table.getColumnModel().getColumn(c).setCellRenderer(renderer);
         }
+        table.getColumnModel().getColumn(4).setCellRenderer(new EstadoActivoRenderer());
         paginas.activarFilasMultilinea(altoNombre);
         buscar.setLayout(new BorderLayout());
         buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
         content.add(buscar,BorderLayout.NORTH);
+        paginas.getControles().setOpaque(false);
         tableArea.add(paginas.getControles(),BorderLayout.SOUTH);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        table.setCellSelectionEnabled(false);
+        table.setRowSelectionAllowed(true);
+        table.setColumnSelectionAllowed(false);
+        table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) actualizarAcciones(); });
 
         wireEvents();
         refrescarTabla();
+    }
+
+    private void actualizarAcciones() {
+        boolean seleccionada = table.getSelectedRow() >= 0;
+        btnEditar.setEnabled(seleccionada);
+        btnActivarDesactivar.setEnabled(seleccionada);
+    }
+
+    /** Casilla informativa: el estado no controla el resaltado de la fila. */
+    private static final class EstadoActivoRenderer extends JPanel implements javax.swing.table.TableCellRenderer {
+        private final javax.swing.JCheckBox check = new javax.swing.JCheckBox();
+        private boolean seleccion;
+        private int offset, ancho;
+        private java.awt.Color inicio, fin, fondo;
+
+        EstadoActivoRenderer() {
+            super(new BorderLayout());
+            setOpaque(false);
+            check.setOpaque(false);
+            check.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+            check.setFocusable(false);
+            add(check, BorderLayout.CENTER);
+        }
+
+        @Override public java.awt.Component getTableCellRendererComponent(JTable tabla, Object valor,
+                boolean selected, boolean foco, int fila, int columna) {
+            check.setSelected(Boolean.TRUE.equals(valor));
+            check.setEnabled(tabla.isEnabled());
+            seleccion = selected;
+            offset = -tabla.getCellRect(fila, columna, true).x;
+            ancho = tabla.getWidth();
+            inicio = veterinaria.vista.table.TableRowAppearance.inicio(tabla);
+            fin = veterinaria.vista.table.TableRowAppearance.fin(tabla);
+            fondo = veterinaria.vista.table.TableRowAppearance.fondo(tabla, fila);
+            return this;
+        }
+
+        @Override protected void paintComponent(java.awt.Graphics g) {
+            veterinaria.vista.table.TableRowAppearance.pintar(g, getWidth(), getHeight(),
+                    seleccion, offset, ancho, inicio, fin, fondo);
+            super.paintComponent(g);
+        }
     }
 
     private void wireEvents() {
@@ -155,6 +205,7 @@ public class PanelRubros extends JPanel {
             colId.setMaxWidth(0);
             colId.setPreferredWidth(0);
         } catch (Exception ignore) {}
+        actualizarAcciones();
     }
 
     private void crearRubro() {
@@ -164,7 +215,7 @@ public class PanelRubros extends JPanel {
         JTextField txtGanancia = new JTextField(12);
         Object[] form = {
             "Nombre:", txtNombre,
-            "Stock mínimo default:", spMin,
+            "Stock mínimo por defecto:", spMin,
             "% Ganancia (vacío = global):", txtGanancia
         };
 
@@ -238,7 +289,7 @@ public class PanelRubros extends JPanel {
                 r.getPorcentajeGanancia() == null ? "" : r.getPorcentajeGanancia().stripTrailingZeros().toPlainString(), 12);
         Object[] form = {
             "Nombre:", txtNombre,
-            "Stock mínimo default:", spMin,
+            "Stock mínimo por defecto:", spMin,
             "% Ganancia (vacío = global):", txtGanancia
         };
 
@@ -291,7 +342,7 @@ public class PanelRubros extends JPanel {
         String msg = "<html><body style='width:320px'>"
                 + "<p>Se creará el siguiente rubro:</p>"
                 + "<b>Nombre:</b> " + escapeHtml(nombre) + "<br>"
-                + "<b>Stock mínimo default:</b> " + stockMinimoDefault
+                + "<b>Stock mínimo por defecto:</b> " + stockMinimoDefault
                 + "<br><b>Ganancia:</b> " + textoGanancia(ganancia)
                 + "<br><br><b>¿Desea confirmar?</b></body></html>";
 
@@ -309,7 +360,7 @@ public class PanelRubros extends JPanel {
         msg.append("<p>Se modificarán los siguientes datos:</p>");
         int cambios = 0;
         cambios += appendCambio(msg, "Nombre", nombreOriginal, nombreNuevo);
-        cambios += appendCambio(msg, "Stock mínimo default", String.valueOf(stockMinOriginal), String.valueOf(stockMinNuevo));
+        cambios += appendCambio(msg, "Stock mínimo por defecto", String.valueOf(stockMinOriginal), String.valueOf(stockMinNuevo));
 
         cambios += appendCambio(msg, "% Ganancia", textoGanancia(gananciaOriginal), textoGanancia(gananciaNueva));
 
