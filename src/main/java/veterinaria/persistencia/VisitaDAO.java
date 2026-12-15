@@ -26,6 +26,25 @@ public class VisitaDAO {
                     veterinaria.entidad.Mascota.class, visita.getMascota().getIdMascota(),
                     LockModeType.PESSIMISTIC_WRITE);
             if (paciente == null) throw new IllegalStateException("No se encontró el paciente.");
+            // El bloqueo del paciente serializa las altas concurrentes de consultas.
+            // La lectura bloqueante evita reutilizar un snapshot anterior de MySQL.
+            java.util.List<?> activas = em.createNativeQuery(
+                    "SELECT idVisita, estado FROM visita WHERE idMascota=? "
+                    + "AND estado IN ('EN_ESPERA','ATENDIENDO','OBSERVACION') "
+                    + "ORDER BY idVisita LIMIT 1 FOR UPDATE")
+                    .setParameter(1, paciente.getIdMascota()).getResultList();
+            if (!activas.isEmpty()) {
+                Object[] existente = (Object[]) activas.get(0);
+                String estado = switch (String.valueOf(existente[1])) {
+                    case "EN_ESPERA" -> "En espera";
+                    case "ATENDIENDO" -> "Atendiendo";
+                    case "OBSERVACION" -> "En observación";
+                    default -> String.valueOf(existente[1]);
+                };
+                throw new IllegalStateException("La mascota " + paciente.getNombre()
+                        + " ya tiene una consulta activa (N.º " + existente[0] + ", " + estado
+                        + "). Utilice la consulta existente o finalícela antes de registrar otra.");
+            }
             if (!paciente.isActivo()) {
                 veterinaria.util.SesionUsuario sesion =
                         veterinaria.vista.application.Application.getSesionUsuario();
