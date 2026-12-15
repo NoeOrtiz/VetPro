@@ -54,14 +54,14 @@ public final class BackupUtil {
         return new ArrayList<>(List.of(ejecutable,"--no-defaults","--protocol=TCP","--host="+db.host(),"--port="+db.puerto(),"--user="+usuario,"--default-character-set=utf8mb4"));
     }
     static void ejecutar(List<String> args,String password,Path entrada,Path salida,String accion)throws IOException,InterruptedException{
-        ProcessBuilder pb=new ProcessBuilder(args);
-        pb.environment().remove("MYSQL_PWD");
-        if(password!=null&&!password.isEmpty())pb.environment().put("MYSQL_PWD",password);
-        pb.redirectError(ProcessBuilder.Redirect.DISCARD);
-        pb.redirectOutput(salida==null?ProcessBuilder.Redirect.DISCARD:ProcessBuilder.Redirect.to(salida.toFile()));
-        if(entrada!=null)pb.redirectInput(entrada.toFile());
+        ProcessBuilder procesoBuilder=new ProcessBuilder(args);
+        procesoBuilder.environment().remove("MYSQL_PWD");
+        if(password!=null&&!password.isEmpty())procesoBuilder.environment().put("MYSQL_PWD", password);
+        procesoBuilder.redirectError(ProcessBuilder.Redirect.DISCARD);
+        procesoBuilder.redirectOutput(salida==null?ProcessBuilder.Redirect.DISCARD:ProcessBuilder.Redirect.to(salida.toFile()));
+        if(entrada!=null)procesoBuilder.redirectInput(entrada.toFile());
         Process p;
-        try{p=pb.start();}catch(IOException ex){throw new IOException("No se pudo iniciar "+args.get(0)+". Verificá la ruta de las herramientas MySQL/XAMPP.",ex);}
+        try{p=procesoBuilder.start();}catch(IOException ex){throw new IOException("No se pudo iniciar "+args.get(0)+". Verificá la ruta de las herramientas MySQL/XAMPP.",ex);}
         try{
             if(entrada==null)p.getOutputStream().close();
             if(!p.waitFor(TIMEOUT_MINUTOS,TimeUnit.MINUTES))throw new IOException("Se agotó el tiempo para "+accion+".");
