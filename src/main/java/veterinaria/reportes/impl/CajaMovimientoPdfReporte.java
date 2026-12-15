@@ -56,7 +56,8 @@ public class CajaMovimientoPdfReporte extends AbstractPdfReporte {
         Recibo r = mov.getRecibo();
         String recibo = (r != null && r.getIdRecibo() != null) ? ("#" + r.getIdRecibo()) : "N/A";
 
-        String desc = safe(mov.getDescripcion());
+        String descripcionInforme = request.get("descripcionMovimiento", String.class);
+        String desc = descripcionInforme == null ? safe(mov.getDescripcion()) : descripcionInforme;
 
         UsuarioPdfPresentacion.resumen(pdf, new String[]{"Movimiento N.º", id}, new String[]{"Tipo", tipo});
         UsuarioPdfPresentacion.seccionDestacada(pdf, "Datos del movimiento");
