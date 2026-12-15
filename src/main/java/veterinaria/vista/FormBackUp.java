@@ -20,7 +20,10 @@ import veterinaria.vista.application.form.FichaDialog;
 public class FormBackUp extends JPanel implements ConfiguracionEditable {
     private final JButton btnGenerar=new JButton("Generar copia de seguridad");
     private final JButton btnRestaurar=new JButton("Restaurar respaldo…");
+    private final JButton btnAbrirCarpeta=new JButton("Abrir carpeta");
     private final JLabel estado=new JLabel("Listo");
+    private final JLabel rutaRespaldo=new JLabel();
+    private Path carpetaActual=BackupUtil.resolverCarpeta().toAbsolutePath().normalize();
     private final JTextArea resultado=new JTextArea(3,50);
     private final JProgressBar progreso=new JProgressBar();
     private boolean ocupado;
@@ -33,7 +36,16 @@ public class FormBackUp extends JPanel implements ConfiguracionEditable {
         datos.add(new JLabel("Base de datos:"));String base;
         try{base=BackupUtil.getBaseActual();}catch(Exception e){base="No disponible";}
         datos.add(valor(base),"wrap");
-        datos.add(new JLabel("Carpeta sugerida:"));datos.add(valor(BackupUtil.resolverCarpeta().toString()),"growx,wrap");
+        datos.add(new JLabel("Carpeta de respaldo:"));
+        JPanel ruta=new JPanel(new MigLayout("insets 0,fillx,gapx 10","[grow,fill][]"));ruta.setOpaque(false);
+        rutaRespaldo.putClientProperty("html.disable",true);
+        actualizarRuta();
+        ruta.add(rutaRespaldo,"wmin 0,growx");
+        EstiloHibrido.estilizarAccionOperacion(btnAbrirCarpeta,"ver_recibo.svg");
+        EstiloHibrido.alturaAcciones(btnAbrirCarpeta);
+        ruta.add(btnAbrirCarpeta,"h 34!");
+        datos.add(ruta,"growx,wrap");
+        btnAbrirCarpeta.addActionListener(e->abrirCarpeta());
         datos.add(new JLabel("Recordatorio:"));datos.add(valor("Cada 30 días"),"wrap");
         JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 10","[250!][250!][grow]"));acciones.setOpaque(false);
         acciones.add(btnGenerar,"growx,h 34!");acciones.add(btnRestaurar,"growx,h 34!");
@@ -70,6 +82,7 @@ public class FormBackUp extends JPanel implements ConfiguracionEditable {
     private boolean autenticado(){var s=SesionUsuario.getInstancia();return s.getUsuario()!=null&&s.getUsuario().isActivo()&&s.puede("FormBackUp");}
     private void actualizarBotones(){
         btnGenerar.setEnabled(!ocupado&&autenticado());
+        btnAbrirCarpeta.setEnabled(!ocupado&&autenticado());
         btnRestaurar.setEnabled(!ocupado&&RestauracionBackupService.autorizado());
         btnRestaurar.setToolTipText("Recuperar una copia en una base nueva. Solo Administrador.");
     }
@@ -77,19 +90,49 @@ public class FormBackUp extends JPanel implements ConfiguracionEditable {
         if(!ocupado)return true;
         JOptionPane.showMessageDialog(this,"Hay una operación de respaldo en curso.","Operación en curso",JOptionPane.INFORMATION_MESSAGE);return false;
     }
+    private void actualizarRuta(){
+        rutaRespaldo.setText(carpetaActual.toString());
+        rutaRespaldo.setToolTipText(carpetaActual.toString());
+    }
+    private java.io.File carpetaParaSelector() throws java.io.IOException {
+        java.nio.file.Files.createDirectories(carpetaActual);
+        return carpetaActual.toFile();
+    }
+    private void abrirCarpeta(){
+        if(ocupado||!autenticado())return;
+        try{
+            java.io.File carpeta=carpetaParaSelector();
+            if(!Desktop.isDesktopSupported()||!Desktop.getDesktop().isSupported(Desktop.Action.OPEN))
+                throw new java.io.IOException("No se puede abrir el explorador. Ruta: "+carpeta);
+            Desktop.getDesktop().open(carpeta);
+        }catch(Exception ex){mostrarError(ex);}
+    }
+    private JFileChooser selectorRespaldo(){
+        try{
+            java.io.File carpeta=carpetaParaSelector();
+            JFileChooser selector=new JFileChooser(carpeta);
+            selector.setCurrentDirectory(carpeta);
+            return selector;
+        }catch(Exception ex){mostrarError(ex);return null;}
+    }
     private void ejecutarBackup(){
         if(ocupado||!autenticado())return;
-        JFileChooser selector=new JFileChooser(BackupUtil.resolverCarpeta().toFile());
-        selector.setDialogTitle("Elegir carpeta para el respaldo");selector.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);selector.setSelectedFile(BackupUtil.resolverCarpeta().toFile());
+        JFileChooser selector=selectorRespaldo();
+        if(selector==null)return;
+        selector.setDialogTitle("Elegir carpeta para el respaldo");selector.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);selector.setSelectedFile(carpetaActual.toFile());
         if(selector.showDialog(this,"Usar esta carpeta")!=JFileChooser.APPROVE_OPTION||selector.getSelectedFile()==null)return;
         Path destino=selector.getSelectedFile().toPath();
         ejecutar("Generando copia de seguridad","BACKUP_CREATE",()->BackupUtil.generarBackup(destino),ruta->{
-            BackupAlertaUtil.registrarNuevoBackup();estado.setText("Copia generada correctamente");resultado.setText("Archivo generado:\n"+ruta);
+            BackupAlertaUtil.registrarNuevoBackup();
+            carpetaActual=destino.toAbsolutePath().normalize();actualizarRuta();
+            veterinaria.vista.application.Application.refrescarNotificaciones();
+            estado.setText("Copia generada correctamente");resultado.setText("Archivo generado:\n"+ruta);
         });
     }
     private void iniciarRestauracion(){
         if(ocupado||!RestauracionBackupService.autorizado())return;
-        JFileChooser selector=new JFileChooser(BackupUtil.resolverCarpeta().toFile());
+        JFileChooser selector=selectorRespaldo();
+        if(selector==null)return;
         selector.setDialogTitle("Seleccionar respaldo a restaurar");selector.setFileFilter(new FileNameExtensionFilter("Respaldos SQL (*.sql)","sql"));selector.setAcceptAllFileFilterUsed(false);
         if(selector.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION||selector.getSelectedFile()==null)return;
         Path archivo=selector.getSelectedFile().toPath();
