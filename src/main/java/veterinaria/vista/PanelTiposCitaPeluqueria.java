@@ -46,25 +46,28 @@ public class PanelTiposCitaPeluqueria extends JPanel {
     private final JButton btnActivar = new JButton("Activar");
     private final JButton btnSubir = new JButton("Subir");
     private final JButton btnBajar = new JButton("Bajar");
-    private final JButton btnOrden = new JButton("Orden...");
-    private final JButton btnRefrescar = new JButton("Refrescar");
+    private final JButton btnOrden = new JButton("Cambiar orden");
+    private final JButton btnRefrescar = new JButton("Actualizar");
 
     public PanelTiposCitaPeluqueria() {
         setLayout(new BorderLayout(12, 12));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         EstiloHibrido.botonesPrimarios(btnNuevo);
-        EstiloHibrido.botonesSecundarios(btnEditar, btnActivar, btnSubir, btnBajar, btnOrden, btnRefrescar);
-        EstiloHibrido.botonesPeligro(btnDesactivar);
         EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
-        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
-        EstiloHibrido.iconosBoton("actualizar.svg", btnRefrescar);
-        EstiloHibrido.alturaAcciones(btnNuevo);
-        EstiloHibrido.alturaAcciones(btnEditar, btnActivar, btnSubir, btnBajar, btnOrden, btnRefrescar);
-        EstiloHibrido.alturaAcciones(btnDesactivar);
+        EstiloHibrido.estilizarAccionOperacion(btnEditar, "editar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnDesactivar, "desactivar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnRefrescar, "actualizar.svg");
+        for (JButton boton : new JButton[]{btnActivar, btnSubir, btnBajar, btnOrden}) {
+            EstiloHibrido.estilizarAccionOperacion(boton, "actualizar.svg");
+            javax.swing.Icon icono = new IconoAccion(boton == btnActivar ? 0 : boton == btnSubir ? 1 : boton == btnBajar ? 2 : 3);
+            boton.setIcon(icono);
+            boton.setDisabledIcon(icono);
+        }
+        EstiloHibrido.alturaAcciones(btnNuevo, btnEditar, btnDesactivar, btnActivar, btnSubir, btnBajar, btnOrden, btnRefrescar);
         table.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        top.add(btnNuevo);
+        JPanel top = EstiloHibrido.filaAcciones();
+        top.setOpaque(false);
         top.add(btnEditar);
         top.add(btnDesactivar);
         top.add(btnActivar);
@@ -72,6 +75,7 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         top.add(btnBajar);
         top.add(btnOrden);
         top.add(btnRefrescar);
+        top.add(btnNuevo);
 
         // ID técnico oculto: se conserva en el modelo para editar y ordenar.
         javax.swing.table.TableColumn id = table.getColumnModel().getColumn(0);
@@ -82,16 +86,19 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         table.getColumnModel().getColumn(1).setPreferredWidth(75);
         table.getColumnModel().getColumn(2).setPreferredWidth(350);
         table.getColumnModel().getColumn(3).setPreferredWidth(115);
-        table.getColumnModel().getColumn(3).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer(){
+        table.getColumnModel().getColumn(3).setCellRenderer(new veterinaria.vista.table.TableGradientCell(-1){
+            {setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);}
             @Override protected void setValue(Object v){try{setText("$ "+new java.text.DecimalFormat("#,##0.00",java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("es-AR"))).format(new BigDecimal(String.valueOf(v))));}catch(RuntimeException ex){super.setValue(v);}}
         });
         table.getColumnModel().getColumn(4).setPreferredWidth(80);
+        table.getColumnModel().getColumn(4).setCellRenderer(new EstadoActivoRenderer());
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(800, 430));
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setWheelScrollingEnabled(false);
-        JPanel tableArea = new JPanel(new BorderLayout());
+        JPanel tableArea = new JPanel(new BorderLayout(0,4));
+        tableArea.setOpaque(false);
         tableArea.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
         JPanel content = new JPanel(new BorderLayout(8, 8));
         content.add(tableArea, BorderLayout.CENTER);
@@ -102,21 +109,29 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         JPanel cabecera = new JPanel(new BorderLayout(0,6));
         cabecera.add(titulo,BorderLayout.NORTH);
         javax.swing.JTextField buscar = new javax.swing.JTextField();
-        buscar.putClientProperty("JTextField.placeholderText","Buscar");
+        buscar.putClientProperty("JTextField.placeholderText","Buscar tipo de cita");
         buscar.setPreferredSize(new java.awt.Dimension(240,34));
         veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(table,buscar,10,new int[]{1,2,3},new int[]{1,2,3});
         paginas.activarBusquedaPorPrefijo();
         paginas.preservarRenderizadoresPersonalizados();
         EstiloHibrido.tablaClientes(table,-1);
+        var ordenRenderer=new veterinaria.vista.table.TableGradientCell(-1);
+        ordenRenderer.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        table.getColumnModel().getColumn(1).setCellRenderer(ordenRenderer);
         var altoDescripcion=EstiloHibrido.envolverColumnaAjustada(table,2,buscar);
         paginas.activarFilasMultilinea(altoDescripcion);
         buscar.setLayout(new BorderLayout());
         buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
         cabecera.add(buscar,BorderLayout.CENTER);
         content.add(cabecera,BorderLayout.NORTH);
+        paginas.getControles().setOpaque(false);
         tableArea.add(paginas.getControles(),BorderLayout.SOUTH);
         table.setFillsViewportHeight(true);
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        table.setCellSelectionEnabled(false);
+        table.setRowSelectionAllowed(true);
+        table.setColumnSelectionAllowed(false);
+        table.getSelectionModel().addListSelectionListener(e -> {if(!e.getValueIsAdjusting())actualizarAcciones();});
 
         btnNuevo.addActionListener(e -> onNuevo());
         btnEditar.addActionListener(e -> onEditar());
@@ -128,6 +143,80 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         btnRefrescar.addActionListener(e -> cargarTabla());
 
         cargarTabla();
+    }
+
+    private void actualizarAcciones() {
+        int vista=table.getSelectedRow();
+        int fila=vista<0?-1:table.convertRowIndexToModel(vista);
+        boolean seleccion=fila>=0 && fila<model.getRowCount();
+        boolean activo=seleccion && Boolean.TRUE.equals(model.getValueAt(fila,4));
+        btnEditar.setEnabled(seleccion);
+        btnDesactivar.setEnabled(activo);
+        btnActivar.setEnabled(seleccion&&!activo);
+        btnSubir.setEnabled(seleccion&&fila>0);
+        btnBajar.setEnabled(seleccion&&fila<model.getRowCount()-1);
+        btnOrden.setEnabled(seleccion);
+    }
+
+    /** El estado es de solo lectura y no determina la selección de fila. */
+    private static final class EstadoActivoRenderer extends JPanel implements javax.swing.table.TableCellRenderer {
+        private final javax.swing.JCheckBox check=new javax.swing.JCheckBox();
+        private boolean seleccion;
+        private int offset, ancho;
+        private java.awt.Color inicio, fin, fondo;
+        EstadoActivoRenderer(){
+            super(new BorderLayout());
+            setOpaque(false);
+            check.setOpaque(false);
+            check.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+            check.setFocusable(false);
+            add(check,BorderLayout.CENTER);
+        }
+        @Override public java.awt.Component getTableCellRendererComponent(JTable t,Object valor,boolean selected,boolean foco,int fila,int col){
+            check.setSelected(Boolean.TRUE.equals(valor));
+            check.setEnabled(t.isEnabled());
+            seleccion=selected;
+            offset=-t.getCellRect(fila,col,true).x;
+            ancho=t.getWidth();
+            inicio=veterinaria.vista.table.TableRowAppearance.inicio(t);
+            fin=veterinaria.vista.table.TableRowAppearance.fin(t);
+            fondo=veterinaria.vista.table.TableRowAppearance.fondo(t,fila);
+            return this;
+        }
+        @Override protected void paintComponent(java.awt.Graphics g){
+            veterinaria.vista.table.TableRowAppearance.pintar(g,getWidth(),getHeight(),seleccion,offset,ancho,inicio,fin,fondo);
+            super.paintComponent(g);
+        }
+    }
+
+    /** Pictogramas lineales de 16 px para las acciones de orden y activación. */
+    private static final class IconoAccion implements javax.swing.Icon {
+        private final int tipo;
+        IconoAccion(int tipo){this.tipo=tipo;}
+        public int getIconWidth(){return 16;}
+        public int getIconHeight(){return 16;}
+        @Override public void paintIcon(java.awt.Component c,java.awt.Graphics g,int x,int y){
+            java.awt.Graphics2D p=(java.awt.Graphics2D)g.create();
+            try{
+                p.translate(x,y);
+                p.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                p.setColor(c.isEnabled()?java.awt.Color.WHITE:new java.awt.Color(0xC2CBD1));
+                p.setStroke(new java.awt.BasicStroke(1.4f,java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
+                if(tipo==0){
+                    p.drawOval(2,2,12,12);
+                    p.drawPolyline(new int[]{5,7,11},new int[]{8,10,6},3);
+                }else if(tipo==1||tipo==2){
+                    flecha(p,8,tipo==1);
+                }else{
+                    flecha(p,5,true);flecha(p,11,false);
+                }
+            }finally{p.dispose();}
+        }
+        private static void flecha(java.awt.Graphics2D p,int x,boolean arriba){
+            p.drawLine(x,3,x,13);
+            int y=arriba?3:13,dy=arriba?3:-3;
+            p.drawLine(x,y,x-3,y+dy);p.drawLine(x,y,x+3,y+dy);
+        }
     }
 
     public void cargarTabla() {
@@ -142,6 +231,7 @@ public class PanelTiposCitaPeluqueria extends JPanel {
                 t.isActivo()
             });
         }
+        actualizarAcciones();
     }
 
     private void onNuevo() {
