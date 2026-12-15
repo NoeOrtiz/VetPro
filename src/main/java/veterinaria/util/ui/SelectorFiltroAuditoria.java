@@ -15,26 +15,44 @@ final class SelectorFiltroAuditoria {
     private SelectorFiltroAuditoria() {}
 
     static JComponent campo(JComboBox<String> modelo, String titulo, Function<String,String> rotulo) {
-        JPanel panel = new JPanel(new BorderLayout(5,0));
+        JPanel panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);
         JTextField valor = new JTextField();
         valor.setEditable(false);
-        valor.setFocusable(false);
-        JButton buscar = new JButton("Buscar");
-        EstiloHibrido.botonesPrimarios(buscar);
-        EstiloHibrido.iconosBoton("buscar_primario.svg", buscar);
-        EstiloHibrido.alturaAcciones(buscar);
+        valor.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        JButton desplegar = new JButton("▾");
+        desplegar.putClientProperty("JButton.buttonType","toolBarButton");
+        desplegar.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        desplegar.setMargin(new Insets(0,8,0,8));
+        desplegar.setToolTipText("Seleccionar " + titulo.toLowerCase(java.util.Locale.ROOT));
+        desplegar.getAccessibleContext().setAccessibleName(desplegar.getToolTipText());
+        valor.getAccessibleContext().setAccessibleName(titulo);
+        JPanel extremo = new JPanel(new BorderLayout());
+        extremo.setOpaque(false);
+        extremo.add(desplegar,BorderLayout.CENTER);
+        valor.putClientProperty("JTextField.trailingComponent",extremo);
         Runnable actualizar = () -> {
             String seleccionado = (String) modelo.getSelectedItem();
             String texto = seleccionado == null || "Todas".equals(seleccionado) ? "Todas" : rotulo.apply(seleccionado);
             valor.setText(texto);
-            valor.setToolTipText(texto);
+            valor.setToolTipText(texto + " — " + desplegar.getToolTipText());
         };
         modelo.addActionListener(e -> actualizar.run());
         actualizar.run();
-        buscar.addActionListener(e -> abrir(panel, modelo, titulo, rotulo));
+        Runnable seleccionar = () -> abrir(panel, modelo, titulo, rotulo);
+        desplegar.addActionListener(e -> seleccionar.run());
+        valor.addMouseListener(new MouseAdapter(){
+            @Override public void mouseClicked(MouseEvent e){
+                if(SwingUtilities.isLeftMouseButton(e) && e.getClickCount()==1) seleccionar.run();
+            }
+        });
+        String accion = "vetpro.seleccionarFiltro";
+        valor.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER,0),accion);
+        valor.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN,InputEvent.ALT_DOWN_MASK),accion);
+        valor.getActionMap().put(accion,new AbstractAction(){
+            @Override public void actionPerformed(ActionEvent e){seleccionar.run();}
+        });
         panel.add(valor, BorderLayout.CENTER);
-        panel.add(buscar, BorderLayout.EAST);
         return panel;
     }
 
