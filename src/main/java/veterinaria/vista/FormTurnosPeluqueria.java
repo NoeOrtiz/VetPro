@@ -190,7 +190,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         @Override protected void paintComponent(java.awt.Graphics gr){
             super.paintComponent(gr);if(texto.isBlank())return;
             var g=(java.awt.Graphics2D)gr.create();try{g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,java.awt.RenderingHints.VALUE_ANTIALIAS_ON);g.setFont(getFont());var fm=g.getFontMetrics();int w=fm.stringWidth(texto)+16,h=fm.getHeight()+6,x=(getWidth()-w)/2,y=(getHeight()-h)/2;
-                var bg=javax.swing.UIManager.getColor("App.status."+tono+".background");var fg=javax.swing.UIManager.getColor("App.status."+tono+".foreground");g.setColor(bg==null?getBackground():bg);g.fillRoundRect(x,y,w,h,h,h);g.setColor(fg==null?getForeground():fg);g.drawString(texto,x+8,y+3+fm.getAscent());
+                var bg=javax.swing.UIManager.getColor("App.status."+tono+".background");var fg=javax.swing.UIManager.getColor("App.status."+tono+".foreground");boolean oscuro=com.formdev.flatlaf.FlatLaf.isLafDark();if(bg==null)bg=new java.awt.Color(oscuro?0x1C3D5C:0xDFEDFA);if(fg==null)fg=new java.awt.Color(oscuro?0xA9D5F5:0x185481);g.setColor(bg);g.fillRoundRect(x,y,w,h,h,h);g.setColor(fg);g.drawString(texto,x+8,y+3+fm.getAscent());
             }finally{g.dispose();}
         }
     }
