@@ -93,13 +93,28 @@ public class PanelRubros extends JPanel {
         table.getColumnModel().getColumn(3).setCellRenderer(numericRenderer);
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(800, 420));
-        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setWheelScrollingEnabled(false);
         JPanel tableArea = new JPanel(new BorderLayout());
-        tableArea.add(scroll, BorderLayout.NORTH);
+        tableArea.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
         JPanel content = new JPanel(new BorderLayout(8, 8));
         content.add(tableArea, BorderLayout.CENTER);
         content.add(acciones, BorderLayout.SOUTH);
-        add(content, BorderLayout.NORTH);
+        add(content, BorderLayout.CENTER);
+        javax.swing.JTextField buscar = new javax.swing.JTextField();
+        buscar.putClientProperty("JTextField.placeholderText","Buscar");
+        buscar.setPreferredSize(new java.awt.Dimension(240,34));
+        veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(table,buscar,10,new int[]{1,2,3,4},new int[]{1,2,3,4});
+        paginas.activarBusquedaPorPrefijo();
+        paginas.preservarRenderizadoresPersonalizados();
+        paginas.activarTamanoAdaptable();
+        buscar.setLayout(new BorderLayout());
+        buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
+        content.add(buscar,BorderLayout.NORTH);
+        tableArea.add(paginas.getControles(),BorderLayout.SOUTH);
+        table.setFillsViewportHeight(true);
+        table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
 
         wireEvents();
         refrescarTabla();
@@ -193,6 +208,7 @@ public class PanelRubros extends JPanel {
 
     private void editarRubroSeleccionado() {
         int row = table.getSelectedRow();
+        if(row>=0) row=table.convertRowIndexToModel(row);
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un rubro.", "Atención",
                     JOptionPane.INFORMATION_MESSAGE);
@@ -351,6 +367,7 @@ public class PanelRubros extends JPanel {
 
     private void toggleActivoSeleccionado() {
         int row = table.getSelectedRow();
+        if(row>=0) row=table.convertRowIndexToModel(row);
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un rubro.", "Atención",
                     JOptionPane.INFORMATION_MESSAGE);
