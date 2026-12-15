@@ -107,7 +107,9 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(table,buscar,10,new int[]{1,2,3},new int[]{1,2,3});
         paginas.activarBusquedaPorPrefijo();
         paginas.preservarRenderizadoresPersonalizados();
-        paginas.activarTamanoAdaptable();
+        EstiloHibrido.tablaClientes(table,-1);
+        var altoDescripcion=EstiloHibrido.envolverColumnaAjustada(table,2,buscar);
+        paginas.activarFilasMultilinea(altoDescripcion);
         buscar.setLayout(new BorderLayout());
         buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
         cabecera.add(buscar,BorderLayout.CENTER);
