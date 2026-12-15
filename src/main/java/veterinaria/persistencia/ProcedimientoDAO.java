@@ -45,7 +45,7 @@ public class ProcedimientoDAO {
 
     public List<Procedimiento> obtenerTodas() {
         EntityManager em = getEntityManager();
-        List<Procedimiento> procedimiento = em.createQuery("SELECT p FROM Procedimiento p", Procedimiento.class).getResultList();
+        List<Procedimiento> procedimiento = em.createQuery("SELECT p FROM Procedimiento p LEFT JOIN FETCH p.hospitalizacion", Procedimiento.class).getResultList();
         em.close();
         return procedimiento;
     }
@@ -108,6 +108,9 @@ public class ProcedimientoDAO {
             boolean quirurgico=anterior.esQuirurgico();
             if(actual!=esperado || actual==null || !actual.permiteTransicion(destino,quirurgico))
                 throw new IllegalArgumentException("El estado del procedimiento cambió o la acción no corresponde a su etapa actual. Actualice el listado.");
+            if(destino==EstadoProcedimiento.DADO_DE_ALTA && anterior.getHospitalizacion()!=null
+                    && veterinaria.util.enums.EstadoHospitalizacion.INTERNADO==veterinaria.util.enums.EstadoHospitalizacion.fromEtiqueta(anterior.getHospitalizacion().getEstado()))
+                throw new IllegalArgumentException("El paciente está en observación. Registre el alta desde Hospitalización.");
             boolean finalizaCastracion=esFinalizacionCastracion(anterior.getProcedimiento(),actual,destino);
             if(finalizaCastracion && castracionRealizada==null)
                 throw new IllegalArgumentException("Confirme si la castración se realizó efectivamente.");
@@ -331,6 +334,32 @@ public class ProcedimientoDAO {
             if(estado==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO && EstadoProcedimiento.fromEtiqueta(otro.getEstado())==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO && mismoProfesional)
                 throw new IllegalArgumentException("El profesional ya está interviniendo en otra cirugía.");
         }
+    }
+
+    /** Cierre vinculado: participa en la misma transacción del alta de hospitalización. */
+    public void finalizarPorAltaHospitalizacion(EntityManager em, Procedimiento p,
+            veterinaria.entidad.Usuario actor, veterinaria.entidad.Usuario profesional,
+            LocalDateTime fecha, Integer idHospitalizacion) {
+        var actual=EstadoProcedimiento.fromEtiqueta(p.getEstado());
+        if(actual!=EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA
+                && !(actual==EstadoProcedimiento.EN_PREPARACION && !p.esQuirurgico())) return;
+        String antes=resumenAuditoria(p);
+        String destino=EstadoProcedimiento.DADO_DE_ALTA.getEtiqueta();
+        if(p.getSlot()!=null){
+            var slot=em.find(veterinaria.entidad.AgendaSlot.class,p.getSlot().getIdSlot(),javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if(slot!=null)slot.setEstadoSlot(veterinaria.entidad.AgendaSlot.EstadoSlot.LIBRE);
+            p.setSlot(null);
+        }
+        p.setEstado(destino);
+        var evento=new veterinaria.entidad.ProcedimientoTransicion(p,actual.getEtiqueta(),destino,fecha,
+                actor.getIdUsuario(),actor.getNombreUsuario(),profesional.getIdUsuario(),nombreProfesional(profesional),
+                "Alta médica vinculada a Hospitalización N.º "+idHospitalizacion);
+        em.persist(evento);
+        em.flush();
+        sincronizarHistoria(em,p);
+        veterinaria.servicio.AuditoriaService.registrarEnTransaccion(em,"UPDATE","Procedimiento",p.getIdProcedimiento(),
+                "ProcedimientoDAO","Cierre por alta médica de Hospitalización N.º "+idHospitalizacion,
+                antes,resumenAuditoria(p)+" | "+evento.resumen());
     }
 
     private void sincronizarHistoria(EntityManager em,Procedimiento p) {

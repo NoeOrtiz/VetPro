@@ -905,7 +905,10 @@ private void syncObservacionesPorEstado() {
             estado==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO&&castracion?EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA:null;
         btnAvanzarProcedimiento.setText(estado==EstadoProcedimiento.EN_PREPARACION&&castracion?"Iniciar cirugía":estado==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO?"Finalizar cirugía":"Registrar ingreso");
         btnAvanzarProcedimiento.setEnabled(clinico&&siguiente!=null);
-        btnAltaProcedimiento.setEnabled(clinico&&(estado==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA||(!castracion&&estado==EstadoProcedimiento.EN_PREPARACION)));
+        boolean observacionActiva=registro!=null && registro.getHospitalizacion()!=null
+                && veterinaria.util.enums.EstadoHospitalizacion.INTERNADO==veterinaria.util.enums.EstadoHospitalizacion.fromEtiqueta(registro.getHospitalizacion().getEstado());
+        btnAltaProcedimiento.setEnabled(clinico&&!observacionActiva&&(estado==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA||(!castracion&&estado==EstadoProcedimiento.EN_PREPARACION)));
+        btnAltaProcedimiento.setToolTipText(observacionActiva?"Registrar el alta desde Hospitalización.":null);
         btnCancelarProcedimiento.setEnabled(clinico&&activo&&(estado==EstadoProcedimiento.PENDIENTE||estado==EstadoProcedimiento.EN_PREPARACION));
         btnImprimirFicha.setEnabled(seleccion&&sesion!=null&&sesion.puede("FormProcedimientos.IMPRIMIR"));
     }

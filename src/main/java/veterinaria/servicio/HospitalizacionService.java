@@ -435,10 +435,11 @@ public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fech
             for (Procedimiento p : procedimientos) {
                 if (p == null) continue;
                 EstadoProcedimiento ep = EstadoProcedimiento.fromEtiqueta(p.getEstado());
-                if (ep == EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO || ep == EstadoProcedimiento.EN_PREPARACION) {
+                if (ep == EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO || (ep == EstadoProcedimiento.EN_PREPARACION && p.esQuirurgico())) {
                     throw new IngresoNoPermitidoException("El paciente tiene un procedimiento en preparación o cirugía. Finalice esa etapa en Procedimientos antes del alta.");
                 }
-                // El alta clínica no cambia automáticamente el estado del procedimiento.
+                new veterinaria.persistencia.ProcedimientoDAO().finalizarPorAltaHospitalizacion(em,p,
+                        managed.getUsuarioAlta(),profesional,fechaHoraAlta,managed.getIdHospitalizacion());
             }
         }
 
@@ -460,16 +461,12 @@ public boolean registrarAltaMedica(Integer idHospitalizacion, LocalDateTime fech
         if (em == null || idHospitalizacion == null) {
             return new ArrayList<>();
         }
-        try {
-            return em.createQuery(
+        return em.createQuery(
                     "SELECT p FROM Procedimiento p WHERE p.hospitalizacion.idHospitalizacion = :idHosp",
-                    Procedimiento.class
-            )
+                    Procedimiento.class)
                     .setParameter("idHosp", idHospitalizacion)
+                    .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                     .getResultList();
-        } catch (Exception e) {
-            return new ArrayList<>();
-        }
     }
 
     private void registrarHistoriaEventoHospitalizacionSiCorresponde(EntityManager em, Hospitalizacion h, List<Procedimiento> procedimientos) {
