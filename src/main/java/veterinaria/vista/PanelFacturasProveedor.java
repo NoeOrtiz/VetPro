@@ -23,11 +23,14 @@ final class PanelFacturasProveedor extends JPanel {
     };
     private final JTable tabla=new JTable(modelo);
     private final JTextField buscar=new JTextField(22);
-    private final JComboBox<String> estados=new JComboBox<>(new String[]{"Todas","Pendiente de pago","Pagada parcialmente","Pagada","Anulada"});
-    private final JButton ver=new JButton("Ver ficha");
+    private final JComboBox<String> estados=new JComboBox<>(new String[]{"Todas","Pendiente de pago","Pagada parcialmente","Pagada","Anulada","Saldo a revisar"});
+    private final JButton ver=new JButton("Ver ficha"), vincular=new JButton("Vincular recepción");
+    private java.util.Set<Integer> inconsistentes=java.util.Set.of();
+    private final boolean permiso;
     private final PaginacionTablas paginas;
     private List<CompraProveedor> datos=List.of(), visibles=List.of();
     PanelFacturasProveedor(Runnable nueva,boolean permiso){
+        this.permiso=permiso;
         setLayout(new BorderLayout(0,8));
         setBorder(BorderFactory.createEmptyBorder(12,12,12,12));
         JPanel cabecera=new JPanel(new MigLayout("insets 0,fillx,wrap 1,gapy 6","[grow,fill]"));
@@ -42,7 +45,10 @@ final class PanelFacturasProveedor extends JPanel {
         actualizar.addActionListener(e->cargar());
         acciones.add(new JLabel("Buscar:"));acciones.add(buscar,"h 34!");
         acciones.add(estados,"h 34!");acciones.add(ver);acciones.add(actualizar);acciones.add(alta);
-        cabecera.add(acciones);add(cabecera,BorderLayout.NORTH);
+        cabecera.add(acciones);
+        JPanel enlaces=EstiloHibrido.filaAcciones();
+        EstiloHibrido.botonesSecundarios(vincular);EstiloHibrido.alturaAcciones(vincular);
+        enlaces.add(vincular);cabecera.add(enlaces);add(cabecera,BorderLayout.NORTH);
         EstiloHibrido.tablaClientes(tabla,-1);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
@@ -58,17 +64,18 @@ final class PanelFacturasProveedor extends JPanel {
         add(paginas.getControles(),BorderLayout.SOUTH);
         estados.addActionListener(e->filtrar());
         ver.addActionListener(e->detalle());
-        tabla.getSelectionModel().addListSelectionListener(e->ver.setEnabled(seleccion()!=null));
-        ver.setEnabled(false);
+        tabla.getSelectionModel().addListSelectionListener(e->actualizarAcciones());
+        vincular.addActionListener(e->vincularRecepcion());actualizarAcciones();
     }
     void cargar(){
-        try{datos=new CompraProveedorDAO().listarFacturas();filtrar();}
+        try{var dao=new CompraProveedorDAO();datos=dao.listarFacturas();inconsistentes=dao.proveedoresConSaldoInconsistente();filtrar();}
         catch(RuntimeException ex){datos=List.of();filtrar();JOptionPane.showMessageDialog(this,
             "No se pudieron consultar las facturas: "+ex.getMessage(),"Facturas",JOptionPane.ERROR_MESSAGE);}
     }
     private static BigDecimal saldo(CompraProveedor f){return f.getSaldoPendiente()==null?BigDecimal.ZERO:f.getSaldoPendiente();}
-    private static String estado(CompraProveedor f){
+    private String estado(CompraProveedor f){
         if(f.getEstado()==CompraProveedorEstado.ANULADA)return "Anulada";
+        if(inconsistentes.contains(f.getProveedor().getIdProveedor()))return "Saldo a revisar";
         if(saldo(f).signum()==0)return "Pagada";
         return saldo(f).compareTo(f.getTotalFactura())>=0?"Pendiente de pago":"Pagada parcialmente";
     }
@@ -82,11 +89,40 @@ final class PanelFacturasProveedor extends JPanel {
             MoneyUtil.formatPesos(f.getTotalFactura()),
             f.getEstado()==CompraProveedorEstado.ANULADA?"—":MoneyUtil.formatPesos(f.getTotalFactura().subtract(saldo(f))),
             f.getEstado()==CompraProveedorEstado.ANULADA?"—":MoneyUtil.formatPesos(saldo(f)),estado(f)});
-        paginas.actualizar();ver.setEnabled(false);
+        paginas.actualizar();actualizarAcciones();
     }
     private CompraProveedor seleccion(){
         int fila=tabla.getSelectedRow();
-        return fila<0?null:visibles.get(tabla.convertRowIndexToModel(fila));
+        if(fila<0)return null;
+        int m=tabla.convertRowIndexToModel(fila);
+        return m>=0&&m<visibles.size()?visibles.get(m):null;
+    }
+    private void actualizarAcciones(){
+        var f=seleccion();ver.setEnabled(f!=null);vincular.setEnabled(permiso&&f!=null&&f.getEstado()!=CompraProveedorEstado.ANULADA);
+    }
+    private void vincularRecepcion(){
+        var f=seleccion();if(!permiso||f==null)return;
+        try{
+            var dao=new CompraProveedorDAO();
+            var rs=dao.recepcionesDisponibles(f.getProveedor().getIdProveedor()).stream()
+                .filter(r->r.getNumeroFactura()==null||r.getNumeroFactura().isBlank()
+                    ||r.getNumeroFactura().strip().equalsIgnoreCase(f.getNumeroFactura())).toList();
+            if(rs.isEmpty()){JOptionPane.showMessageDialog(this,"No hay recepciones disponibles para esta factura.");return;}
+            DefaultTableModel m=new DefaultTableModel(new String[]{"Recepción","Orden de compra","Remito","Factura informada"},0){
+                @Override public boolean isCellEditable(int r,int c){return false;}
+            };
+            for(var r:rs)m.addRow(new Object[]{r.getIdCompraRecepcion(),r.getOrden().getNumeroOrden(),r.getNumeroRemito(),r.getNumeroFactura()});
+            JTable t=new JTable(m);EstiloHibrido.tablaClientes(t,-1);t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+            JScrollPane sp=new JScrollPane(t,JScrollPane.VERTICAL_SCROLLBAR_NEVER,JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);sp.setWheelScrollingEnabled(false);
+            JTextField filtro=new JTextField();
+            JPanel p=new JPanel(new MigLayout("insets 8,fillx,wrap 1","[grow,fill]"));
+            p.add(new JLabel("Factura "+f.getNumeroFactura()+" — no se modificará stock, deuda ni pagos."));
+            p.add(filtro,"h 34!");p.add(sp,"w 640!, h 220!");
+            PaginacionTablas pag=new PaginacionTablas(t,filtro,6,0,1,2,3);pag.activarTamanoAdaptable();p.add(pag.getControles());
+            if(JOptionPane.showConfirmDialog(this,p,"Vincular recepción",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION||t.getSelectedRow()<0)return;
+            dao.vincularRecepcionExistente(f.getIdCompraProveedor(),rs.get(t.convertRowIndexToModel(t.getSelectedRow())).getIdCompraRecepcion());
+            cargar();JOptionPane.showMessageDialog(this,"Recepción vinculada correctamente.");
+        }catch(RuntimeException ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Facturas",JOptionPane.ERROR_MESSAGE);}
     }
     private void detalle(){
         var f=seleccion();if(f==null)return;
@@ -94,6 +130,7 @@ final class PanelFacturasProveedor extends JPanel {
         JLabel titulo=new JLabel("Factura "+f.getNumeroFactura());EstiloHibrido.tituloPrincipal(titulo);p.add(titulo);
         p.add(new JLabel("Proveedor: "+f.getProveedor().getRazonSocial()));
         p.add(new JLabel("Estado: "+estado(f)));
+        if(inconsistentes.contains(f.getProveedor().getIdProveedor()))p.add(new JLabel("Saldo histórico no conciliado. Los importes registrados requieren revisión."));
         p.add(new JLabel("Total: "+MoneyUtil.formatPesos(f.getTotalFactura())));
         if(f.getEstado()!=CompraProveedorEstado.ANULADA)p.add(new JLabel("Saldo pendiente: "+MoneyUtil.formatPesos(saldo(f))));
         DefaultTableModel m=new DefaultTableModel(new String[]{"Recepción","Orden de compra","Remito"},0){
