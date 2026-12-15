@@ -129,6 +129,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         configurarAccesosCaja();
         configurarVentaCompacta();
         configurarCobrosCuentaCorriente();
+        configurarFacturaProveedor();
         txtTotalFacturaCompra.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
@@ -399,6 +400,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
                     : jpAperturaCaja.isVisible() ? "Apertura de Caja"
                     : jpCierreCaja.isVisible() ? "Cierre de Caja"
                     : jpRegistrarCompras.isVisible() ? "Registro de factura" : "Registro de Ventas");
+            tituloOperacionCaja.setVisible(!soloFacturasProveedor);
         }
         zonaCaja.revalidate();
         zonaCaja.repaint();
@@ -771,6 +773,99 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     }
 
     /** Presentación de cobros basada en las tarjetas de la versión de referencia. */
+    /** Presentación de facturas: reutiliza el modelo, controles y operaciones existentes. */
+    private void configurarFacturaProveedor() {
+        jpRegistrarCompras.removeAll();
+        jpRegistrarCompras.setOpaque(false);
+        jpRegistrarCompras.setLayout(new MigLayout("insets 12, fillx, wrap 1, gapy 10", "[grow,fill]"));
+        String alto = "h 34!, growx, wmin 0";
+        JPanel datos = new JPanel(new MigLayout("insets 12, fillx, wrap 2, gapx 16, gapy 5", "[grow,fill][grow,fill]"));
+        datos.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel titulo = new JLabel("Datos de la factura");
+        titulo.putClientProperty("FlatLaf.styleClass", "seccion");
+        datos.add(titulo, "span 2, wrap");
+        datos.add(new JLabel("Proveedor: *")); datos.add(new JLabel("N.º de factura: *"));
+        datos.add(jcbProveedorCompra, alto); datos.add(txtNumeroFactura, alto);
+        datos.add(new JLabel("Fecha de factura: *")); datos.add(new JLabel("Total de la factura ($): *"));
+        veterinaria.util.ui.DateChooserThemeSupport.calendarioVet(jdcFechaFacturaDeCompra);
+        veterinaria.util.ui.DateChooserThemeSupport.aplicar(jdcFechaFacturaDeCompra);
+        jdcFechaFacturaDeCompra.setDateFormatString("dd/MM/yyyy");
+        datos.add(jdcFechaFacturaDeCompra, alto); datos.add(txtTotalFacturaCompra, alto);
+        jpRegistrarCompras.add(datos, "growx");
+
+        JPanel pagos = new JPanel(new MigLayout("insets 12, fillx, wrap 3, gapx 12, gapy 5", "[grow,fill][grow,fill][]"));
+        pagos.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel tituloPagos = new JLabel("Pagos realizados (opcional)");
+        tituloPagos.putClientProperty("FlatLaf.styleClass", "seccion");
+        pagos.add(tituloPagos, "span 3, wrap");
+        pagos.add(new JLabel("Si no agregás pagos, el total queda pendiente con el proveedor."), "span 3, wrap");
+        pagos.add(new JLabel("Medio de pago:")); pagos.add(new JLabel("Importe del pago ($):"), "span 2, wrap");
+        pagos.add(jcbMetodoDePagoCompra, alto); pagos.add(txtMontoFacturaCompra, alto);
+        btnRegistrarPagoCompra.setText("Agregar pago");
+        EstiloHibrido.botonesPrimarios(btnRegistrarPagoCompra);
+        EstiloHibrido.alturaAcciones(btnRegistrarPagoCompra);
+        pagos.add(btnRegistrarPagoCompra, "h 34!, wrap");
+
+        tablePagosCompra.setMinimumSize(null); tablePagosCompra.setPreferredSize(null);
+        tablePagosCompra.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        EstiloHibrido.tablaClientes(tablePagosCompra, -1);
+        tablePagosCompra.setFillsViewportHeight(true);
+        tablePagosCompra.setRowHeight(28);
+        tablePagosCompra.getColumnModel().getColumn(1).setCellRenderer(new TableGradientCell(-1) {
+            @Override public java.awt.Component getTableCellRendererComponent(JTable t, Object v,
+                    boolean sel, boolean foco, int fila, int col) {
+                super.getTableCellRendererComponent(t,v,sel,foco,fila,col);
+                setHorizontalAlignment(SwingConstants.RIGHT);
+                if(v instanceof Number n) setText(MoneyUtil.formatPesos(new BigDecimal(n.toString())));
+                return this;
+            }
+        });
+        scroll4.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll4.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll4.setWheelScrollingEnabled(false);
+        pagos.add(EstiloHibrido.tablaRedondeada(scroll4), "span 3, growx, h 92!, wrap");
+        PaginacionTablas paginasCompra = new PaginacionTablas(tablePagosCompra, new JTextField(), 2);
+        paginasCompra.preservarRenderizadoresPersonalizados();
+        paginasCompra.activarTamanoAdaptable();
+        pagos.add(paginasCompra.getControles(), "span 2, growx");
+        btnLimpiarPagosCompras.setText("Limpiar pagos");
+        EstiloHibrido.botonesSutiles(btnLimpiarPagosCompras);
+        EstiloHibrido.iconosBoton("limpiar_usuario.svg",btnLimpiarPagosCompras);
+        pagos.add(btnLimpiarPagosCompras, "align right, wrap");
+        JLabel resumen = new JLabel();
+        resumen.setFont(resumen.getFont().deriveFont(java.awt.Font.BOLD));
+        Runnable actualizar = () -> {
+            BigDecimal total = BigDecimal.ZERO, pagado = BigDecimal.ZERO;
+            try { BigDecimal v = MoneyUtil.parse(txtTotalFacturaCompra.getText()); if(v!=null)total=v; }
+            catch (RuntimeException ex) { /* El total se valida al guardar. */ }
+            var modelo = tablePagosCompra.getModel();
+            for(int i=0;i<modelo.getRowCount();i++){
+                Object v=modelo.getValueAt(i,1);
+                if(v instanceof Number n)pagado=pagado.add(new BigDecimal(n.toString()));
+            }
+            resumen.setText("Pagado: "+MoneyUtil.formatPesos(pagado)+"    |    Saldo pendiente: "+MoneyUtil.formatPesos(total.subtract(pagado)));
+        };
+        tablePagosCompra.getModel().addTableModelListener(e->actualizar.run());
+        txtTotalFacturaCompra.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e){actualizar.run();}
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e){actualizar.run();}
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e){actualizar.run();}
+        });
+        actualizar.run();
+        pagos.add(resumen, "span 3, wrap");
+        jpRegistrarCompras.add(pagos, "growx");
+
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        ((java.awt.FlowLayout) acciones.getLayout()).setAlignment(java.awt.FlowLayout.RIGHT);
+        btnRegistrarCompra.setText("Registrar factura");
+        EstiloHibrido.botonesPrimarios(btnRegistrarCompra);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg",btnRegistrarCompra);
+        EstiloHibrido.estilizarAccionOperacion(btnCancelarCompra,"cancelar_usuario.svg");
+        EstiloHibrido.alturaAcciones(btnCancelarCompra,btnRegistrarCompra);
+        acciones.add(btnCancelarCompra); acciones.add(btnRegistrarCompra);
+        jpRegistrarCompras.add(acciones,"growx");
+    }
+
     private void configurarCobrosCuentaCorriente() {
         jpRegistrarCobros.removeAll();
         jpRegistrarCobros.setLayout(new MigLayout("insets 12, fill, wrap 1, gapy 12",
