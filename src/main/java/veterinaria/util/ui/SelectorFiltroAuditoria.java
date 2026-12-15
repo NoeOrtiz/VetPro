@@ -20,10 +20,31 @@ final class SelectorFiltroAuditoria {
         JTextField valor = new JTextField();
         valor.setEditable(false);
         valor.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        JButton desplegar = new JButton("▾");
+        JButton desplegar = new JButton();
+        // Icono vectorial, independiente de los glifos disponibles en la fuente.
+        desplegar.setIcon(new Icon() {
+            @Override public int getIconWidth() { return com.formdev.flatlaf.util.UIScale.scale(16); }
+            @Override public int getIconHeight() { return com.formdev.flatlaf.util.UIScale.scale(16); }
+            @Override public void paintIcon(Component componente, Graphics grafico, int x, int y) {
+                Graphics2D g = (Graphics2D) grafico.create();
+                try {
+                    g.translate(x, y);
+                    g.scale(getIconWidth() / 16.0, getIconHeight() / 16.0);
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    Color color = UIManager.getColor("Label.foreground");
+                    g.setColor(color != null ? color : componente.getForeground());
+                    g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.drawLine(4, 6, 8, 10);
+                    g.drawLine(8, 10, 12, 6);
+                } finally { g.dispose(); }
+            }
+        });
         desplegar.putClientProperty("JButton.buttonType","toolBarButton");
         desplegar.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        desplegar.setMargin(new Insets(0,8,0,8));
+        desplegar.setMargin(new Insets(0,4,0,4));
+        desplegar.setPreferredSize(new Dimension(
+                com.formdev.flatlaf.util.UIScale.scale(26),
+                com.formdev.flatlaf.util.UIScale.scale(26)));
         desplegar.setToolTipText("Seleccionar " + titulo.toLowerCase(java.util.Locale.ROOT));
         desplegar.getAccessibleContext().setAccessibleName(desplegar.getToolTipText());
         valor.getAccessibleContext().setAccessibleName(titulo);
