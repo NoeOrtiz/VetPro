@@ -94,6 +94,7 @@ public class FormProcedimientos extends javax.swing.JPanel implements HistoriaEv
     private final JButton buscarMascota = new JButton("Buscar mascota"), quitarMascota = new JButton("Quitar selección"),
             limpiarBusqueda = new JButton("Limpiar"), verFicha = new JButton("Ver ficha");
     private final JComboBox<String> filtroEstado = new JComboBox<>();
+    private final JButton imprimirCirugias = new JButton("Imprimir cirugías de hoy");
     private JPanel campoMotivo, campoAnestesia, campoCancelacion;
     private final JTextField estadoProgramacion=new JTextField("Pendiente");
     private final JButton btnDerivar=new JButton("Derivar a observación");
@@ -1181,6 +1182,33 @@ private void syncObservacionesPorEstado() {
         if(color!=null)valor.setForeground(color);
         tarjeta.add(titulo,BorderLayout.NORTH);tarjeta.add(valor,BorderLayout.CENTER);return tarjeta;
     }
+    private void imprimirCirugiasHoy(){
+        if(sesion==null||!sesion.puede("FormProcedimientos.IMPRIMIR"))return;
+        try {
+            LocalDate hoy=LocalDate.now();
+            DefaultTableModel modelo=new DefaultTableModel(new String[]{"Hora","Paciente","Cirugía","Profesional","Estado"},0);
+            procedimientoControlador.obtenerTodosLosProcedimientos().stream()
+                .filter(p->hoy.equals(p.getFechaIngreso()) && p.esQuirurgico())
+                .sorted(java.util.Comparator.comparing(Procedimiento::getHora,java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .forEach(p->modelo.addRow(new Object[]{
+                    p.getHora()==null?"—":p.getHora().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+                    p.getMascota()==null?"Sin mascota":p.getMascota().getNombre(),
+                    p.getProcedimiento(),p.getUsuarioAtiende(),p.getEstado()
+                }));
+            if(modelo.getRowCount()==0){
+                JOptionPane.showMessageDialog(this,"No hay cirugías programadas para hoy.");return;
+            }
+            var req=new veterinaria.reportes.core.ReporteRequest()
+                .put("tabla",new JTable(modelo))
+                .put("filtros","Fecha: "+hoy.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))
+                .put("usuario",Application.getNombreApellidoUsuarioLogeado());
+            veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,"Listado de cirugías de hoy",
+                veterinaria.reportes.core.ReporteTipo.CIRUGIAS_DIA,req);
+        } catch(RuntimeException ex){
+            JOptionPane.showMessageDialog(this,"No se pudo consultar las cirugías: "+ex.getMessage(),"Cirugías",JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void imprimirSeleccionado(){
         int fila=obtenerFilaMarcadaView();
         if(fila<0||sesion==null||!sesion.puede("FormProcedimientos.IMPRIMIR"))return;
@@ -1271,7 +1299,15 @@ private void syncObservacionesPorEstado() {
         EstiloHibrido.iconosBoton("cancelar_usuario.svg",btnCancelar);
         EstiloHibrido.iconosBoton("buscar_primario.svg",buscarMascota);
         EstiloHibrido.alturaAcciones(btnNuevo,btnGuardar,btnEditar,btnCancelar,verFicha,btnLimpiar,buscarMascota,quitarMascota,limpiarBusqueda);
-        jpHeader.removeAll();jpHeader.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 7","[grow,fill]"));jpHeader.add(lbInternaciones);
+        jpHeader.removeAll();jpHeader.setLayout(new MigLayout("insets 0,fillx,wrap 1,gapy 7","[grow,fill]"));JPanel tituloListado = new JPanel(new MigLayout("insets 0,fillx","[grow,fill][]"));
+        tituloListado.setOpaque(false);
+        tituloListado.add(lbInternaciones);
+        EstiloHibrido.estilizarAccionOperacion(imprimirCirugias,"imprimir_recibo.svg");
+        EstiloHibrido.alturaAcciones(imprimirCirugias);
+        imprimirCirugias.setEnabled(sesion!=null&&sesion.puede("FormProcedimientos.IMPRIMIR"));
+        imprimirCirugias.addActionListener(e->imprimirCirugiasHoy());
+        tituloListado.add(imprimirCirugias,"h 34!");
+        jpHeader.add(tituloListado);
         filtroEstado.addItem("Activos");filtroEstado.addItem("Todos");
         for(EstadoProcedimiento e:EstadoProcedimiento.values())if(e!=EstadoProcedimiento.SELECCIONAR_ESTADO)filtroEstado.addItem(e.getEtiqueta());
         JPanel filtros=new JPanel(new BorderLayout(12,0));
@@ -1280,10 +1316,10 @@ private void syncObservacionesPorEstado() {
         busqueda.setOpaque(false);
         txtBusqueda.setColumns(19);txtBusqueda.setMinimumSize(new Dimension(0,34));
         busqueda.add(new JLabel("Buscar paciente:"));busqueda.add(txtBusqueda,"h 34!,w 0:300:340");busqueda.add(limpiarBusqueda,"h 34!");
-        JPanel derecha=new JPanel(new MigLayout("insets 0,gapx 12","[][145!,fill][165!,fill]"));
+        JPanel derecha=new JPanel(new MigLayout("insets 0,gapx 12","[][250!,fill][165!,fill]"));
         derecha.setOpaque(false);
-        filtroEstado.setPrototypeDisplayValue("En recuperación");
-        derecha.add(new JLabel("Estado:"));derecha.add(filtroEstado,"w 145!,h 34!");derecha.add(btnNuevo,"w 165!,h 34!");
+        filtroEstado.setPrototypeDisplayValue("En recuperación posquirúrgica");
+        derecha.add(new JLabel("Estado:"));derecha.add(filtroEstado,"w 250!,h 34!");derecha.add(btnNuevo,"w 165!,h 34!");
         filtros.add(busqueda,BorderLayout.CENTER);filtros.add(derecha,BorderLayout.EAST);jpHeader.add(filtros);
         JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 5","[grow][][][][][][][]"));
         acciones.setOpaque(false);

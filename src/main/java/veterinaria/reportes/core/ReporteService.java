@@ -82,7 +82,7 @@ public class ReporteService {
             case CC_COBRO, CC_MOVIMIENTOS, CC_LISTA_CUENTAS -> "Cuentas corrientes";
             case LABORATORIO_INFORME -> "Laboratorio";
             case HOSPITALIZACION_REGISTRO -> "Hospitalización";
-            case PROCEDIMIENTO_REGISTRO -> "Procedimientos";
+            case PROCEDIMIENTO_REGISTRO, CIRUGIAS_DIA -> "Procedimientos";
             case HISTORIAL_TURNOS, HISTORIAL_TURNOS_LISTADO -> "Peluquería";
             case USUARIO_REGISTRO, USUARIO_LISTADO -> "Usuarios";
             case MASCOTA_REGISTRO, MASCOTA_LISTADO -> "Mascotas";
@@ -104,6 +104,7 @@ public class ReporteService {
             case LABORATORIO_INFORME -> "Informe de laboratorio";
             case HOSPITALIZACION_REGISTRO -> "Registro de hospitalización";
             case PROCEDIMIENTO_REGISTRO -> "Registro de procedimiento";
+            case CIRUGIAS_DIA -> "Listado diario de cirugías";
             case HISTORIAL_TURNOS -> "Historial de turnos";
             case HISTORIAL_TURNOS_LISTADO -> "Listado de turnos";
             case USUARIO_REGISTRO -> "Ficha de usuario";
