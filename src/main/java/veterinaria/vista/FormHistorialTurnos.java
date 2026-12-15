@@ -1,89 +1,256 @@
 package veterinaria.vista;
 
-import veterinaria.util.ui.TableLayoutSupport;
-import veterinaria.util.ui.EstiloHibrido;
-import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
-import java.util.List;
-import java.util.ArrayList;
-import java.util.Map;
-import veterinaria.entidad.PeluqueriaHistorial;
-import veterinaria.persistencia.PeluqueriaHistorialDAO;
-import javax.swing.DefaultComboBoxModel;
-import javax.swing.JTable;
-import javax.swing.table.DefaultTableModel;
-import veterinaria.controlador.PeluqueriaControlador;
-import veterinaria.entidad.EstadoPeluqueriaEnum;
-import veterinaria.entidad.Peluqueria;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import veterinaria.persistencia.MascotaDAO;
-import veterinaria.persistencia.UsuarioDAO;
-import veterinaria.entidad.Mascota;
-import veterinaria.entidad.Usuario;
-import veterinaria.entidad.util.MascotaItem;
-import veterinaria.entidad.util.VeterinarioItem;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.List;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
+import net.miginfocom.swing.MigLayout;
+import veterinaria.controlador.PeluqueriaControlador;
+import veterinaria.entidad.*;
+import veterinaria.persistencia.PeluqueriaHistorialDAO;
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
-import javax.swing.JOptionPane;
+import veterinaria.util.PaginacionTablas;
+import veterinaria.util.ui.EstiloHibrido;
+import veterinaria.vista.application.form.FichaDialog;
+import veterinaria.vista.table.TableGradientCell;
+import veterinaria.vista.table.TableGradientCheckBoxRenderer;
 
-public class FormHistorialTurnos extends javax.swing.JPanel {
+/** Historial de consulta: las columnas ocultas se conservan en el modelo para los informes. */
+public class FormHistorialTurnos extends JPanel {
+    private static final DateTimeFormatter FECHA=DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter HORA=DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter MOMENTO=DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final String HISTORICOS="Finalizados";
+    private final PeluqueriaControlador operarTurno=new PeluqueriaControlador();
+    private final PeluqueriaHistorialDAO turnoHistorialDAO=new PeluqueriaHistorialDAO();
+    private final JTextField buscarTexto=new JTextField();
+    private final JButton limpiar=new JButton("Limpiar"),verFicha=new JButton("Ver ficha");
+    private final JCheckBox filtrarFecha=new JCheckBox("Por fecha");
+    private final Map<Integer,Peluqueria> registros=new HashMap<>();
+    private Map<Integer,PeluqueriaHistorial> eventos=Map.of();
+    private PaginacionTablas paginas;
+    private String filtrosAplicados="";
+    private boolean cargando;
 
-    private final PeluqueriaControlador operarTurno = new PeluqueriaControlador();
-    private final PeluqueriaHistorialDAO turnoHistorialDAO = new PeluqueriaHistorialDAO();
-
-    private final MascotaDAO mascotaDAO = new MascotaDAO();
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
-    // 🚀 REEMPLAZÁ TU LÍNEA POR ESTA:
-    private List<Peluqueria> ultimoListado = new ArrayList<>();
-    private boolean actualizandoSeleccionTabla = false;
-
-    private static final int IDX_COL_ESTADO = 8;
-    private static final int IDX_COL_MOTIVO = 9;
-
-    private javax.swing.table.TableColumn colMotivoCache = null;
-
-    private enum ModoFiltro {
-        POR_ESTADO,
-        POR_FECHA,
-        POR_PACIENTE,
-        POR_VETERINARIO
-    }
-
-    private ModoFiltro modoFiltro = ModoFiltro.POR_ESTADO;
-
-    public FormHistorialTurnos() {
+    public FormHistorialTurnos(){
         initComponents();
-        configurarPresentacion();
-
-        initColumnaMotivoCache();
-        // Cargar combos
-        configurarComboEstado();
-        configurarComboPaciente();
-        configurarComboVeterinario();
-
-        // Wire UI
-        wireTablaSeleccion();
-        wireFiltrosUI();
-        wireAcciones();
-
-        // Modo por defecto
-        setModoFiltro(ModoFiltro.POR_ESTADO);
-        cargarHistorialPorDefecto();
+        construirVista();
+        cargarHistorial();
     }
 
-    private void configurarPresentacion() {
-        jLabel1.setText("Historial de turnos de peluquería");
-        EstiloHibrido.tituloPrincipal(jLabel1);
-        EstiloHibrido.titulos(lbFiltrarPorFecha, lbFiltrarPorPaciente, lbFiltrarPorVeterinario, lbFiltrarPorEstado, lbTurnosRegistrados);
-        EstiloHibrido.botonesPrimarios(btnBuscar);
-        EstiloHibrido.botonesSecundarios(btnImprimir);
-        EstiloHibrido.iconosBoton("buscar_primario.svg", btnBuscar);
-        EstiloHibrido.iconosBoton("imprimir_recibo.svg", btnImprimir);
-        EstiloHibrido.alturaAcciones(btnImprimir);
-        EstiloHibrido.alturaAcciones(btnBuscar);
-        tableTurnos.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
-        TableLayoutSupport.prepare(this);
+    private void construirVista(){
+        removeAll();setLayout(new BorderLayout(0,8));setBorder(BorderFactory.createEmptyBorder(10,16,12,16));
+        jLabel1.setText("Historial de turnos de peluquería");EstiloHibrido.tituloPrincipal(jLabel1);
+        JPanel superior=new JPanel(new MigLayout("insets 0,fillx,wrap 1,gapy 6","[grow,fill]"));
+        superior.setOpaque(false);superior.add(jLabel1);
+        JPanel filtros=new JPanel(new MigLayout("insets 0,fillx,gapx 8","[][0:320:420,grow,fill][][145:165,fill][][]"));
+        filtros.setOpaque(false);
+        buscarTexto.putClientProperty("JTextField.placeholderText","Paciente, cliente, servicio o responsable");
+        filtros.add(new JLabel("Buscar turno:"));filtros.add(buscarTexto,"h 34!");
+        filtros.add(new JLabel("Estado:"));filtros.add(jcbEstado,"h 34!");
+        filtros.add(limpiar,"h 34!");filtros.add(btnBuscar,"h 34!");
+        superior.add(filtros);
+        jcbEstado.setModel(new DefaultComboBoxModel<>(new Object[]{HISTORICOS,"Todos",EstadoPeluqueriaEnum.COMPLETADO,EstadoPeluqueriaEnum.CANCELADO,EstadoPeluqueriaEnum.ELIMINADO,EstadoPeluqueriaEnum.PENDIENTE,EstadoPeluqueriaEnum.CONFIRMADO}));
+        JPanel fechas=new JPanel(new MigLayout("insets 0,fillx,gapx 8,hidemode 3","[][][135!][][135!][grow]"));
+        fechas.setOpaque(false);fechas.add(filtrarFecha);fechas.add(lbDesde);fechas.add(jdcFechaDesde,"h 34!");fechas.add(lbHasta);fechas.add(jdcFechaHasta,"h 34!");
+        jdcFechaDesde.setDateFormatString("dd/MM/yyyy");jdcFechaHasta.setDateFormatString("dd/MM/yyyy");
+        Runnable visibilidad=()->{boolean visible=filtrarFecha.isSelected();for(JComponent c:new JComponent[]{lbDesde,jdcFechaDesde,lbHasta,jdcFechaHasta})c.setVisible(visible);fechas.revalidate();fechas.repaint();};
+        filtrarFecha.addActionListener(e->visibilidad.run());visibilidad.run();superior.add(fechas);
+        JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 8","[grow][][]"));
+        acciones.setOpaque(false);acciones.add(lbTurnosRegistrados,"growx");acciones.add(verFicha,"h 34!");acciones.add(btnImprimir,"h 34!");
+        superior.add(acciones);add(superior,BorderLayout.NORTH);
+
+        btnImprimir.setText("Imprimir listado");
+        EstiloHibrido.botonesPrimarios(btnBuscar);EstiloHibrido.iconosBoton("buscar_primario.svg",btnBuscar);
+        EstiloHibrido.botonesSutiles(limpiar);EstiloHibrido.iconosBoton("limpiar_usuario.svg",limpiar);
+        EstiloHibrido.estilizarAccionOperacion(verFicha,"ver_recibo.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnImprimir,"imprimir_recibo.svg");
+        EstiloHibrido.alturaAcciones(btnBuscar,limpiar,verFicha,btnImprimir);
+        EstiloHibrido.titulos(lbTurnosRegistrados);
+        // Se mantiene el modelo original de 11 columnas: el PDF compacto y el detallado
+        // consumen sus índices históricos, incluso las columnas que no se muestran.
+        DefaultTableModel modelo=(DefaultTableModel)tableTurnos.getModel();
+        if(tableTurnos instanceof veterinaria.vista.table.AutoTable auto){
+            auto.setAjustarAnchoAutomaticamente(false);auto.setAjustarAlturaAutomaticamente(false);auto.setIgnorarActualizacionesCheckbox(true);
+        }
+        tableTurnos.setMinimumSize(new Dimension(0,0));tableTurnos.setPreferredSize(new Dimension(0,0));
+        tableTurnos.setRowHeight(34);tableTurnos.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        tableTurnos.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);tableTurnos.setColumnSelectionAllowed(false);
+        for(int i=tableTurnos.getColumnCount()-1;i>=0;i--){
+            int idx=tableTurnos.getColumnModel().getColumn(i).getModelIndex();
+            if(idx==4||idx==6||idx==9||idx==10)tableTurnos.removeColumn(tableTurnos.getColumnModel().getColumn(i));
+        }
+        String[] nombres={"Seleccionar","N.º","Fecha del turno","Paciente","Servicio","Precio","Estado"};
+        int[] anchos={80,48,155,180,220,115,115};
+        int[] minimos={76,42,128,105,120,96,105};
+        EstiloHibrido.tablaClientes(tableTurnos,-1);
+        for(int i=0;i<tableTurnos.getColumnCount();i++){
+            TableColumn col=tableTurnos.getColumnModel().getColumn(i);col.setHeaderValue(nombres[i]);col.setMinWidth(minimos[i]);col.setPreferredWidth(anchos[i]);
+            if(i==0||i==1)col.setMaxWidth(anchos[i]+8);
+            col.setCellRenderer(i==0?new TableGradientCheckBoxRenderer():i==6?new EstadoRenderer():new TableGradientCell(0){
+                @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean s,boolean f,int r,int c){
+                    super.getTableCellRendererComponent(t,v,s,f,r,c);setBorder(BorderFactory.createEmptyBorder(0,8,0,8));setToolTipText(v==null?null:v.toString());
+                    int idx=t.convertColumnIndexToModel(c);setHorizontalAlignment(idx==7?RIGHT:idx==1||idx==2?CENTER:LEFT);return this;
+                }
+            });
+        }
+        scroll.setMinimumSize(new Dimension(0,0));scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);scroll.setWheelScrollingEnabled(false);
+        add(EstiloHibrido.tablaRedondeada(scroll),BorderLayout.CENTER);
+        paginas=new PaginacionTablas(tableTurnos,new JTextField(),15,1,2,3,4,5,6,7,8,9,10);
+        paginas.preservarRenderizadoresPersonalizados();paginas.activarTamanoAdaptable();add(paginas.getControles(),BorderLayout.SOUTH);
+        tableTurnos.addMouseListener(new MouseAdapter(){
+            @Override public void mousePressed(MouseEvent e){
+                if(!SwingUtilities.isLeftMouseButton(e)||e.getClickCount()>1)return;
+                int vista=tableTurnos.rowAtPoint(e.getPoint());if(vista<0)return;
+                if(tableTurnos.isEditing())tableTurnos.getCellEditor().cancelCellEditing();
+                marcarFila(tableTurnos.convertRowIndexToModel(vista));
+            }
+            @Override public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e)&&e.getClickCount()==2&&filaSeleccionada()>=0)abrirFicha();}
+        });
+        // La casilla es una selección, no un campo editable.
+        modelo.addTableModelListener(e->{if(!cargando&&e.getColumn()==0){tableTurnos.repaint();actualizarAcciones();}});
+        tableTurnos.getSelectionModel().addListSelectionListener(e->{if(!e.getValueIsAdjusting())SwingUtilities.invokeLater(this::actualizarAcciones);});
+        btnBuscar.addActionListener(e->cargarHistorial());buscarTexto.addActionListener(e->cargarHistorial());
+        jcbEstado.addActionListener(e->{if(!cargando)cargarHistorial();});
+        limpiar.addActionListener(e->{cargando=true;try{buscarTexto.setText("");jcbEstado.setSelectedIndex(0);filtrarFecha.setSelected(false);jdcFechaDesde.setDate(null);jdcFechaHasta.setDate(null);visibilidad.run();}finally{cargando=false;}cargarHistorial();buscarTexto.requestFocusInWindow();});
+        verFicha.addActionListener(e->abrirFicha());btnImprimir.addActionListener(e->imprimirListadoActual());
+        actualizarAcciones();SwingUtilities.invokeLater(buscarTexto::requestFocusInWindow);
+    }
+
+    private static LocalDate fecha(com.toedter.calendar.JDateChooser c){
+        return c.getDate()==null?null:c.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+    private static String normal(String s){return java.text.Normalizer.normalize(Objects.toString(s,""),java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT);}
+    private static String cliente(Peluqueria p){
+        var m=p.getMascota();if(m==null||m.getCliente()==null)return "";
+        var c=m.getCliente();if(c.getPersona()==null)return Objects.toString(c.getRazonSocial(),"");
+        return (Objects.toString(c.getPersona().getApellido(),"")+" "+Objects.toString(c.getPersona().getNombre(),"")).strip();
+    }
+    private static String paciente(Peluqueria p){return p.getMascota()==null?"":Objects.toString(p.getMascota().getNombre(),"");}
+    private static String precio(Peluqueria p){
+        BigDecimal n=p.getPrecioCerrado();
+        if(n==null){try{n=new BigDecimal(Objects.toString(p.getPresupuesto(),"").strip());}catch(NumberFormatException ex){return dato(p.getPresupuesto());}}
+        return "$ "+new DecimalFormat("#,##0.00",DecimalFormatSymbols.getInstance(Locale.forLanguageTag("es-AR"))).format(n);
+    }
+    private static String dato(Object s){return s==null||s.toString().isBlank()?"—":s.toString();}
+    private static String turno(Peluqueria p){return (p.getFecha()==null?"—":p.getFecha().format(FECHA))+" "+(p.getHora()==null?"":p.getHora().format(HORA));}
+    private static String estado(Peluqueria p){return p.getEstado()==null?"—":p.getEstado()==EstadoPeluqueriaEnum.ELIMINADO?"Desactivado":p.getEstado().getLabel();}
+    private static String tono(EstadoPeluqueriaEnum e){return e==EstadoPeluqueriaEnum.COMPLETADO?"ok":e==EstadoPeluqueriaEnum.CANCELADO||e==EstadoPeluqueriaEnum.ELIMINADO?"error":e==EstadoPeluqueriaEnum.PENDIENTE?"warning":"info";}
+
+    private void cargarHistorial(){
+        if(cargando)return;
+        LocalDate desde=filtrarFecha.isSelected()?fecha(jdcFechaDesde):null,hasta=filtrarFecha.isSelected()?fecha(jdcFechaHasta):null;
+        if(desde!=null&&hasta!=null&&hasta.isBefore(desde)){JOptionPane.showMessageDialog(this,"La fecha Hasta no puede ser anterior a Desde.","Verificar fechas",JOptionPane.WARNING_MESSAGE);return;}
+        try{
+            Object filtro=jcbEstado.getSelectedItem();String consulta=normal(buscarTexto.getText().strip());
+            List<Peluqueria> base=filtro instanceof EstadoPeluqueriaEnum e?operarTurno.obtenerTurnosPorEstados(List.of(e)):
+                "Todos".equals(filtro)?operarTurno.obtenerTodosLosTurnosSinFiltro():
+                operarTurno.obtenerTurnosPorEstados(List.of(EstadoPeluqueriaEnum.COMPLETADO,EstadoPeluqueriaEnum.CANCELADO,EstadoPeluqueriaEnum.ELIMINADO));
+            List<Peluqueria> resultados=(base==null?List.<Peluqueria>of():base).stream().filter(Objects::nonNull)
+                .filter(p->desde==null||p.getFecha()!=null&&!p.getFecha().isBefore(desde))
+                .filter(p->hasta==null||p.getFecha()!=null&&!p.getFecha().isAfter(hasta))
+                .filter(p->consulta.isEmpty()||normal(p.getIdTurno()+" "+paciente(p)+" "+cliente(p)+" "+dato(p.getTipoDeCita())+" "+dato(p.getUsuarioAtiende())).contains(consulta))
+                .sorted(Comparator.comparing(Peluqueria::getFecha,Comparator.nullsLast(Comparator.reverseOrder())).thenComparing(Peluqueria::getHora,Comparator.nullsLast(Comparator.reverseOrder()))).toList();
+            Map<Integer,PeluqueriaHistorial> nuevosEventos=turnoHistorialDAO.obtenerUltimoHistorialPorTurnos(resultados.stream().map(Peluqueria::getIdTurno).filter(Objects::nonNull).toList());
+            cargando=true;
+            try{
+                paginas.limpiarSeleccion();registros.clear();eventos=nuevosEventos;
+                DefaultTableModel modelo=(DefaultTableModel)tableTurnos.getModel();modelo.setRowCount(0);
+                for(Peluqueria p:resultados){
+                    registros.put(p.getIdTurno(),p);var h=eventos.get(p.getIdTurno());
+                    modelo.addRow(new Object[]{false,p.getIdTurno(),turno(p),paciente(p),cliente(p),dato(p.getTipoDeCita()),dato(p.getUsuarioAtiende()),precio(p),estado(p),h==null?"":Objects.toString(h.getMotivo(),""),h==null||h.getFechaEvento()==null?"":h.getFechaEvento().format(MOMENTO)});
+                }
+                filtrosAplicados="Estado: "+dato(filtro)+(consulta.isEmpty()?"":"\nBúsqueda: "+buscarTexto.getText().strip())+(desde==null?"":"\nDesde: "+desde.format(FECHA))+(hasta==null?"":"\nHasta: "+hasta.format(FECHA));
+                paginas.actualizar();lbTurnosRegistrados.setText(resultados.size()==1?"1 turno encontrado":resultados.size()+" turnos encontrados");
+            }finally{cargando=false;}
+            actualizarAcciones();
+        }catch(RuntimeException ex){JOptionPane.showMessageDialog(this,"No se pudo consultar el historial: "+ex.getMessage(),"Historial de turnos",JOptionPane.WARNING_MESSAGE);}
+    }
+
+    private void marcarFila(int fila){
+        var m=tableTurnos.getModel();if(fila<0||fila>=m.getRowCount())return;
+        boolean marcada=Boolean.TRUE.equals(m.getValueAt(fila,0));
+        cargando=true;try{for(int i=0;i<m.getRowCount();i++){boolean v=i==fila&&!marcada;if(!Objects.equals(v,m.getValueAt(i,0)))m.setValueAt(v,i,0);}}finally{cargando=false;}
+        tableTurnos.repaint();actualizarAcciones();
+    }
+    private int filaSeleccionada(){
+        for(int i=0;i<tableTurnos.getRowCount();i++)if(Boolean.TRUE.equals(tableTurnos.getValueAt(i,0)))return tableTurnos.convertRowIndexToModel(i);
+        return -1;
+    }
+    private void actualizarAcciones(){verFicha.setEnabled(filaSeleccionada()>=0);btnImprimir.setEnabled(tableTurnos.getModel().getRowCount()>0);}
+    private static JPanel tarjeta(String titulo){
+        JPanel p=new JPanel(new BorderLayout(0,8));p.putClientProperty("FlatLaf.styleClass","tarjeta");p.setBorder(BorderFactory.createEmptyBorder(11,14,11,14));p.add(FichaDialog.tituloSeccion(titulo),BorderLayout.NORTH);return p;
+    }
+    private static JPanel campo(String etiqueta,Object valor){
+        JPanel p=new JPanel(new BorderLayout(0,3));p.setOpaque(false);
+        JLabel l=new JLabel(etiqueta);Color c=UIManager.getColor("App.muted.foreground");if(c!=null)l.setForeground(c);
+        JTextArea t=new JTextArea(dato(valor));t.setFont(UIManager.getFont("Label.font"));t.setEditable(false);t.setFocusable(false);t.setOpaque(false);t.setBorder(null);t.setLineWrap(true);t.setWrapStyleWord(true);t.setColumns(22);
+        p.add(l,BorderLayout.NORTH);p.add(t,BorderLayout.CENTER);return p;
+    }
+    private static JPanel campos(Object... pares){
+        JPanel p=new JPanel(new GridLayout(0,2,16,8));p.setOpaque(false);
+        for(int i=0;i<pares.length;i+=2)p.add(campo(pares[i].toString(),pares[i+1]));return p;
+    }
+    private void abrirFicha(){
+        int fila=filaSeleccionada();if(fila<0)return;
+        Integer id=(Integer)tableTurnos.getModel().getValueAt(fila,1);Peluqueria p=registros.get(id);if(p==null)return;var h=eventos.get(id);
+        JPanel contenido=new JPanel(new BorderLayout(0,10));contenido.setBorder(BorderFactory.createEmptyBorder(14,18,14,18));
+        JPanel titulo=new JPanel(new BorderLayout(8,3));titulo.setOpaque(false);
+        JLabel nombre=new JLabel("Turno N.º "+id+" — "+dato(paciente(p)));EstiloHibrido.tituloPrincipal(nombre);titulo.add(nombre,BorderLayout.CENTER);
+        JLabel est=new JLabel(estado(p));est.setOpaque(true);est.setBorder(BorderFactory.createEmptyBorder(5,9,5,9));Color fg=UIManager.getColor("App.status."+tono(p.getEstado())+".foreground"),bg=UIManager.getColor("App.status."+tono(p.getEstado())+".background");if(fg!=null)est.setForeground(fg);if(bg!=null)est.setBackground(bg);titulo.add(est,BorderLayout.EAST);contenido.add(titulo,BorderLayout.NORTH);
+        JPanel cuerpo=new JPanel(new MigLayout("insets 0,fillx,wrap 1,gapy 10","[grow,fill]"));cuerpo.setOpaque(false);
+        JPanel paciente=tarjeta("PACIENTE Y CLIENTE");paciente.add(campos("Paciente",paciente(p),"Cliente",cliente(p)),BorderLayout.CENTER);cuerpo.add(paciente);
+        JPanel servicio=tarjeta("SERVICIO Y HORARIO");
+        var fin=p.getHoraFinServicio()!=null?p.getHoraFinServicio():p.getSlot()==null?null:p.getSlot().getHoraFin();
+        servicio.add(campos("Servicio",p.getTipoDeCita(),"Precio",precio(p),"Fecha del turno",p.getFecha()==null?null:p.getFecha().format(FECHA),"Horario",p.getHora()==null?null:p.getHora().format(HORA)+(fin==null?"":" - "+fin.format(HORA))),BorderLayout.CENTER);cuerpo.add(servicio);
+        JPanel responsables=tarjeta("REGISTRO DE ATENCIÓN");responsables.add(campos("Responsable registrado",p.getUsuarioAtiende(),"Usuario de gestión",p.getUsuarioGestion(),"Último evento",h==null?null:h.getEvento(),"Fecha y hora del evento",h==null||h.getFechaEvento()==null?null:h.getFechaEvento().format(MOMENTO)),BorderLayout.CENTER);cuerpo.add(responsables);
+        if(h!=null&&h.getMotivo()!=null&&!h.getMotivo().isBlank()){
+            JPanel motivo=tarjeta(p.getEstado()==EstadoPeluqueriaEnum.CANCELADO?"MOTIVO DE CANCELACIÓN":"MOTIVO DEL ÚLTIMO EVENTO");
+            JTextArea nota=new JTextArea(h.getMotivo());nota.setFont(UIManager.getFont("Label.font"));nota.setEditable(false);nota.setFocusable(false);nota.setOpaque(false);nota.setLineWrap(true);nota.setWrapStyleWord(true);nota.setBorder(null);nota.setColumns(48);nota.setRows(3);
+            JScrollPane ns=new JScrollPane(nota);ns.setBorder(null);ns.setOpaque(false);ns.getViewport().setOpaque(false);ns.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);motivo.add(ns,BorderLayout.CENTER);cuerpo.add(motivo);
+        }
+        JScrollPane zona=new JScrollPane(cuerpo);zona.setBorder(null);zona.setOpaque(false);zona.getViewport().setOpaque(false);zona.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);zona.getVerticalScrollBar().setUnitIncrement(16);zona.setPreferredSize(new Dimension(580,Math.min(cuerpo.getPreferredSize().height+4,440)));contenido.add(zona,BorderLayout.CENTER);
+        JDialog dialogo=new JDialog(SwingUtilities.getWindowAncestor(this),"Ficha del turno",Dialog.ModalityType.APPLICATION_MODAL);
+        JButton cerrar=new JButton("Cerrar");EstiloHibrido.botonesPrimarios(cerrar);EstiloHibrido.alturaAcciones(cerrar);cerrar.setPreferredSize(new Dimension(130,34));cerrar.addActionListener(e->dialogo.dispose());
+        JPanel pie=new JPanel(new FlowLayout(FlowLayout.RIGHT,0,0));pie.setOpaque(false);pie.add(cerrar);contenido.add(pie,BorderLayout.SOUTH);
+        dialogo.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);dialogo.setContentPane(contenido);dialogo.getRootPane().setDefaultButton(cerrar);dialogo.getRootPane().registerKeyboardAction(e->dialogo.dispose(),KeyStroke.getKeyStroke("ESCAPE"),JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialogo.pack();Rectangle area=EstiloHibrido.areaUtilDialogo(dialogo);dialogo.setSize(Math.min(dialogo.getWidth(),area.width-24),Math.min(dialogo.getHeight(),area.height-24));EstiloHibrido.centrarDialogo(dialogo);dialogo.setVisible(true);
+    }
+    private void imprimirListadoActual(){
+        if(tableTurnos.getModel().getRowCount()==0)return;
+        try{
+            var configuracion=veterinaria.reportes.pdf.ReporteSelectorUtil.configurar(this,"Configurar informe de historial de turnos","Presentación:",new JComboBox<>(new String[]{"Listado (compacto)","Detallado"}),false);
+            if(configuracion==null)return;
+            JTable copia=new JTable(tableTurnos.getModel());
+            ReporteRequest req=new ReporteRequest().put("tabla",copia).put("filtros",filtrosAplicados);
+            veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this,configuracion.indiceAlcance()==0?ReporteTipo.HISTORIAL_TURNOS_LISTADO:ReporteTipo.HISTORIAL_TURNOS,req);
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Error al imprimir",JOptionPane.ERROR_MESSAGE);}
+    }
+    private static final class EstadoRenderer extends TableGradientCell{
+        private String texto,tipo;
+        EstadoRenderer(){super(0);}
+        @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean s,boolean f,int r,int c){
+            super.getTableCellRendererComponent(t,"",s,f,r,c);texto=Objects.toString(v,"");tipo=tono("Desactivado".equals(texto)?EstadoPeluqueriaEnum.ELIMINADO:EstadoPeluqueriaEnum.fromLabel(texto));setToolTipText(texto);return this;
+        }
+        @Override protected void paintComponent(Graphics g0){
+            super.paintComponent(g0);if(texto==null||texto.isBlank())return;
+            Graphics2D g=(Graphics2D)g0.create();try{
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setFont(getFont());FontMetrics fm=g.getFontMetrics();int w=fm.stringWidth(texto)+16,h=fm.getHeight()+6,x=(getWidth()-w)/2,y=(getHeight()-h)/2;
+                Color bg=UIManager.getColor("App.status."+tipo+".background"),fg=UIManager.getColor("App.status."+tipo+".foreground");boolean oscuro=com.formdev.flatlaf.FlatLaf.isLafDark();if(bg==null)bg=new Color(oscuro?0x1C3D5C:0xDFEDFA);if(fg==null)fg=new Color(oscuro?0xA9D5F5:0x185481);
+                g.setColor(bg);g.fillRoundRect(x,y,w,h,h,h);g.setColor(fg);g.drawString(texto,x+8,y+3+fm.getAscent());
+            }finally{g.dispose();}
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -291,7 +458,7 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
                 java.lang.Boolean.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class
             };
             boolean[] canEdit = new boolean [] {
-                true, false, false, false, false, false, false, false, false, false, false
+                false, false, false, false, false, false, false, false, false, false, false
             };
 
             public Class getColumnClass(int columnIndex) {
@@ -455,664 +622,6 @@ public class FormHistorialTurnos extends javax.swing.JPanel {
                 .addComponent(jpDatosFiltrados, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
     }// </editor-fold>//GEN-END:initComponents
-
-    /**
-     * Aplica restricciones al selector de fecha (JDateChooser): - No permite
-     * fechas pasadas. - Valida que solo se puedan usar los días habilitados en
-     * configuración. - Cuando la fecha es válida, carga el combo de turnos
-     * (mañana/tarde) según configuración.
-     */
-    private void wireAcciones() {
-        // Buscar (según modo)
-        btnBuscar.addActionListener(e -> {
-            aplicarFiltroActivo();
-        });
-
-        // Estado: refrescar cuando cambia si estamos en modo estado
-        jcbEstado.addActionListener(e -> {
-            if (modoFiltro == ModoFiltro.POR_ESTADO) {
-                aplicarFiltroEstado();
-            }
-        });
-
-        // Fecha: refrescar cuando cambia si estamos en modo fecha
-        try {
-            jdcFechaDesde.addPropertyChangeListener("date", evt -> {
-                if (modoFiltro == ModoFiltro.POR_FECHA) {
-                    aplicarFiltroFecha();
-                }
-            });
-            jdcFechaHasta.addPropertyChangeListener("date", evt -> {
-                if (modoFiltro == ModoFiltro.POR_FECHA) {
-                    aplicarFiltroFecha();
-                }
-            });
-        } catch (Exception ignore) {
-        }
-
-        // Imprimir
-        btnImprimir.addActionListener(e -> {
-            imprimirListadoActual();
-        });
-    }
-
-    private void configurarComboEstado() {
-        DefaultComboBoxModel<Object> model = new DefaultComboBoxModel<>();
-        model.addElement("Seleccionar un Estado");
-        model.addElement("Todos");
-        for (EstadoPeluqueriaEnum e : EstadoPeluqueriaEnum.values()) {
-            model.addElement(e);
-        }
-        jcbEstado.setModel(model);
-        try {
-            jcbEstado.setSelectedIndex(0);
-        } catch (Exception ignore) {
-        }
-    }
-
-    private void configurarComboPaciente() {
-        try {
-            DefaultComboBoxModel<Object> model = new DefaultComboBoxModel<>();
-            model.addElement("Seleccionar una Mascota");
-            model.addElement("Todos");
-
-            List<Mascota> mascotas = mascotaDAO.buscarTodos();
-            if (mascotas != null) {
-                for (Mascota m : mascotas) {
-                    if (m == null) {
-                        continue;
-                    }
-                    String nombre = (m.getNombre() != null) ? m.getNombre() : ("Mascota #" + m.getIdMascota());
-                    model.addElement(new MascotaItem(m.getIdMascota(), nombre));
-                }
-            }
-
-            jcbPaciente.setModel(model);
-            jcbPaciente.setSelectedIndex(0);
-        } catch (Exception e) {
-            // si falla, dejamos el modelo del .form
-        }
-    }
-
-    private void configurarComboVeterinario() {
-        jckbPorVeterinario.setText("Por responsable");lbFiltrarPorVeterinario.setText("Filtrar por responsable:");lbVeterinarioAsignado.setText("Atendido por:");
-        DefaultComboBoxModel<Object> model=new DefaultComboBoxModel<>();
-        model.addElement("Seleccionar responsable");model.addElement("Todos");
-        operarTurno.obtenerTodosLosTurnosSinFiltro().stream().map(Peluqueria::getUsuarioAtiende).filter(n->n!=null&&!n.isBlank()).distinct().sorted(String.CASE_INSENSITIVE_ORDER).forEach(model::addElement);
-        jcbVeterinario.setModel(model);jcbVeterinario.setSelectedIndex(0);
-    }
-
-    private void wireFiltrosUI() {
-        // Exclusividad de filtros (se comportan como radio)
-        jckbPorEstado.addActionListener(e -> {
-            if (jckbPorEstado.isSelected()) {
-                setModoFiltro(ModoFiltro.POR_ESTADO);
-            } else {
-                asegurarModoValido();
-            }
-        });
-        jckbPorFecha.addActionListener(e -> {
-            if (jckbPorFecha.isSelected()) {
-                setModoFiltro(ModoFiltro.POR_FECHA);
-            } else {
-                asegurarModoValido();
-            }
-        });
-        jckbPorPaciente.addActionListener(e -> {
-            if (jckbPorPaciente.isSelected()) {
-                setModoFiltro(ModoFiltro.POR_PACIENTE);
-            } else {
-                asegurarModoValido();
-            }
-        });
-        jckbPorVeterinario.addActionListener(e -> {
-            if (jckbPorVeterinario.isSelected()) {
-                setModoFiltro(ModoFiltro.POR_VETERINARIO);
-            } else {
-                asegurarModoValido();
-            }
-        });
-
-        // Al cambiar combos/fechas, si el modo coincide, refrescamos
-        jcbPaciente.addActionListener(e -> {
-            if (modoFiltro == ModoFiltro.POR_PACIENTE) {
-                aplicarFiltroActivo();
-            }
-        });
-        jcbVeterinario.addActionListener(e -> {
-            if (modoFiltro == ModoFiltro.POR_VETERINARIO) {
-                aplicarFiltroActivo();
-            }
-        });
-    }
-
-    private void asegurarModoValido() {
-        if (jckbPorEstado.isSelected() || jckbPorFecha.isSelected() || jckbPorPaciente.isSelected() || jckbPorVeterinario.isSelected()) {
-            // ya hay alguno seleccionado: el método setModoFiltro se dispara en su listener
-            return;
-        }
-        // Si quedan todos desmarcados, volvemos a Por Estado
-        setModoFiltro(ModoFiltro.POR_ESTADO);
-    }
-
-    private void setModoFiltro(ModoFiltro modo) {
-        this.modoFiltro = (modo != null) ? modo : ModoFiltro.POR_ESTADO;
-
-        // Marcar/desmarcar checkboxes en forma exclusiva
-        jckbPorEstado.setSelected(this.modoFiltro == ModoFiltro.POR_ESTADO);
-        jckbPorFecha.setSelected(this.modoFiltro == ModoFiltro.POR_FECHA);
-        jckbPorPaciente.setSelected(this.modoFiltro == ModoFiltro.POR_PACIENTE);
-        jckbPorVeterinario.setSelected(this.modoFiltro == ModoFiltro.POR_VETERINARIO);
-
-        // Mostrar/ocultar paneles
-        jpPorEstado.setVisible(this.modoFiltro == ModoFiltro.POR_ESTADO);
-        jpPorFecha.setVisible(this.modoFiltro == ModoFiltro.POR_FECHA);
-        jpPorPaciente.setVisible(this.modoFiltro == ModoFiltro.POR_PACIENTE);
-        jpPorVeterinario.setVisible(this.modoFiltro == ModoFiltro.POR_VETERINARIO);
-
-        try {
-            revalidate();
-            repaint();
-        } catch (Exception ignore) {
-        }
-
-        // Cuando cambiamos modo, volvemos a cargar
-        aplicarFiltroActivo();
-    }
-
-    private void aplicarFiltroActivo() {
-        switch (modoFiltro) {
-            case POR_FECHA:
-                aplicarFiltroFecha();
-                break;
-            case POR_PACIENTE:
-                aplicarFiltroPaciente();
-                break;
-            case POR_VETERINARIO:
-                aplicarFiltroVeterinario();
-                break;
-            case POR_ESTADO:
-            default:
-                aplicarFiltroEstado();
-                break;
-        }
-    }
-
-    private void cargarHistorialPorDefecto() {
-        List<EstadoPeluqueriaEnum> estados = Arrays.asList(
-                EstadoPeluqueriaEnum.COMPLETADO,
-                EstadoPeluqueriaEnum.CANCELADO,
-                EstadoPeluqueriaEnum.ELIMINADO
-        );
-        List<Peluqueria> turnos = operarTurno.obtenerTurnosPorEstados(estados);
-        cargarTurnosEnTabla(tableTurnos, turnos);
-        ultimoListado = (turnos != null) ? turnos : new ArrayList<>();
-        try {
-            tableTurnos.clearSelection();
-        } catch (Exception ignore) {
-        }
-    }
-
-    private void aplicarFiltroEstado() {
-        // Si no se usa filtro por estado, mantenemos el default del historial.
-        if (!jckbPorEstado.isSelected()) {
-            cargarHistorialPorDefecto();
-            return;
-        }
-
-        Object selObj = jcbEstado.getSelectedItem();
-        if (selObj == null) {
-            cargarHistorialPorDefecto();
-            return;
-        }
-
-        if (selObj instanceof String) {
-            String sel = ((String) selObj).trim();
-            if (sel.isEmpty() || sel.equalsIgnoreCase("Seleccionar un Estado")) {
-                cargarHistorialPorDefecto();
-                return;
-            }
-
-            // "Todos" debe mostrar TODOS los registros (incluye cancelados/eliminados).
-            if (sel.equalsIgnoreCase("Todos")) {
-                List<Peluqueria> turnos = operarTurno.obtenerTodosLosTurnosSinFiltro();
-                cargarTurnosEnTabla(tableTurnos, turnos);
-                ultimoListado = (turnos != null) ? turnos : new ArrayList<>();
-                try {
-                    tableTurnos.clearSelection();
-                } catch (Exception ignore) {
-                }
-                return;
-            }
-
-            // Si llega un string inesperado, degradamos al default.
-            cargarHistorialPorDefecto();
-            return;
-        }
-
-        if (selObj instanceof EstadoPeluqueriaEnum) {
-            EstadoPeluqueriaEnum estado = (EstadoPeluqueriaEnum) selObj;
-            List<Peluqueria> turnos = operarTurno.obtenerTurnosPorEstados(Arrays.asList(estado));
-            cargarTurnosEnTabla(tableTurnos, turnos);
-            ultimoListado = (turnos != null) ? turnos : new ArrayList<>();
-            try {
-                tableTurnos.clearSelection();
-            } catch (Exception ignore) {
-            }
-            return;
-        }
-
-        cargarHistorialPorDefecto();
-    }
-
-    private void aplicarFiltroFecha() {
-        // Base: historial por defecto
-        List<Peluqueria> base = obtenerBaseHistorial();
-
-        LocalDate desde = dateChooserToLocalDate(jdcFechaDesde);
-        LocalDate hasta = dateChooserToLocalDate(jdcFechaHasta);
-
-        if (desde == null && hasta == null) {
-            cargarTurnosEnTabla(tableTurnos, base);
-            ultimoListado = (base != null) ? base : new ArrayList<>();
-            return;
-        }
-
-        if (desde != null && hasta != null && hasta.isBefore(desde)) {
-            // swap
-            LocalDate tmp = desde;
-            desde = hasta;
-            hasta = tmp;
-        }
-
-        List<Peluqueria> filtrados = new ArrayList<>();
-        if (base != null) {
-            for (Peluqueria t : base) {
-                if (t == null || t.getFecha() == null) {
-                    continue;
-                }
-                LocalDate f = t.getFecha();
-                boolean ok = true;
-                if (desde != null && f.isBefore(desde)) {
-                    ok = false;
-                }
-                if (hasta != null && f.isAfter(hasta)) {
-                    ok = false;
-                }
-                if (ok) {
-                    filtrados.add(t);
-                }
-            }
-        }
-
-        cargarTurnosEnTabla(tableTurnos, filtrados);
-        ultimoListado = filtrados;
-    }
-
-    private void aplicarFiltroPaciente() {
-        List<Peluqueria> base = obtenerBaseHistorial();
-
-        Object selObj = jcbPaciente.getSelectedItem();
-        if (selObj == null) {
-            cargarTurnosEnTabla(tableTurnos, base);
-            ultimoListado = (base != null) ? base : new ArrayList<>();
-            return;
-        }
-
-        if (selObj instanceof String) {
-            String sel = ((String) selObj).trim();
-            if (sel.equalsIgnoreCase("Seleccionar una Mascota")) {
-                cargarTurnosEnTabla(tableTurnos, base);
-                ultimoListado = (base != null) ? base : new ArrayList<>();
-                return;
-            }
-            if (sel.equalsIgnoreCase("Todos")) {
-                List<Peluqueria> all = operarTurno.obtenerTodosLosTurnos();
-                cargarTurnosEnTabla(tableTurnos, all);
-                ultimoListado = (all != null) ? all : new ArrayList<>();
-                return;
-            }
-            cargarTurnosEnTabla(tableTurnos, base);
-            ultimoListado = (base != null) ? base : new ArrayList<>();
-            return;
-        }
-
-        if (selObj instanceof MascotaItem) {
-            Integer idMascota = ((MascotaItem) selObj).getIdMascota();
-            List<Peluqueria> filtrados = new ArrayList<>();
-            if (base != null && idMascota != null) {
-                for (Peluqueria t : base) {
-                    if (t != null && t.getMascota() != null && idMascota.equals(t.getMascota().getIdMascota())) {
-                        filtrados.add(t);
-                    }
-                }
-            }
-            cargarTurnosEnTabla(tableTurnos, filtrados);
-            ultimoListado = filtrados;
-            return;
-        }
-
-        cargarTurnosEnTabla(tableTurnos, base);
-        ultimoListado = (base != null) ? base : new ArrayList<>();
-    }
-
-    private void aplicarFiltroVeterinario() {
-        List<Peluqueria> base=obtenerBaseHistorial();
-        String nombre=java.util.Objects.toString(jcbVeterinario.getSelectedItem(),"Seleccionar responsable");
-        List<Peluqueria> filtrados=base==null?new ArrayList<>():base.stream()
-            .filter(t->nombre.equals("Todos")||nombre.equals("Seleccionar responsable")||nombre.equalsIgnoreCase(t.getUsuarioAtiende())).toList();
-        cargarTurnosEnTabla(tableTurnos,filtrados);ultimoListado=filtrados;
-    }
-
-    private List<Peluqueria> obtenerBaseHistorial() {
-        // Historial por defecto: completado/cancelado/eliminado
-        List<EstadoPeluqueriaEnum> estados = Arrays.asList(
-                EstadoPeluqueriaEnum.COMPLETADO,
-                EstadoPeluqueriaEnum.CANCELADO,
-                EstadoPeluqueriaEnum.ELIMINADO
-        );
-        return operarTurno.obtenerTurnosPorEstados(estados);
-    }
-
-    private LocalDate dateChooserToLocalDate(com.toedter.calendar.JDateChooser chooser) {
-        try {
-            if (chooser == null || chooser.getDate() == null) {
-                return null;
-            }
-            return chooser.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private void imprimirListadoActual() {
-        try {
-            if (tableTurnos == null || tableTurnos.getRowCount() == 0) {
-                JOptionPane.showMessageDialog(this, "No hay registros para imprimir.", "Imprimir", JOptionPane.INFORMATION_MESSAGE);
-                return;
-            }
-
-            String filtrosTxt = buildFiltrosTexto();
-
-            ReporteRequest req = new ReporteRequest()
-                    .put("tabla", tableTurnos)
-                    .put("filtros", filtrosTxt);
-
-            var configuracion = veterinaria.reportes.pdf.ReporteSelectorUtil.configurar(
-                    this, "Configurar informe de historial de turnos", "Presentación:",
-                    new javax.swing.JComboBox<>(new String[]{"Listado (compacto)", "Detallado"}), false);
-            if (configuracion == null) return;
-
-            ReporteTipo tipo = configuracion.indiceAlcance() == 0
-                    ? ReporteTipo.HISTORIAL_TURNOS_LISTADO
-                    : ReporteTipo.HISTORIAL_TURNOS;
-
-            veterinaria.reportes.pdf.ReporteEjecutor.ejecutarConAviso(this, tipo, req);
-
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Error al imprimir", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private String buildFiltrosTexto() {
-        StringBuilder sb = new StringBuilder();
-
-        switch (modoFiltro) {
-            case POR_FECHA: {
-                LocalDate d = dateChooserToLocalDate(jdcFechaDesde);
-                LocalDate h = dateChooserToLocalDate(jdcFechaHasta);
-                sb.append("Modo: Por fecha").append("\n");
-                sb.append("Desde: ").append(d != null ? d.toString() : "-").append("\n");
-                sb.append("Hasta: ").append(h != null ? h.toString() : "-");
-                break;
-            }
-            case POR_PACIENTE: {
-                sb.append("Modo: Por paciente").append("\n");
-                Object o = jcbPaciente.getSelectedItem();
-                sb.append("Paciente: ").append(o != null ? String.valueOf(o) : "-");
-                break;
-            }
-            case POR_VETERINARIO: {
-                sb.append("Modo: Por responsable").append("\n");
-                Object o = jcbVeterinario.getSelectedItem();
-                sb.append("Responsable: ").append(o != null ? String.valueOf(o) : "-");
-                break;
-            }
-            case POR_ESTADO:
-            default: {
-                sb.append("Modo: Por estado").append("\n");
-                Object o = jcbEstado.getSelectedItem();
-                sb.append("Estado: ").append(o != null ? String.valueOf(o) : "-");
-                break;
-            }
-        }
-
-        return sb.toString();
-    }
-
-    private void initColumnaMotivoCache() {
-        try {
-            // La columna existe al iniciar; guardamos referencia para poder reinsertarla cuando haga falta.
-            javax.swing.table.TableColumnModel cm = tableTurnos.getColumnModel();
-            for (int i = 0; i < cm.getColumnCount(); i++) {
-                if (cm.getColumn(i).getModelIndex() == IDX_COL_MOTIVO) {
-                    colMotivoCache = cm.getColumn(i);
-                    break;
-                }
-            }
-        } catch (Exception ignore) {
-        }
-    }
-
-    /**
-     * La columna "Motivo" solo debe mostrarse cuando en el listado existe al
-     * menos un turno CANCELADO.
-     */
-    private void actualizarVisibilidadColumnaMotivo() {
-        boolean hayCancelado = false;
-
-        try {
-            javax.swing.table.TableModel model = tableTurnos.getModel();
-            for (int r = 0; r < model.getRowCount(); r++) {
-                Object v = model.getValueAt(r, IDX_COL_ESTADO);
-                if (v != null && String.valueOf(v).trim().equalsIgnoreCase("CANCELADO")) {
-                    hayCancelado = true;
-                    break;
-                }
-            }
-        } catch (Exception ignore) {
-        }
-
-        setMotivoVisible(hayCancelado);
-    }
-
-    private void setMotivoVisible(boolean visible) {
-        try {
-            javax.swing.table.TableColumnModel cm = tableTurnos.getColumnModel();
-
-            // Detectar si la columna está actualmente visible (por modelIndex)
-            int viewIdxMotivo = -1;
-            for (int i = 0; i < cm.getColumnCount(); i++) {
-                if (cm.getColumn(i).getModelIndex() == IDX_COL_MOTIVO) {
-                    viewIdxMotivo = i;
-                    break;
-                }
-            }
-            boolean actualmenteVisible = viewIdxMotivo >= 0;
-
-            if (visible) {
-                if (!actualmenteVisible) {
-                    if (colMotivoCache == null) {
-                        // Intentar recuperar de la configuración inicial, si todavía existe
-                        initColumnaMotivoCache();
-                    }
-                    if (colMotivoCache != null) {
-                        cm.addColumn(colMotivoCache);
-
-                        // addColumn agrega al final; reubicarla detrás de "Estado" si existe
-                        int from = cm.getColumnCount() - 1;
-                        int idxEstadoView = -1;
-                        for (int i = 0; i < cm.getColumnCount(); i++) {
-                            if (cm.getColumn(i).getModelIndex() == IDX_COL_ESTADO) {
-                                idxEstadoView = i;
-                                break;
-                            }
-                        }
-                        int target = (idxEstadoView >= 0) ? Math.min(idxEstadoView + 1, cm.getColumnCount() - 1) : from;
-                        if (from != target) {
-                            cm.moveColumn(from, target);
-                        }
-                    }
-                }
-            } else {
-                if (actualmenteVisible) {
-                    // Guardar referencia (por si se reconstruye o se vuelve a mostrar)
-                    if (colMotivoCache == null) {
-                        colMotivoCache = cm.getColumn(viewIdxMotivo);
-                    }
-                    cm.removeColumn(cm.getColumn(viewIdxMotivo));
-                }
-            }
-        } catch (Exception ignore) {
-        }
-    }
-
-    private void cargarTurnosEnTabla(JTable tablaTurnos, List<Peluqueria> turnos) {
-        DefaultTableModel modelo = (DefaultTableModel) tablaTurnos.getModel();
-        modelo.setRowCount(0);
-        if (turnos == null) {
-            // Si no hay datos, por defecto no mostramos "Motivo".
-            setMotivoVisible(false);
-            return;
-        }
-
-        // Para "Motivo" y "Fecha Evento": último evento del historial del turno.
-        Map<Integer, PeluqueriaHistorial> ultimoHistorial = null;
-        try {
-            List<Integer> ids = new ArrayList<>();
-            for (Peluqueria t : turnos) {
-                if (t != null && t.getIdTurno() != null) {
-                    ids.add(t.getIdTurno());
-                }
-            }
-            ultimoHistorial = turnoHistorialDAO.obtenerUltimoHistorialPorTurnos(ids);
-        } catch (Exception ignore) {
-        }
-
-        DateTimeFormatter horaFmt = DateTimeFormatter.ofPattern("HH:mm");
-        DateTimeFormatter fechaEvtFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
-        for (Peluqueria turno : turnos) {
-            String fecha = (turno.getFecha() != null) ? turno.getFecha().toString() : "Fecha no disponible";
-            String hora = (turno.getHora() != null) ? turno.getHora().format(horaFmt) : "--:--";
-            String fechaHora = fecha + " " + hora;
-
-            String nombreMascota = (turno.getMascota() != null && turno.getMascota().getNombre() != null)
-                    ? turno.getMascota().getNombre()
-                    : "Sin mascota";
-
-            String cliente = "Sin cliente";
-            try {
-                if (turno.getMascota() != null
-                        && turno.getMascota().getCliente() != null
-                        && turno.getMascota().getCliente().getPersona() != null) {
-                    String n = turno.getMascota().getCliente().getPersona().getNombre();
-                    String a = turno.getMascota().getCliente().getPersona().getApellido();
-                    String full = ((a != null ? a : "") + " " + (n != null ? n : "")).trim();
-                    if (!full.isEmpty()) {
-                        cliente = full;
-                    }
-                }
-            } catch (Exception ignore) {
-            }
-
-            String tipoCita = (turno.getTipoDeCita() != null) ? String.valueOf(turno.getTipoDeCita()) : "";
-
-            String veterinario=turno.getUsuarioAtiende();
-            String precio=turno.getPrecioCerrado()==null?java.util.Objects.toString(turno.getPresupuesto(),""):
-                "$ "+new java.text.DecimalFormat("#,##0.00",java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("es-AR"))).format(turno.getPrecioCerrado());
-
-            String estado = (turno.getEstado() != null) ? String.valueOf(turno.getEstado()) : "";
-
-            String motivo = "";
-            String fechaEvento = "";
-            try {
-                if (turno != null && turno.getIdTurno() != null && ultimoHistorial != null) {
-                    PeluqueriaHistorial h = ultimoHistorial.get(turno.getIdTurno());
-                    if (h != null) {
-                        if (h.getMotivo() != null) {
-                            motivo = h.getMotivo().trim();
-                        }
-                        if (h.getFechaEvento() != null) {
-                            fechaEvento = h.getFechaEvento().format(fechaEvtFmt);
-                        }
-                    }
-                }
-            } catch (Exception ignore) {
-            }
-
-            Object[] fila = {
-                false,
-                turno.getIdTurno(),
-                fechaHora,
-                nombreMascota,
-                cliente,
-                tipoCita,
-                veterinario,
-                precio,
-                estado,
-                motivo,
-                fechaEvento
-            };
-            modelo.addRow(fila);
-        }
-
-        // Mostrar u ocultar la columna \"Motivo\" según si hay turnos CANCELADOS.
-        actualizarVisibilidadColumnaMotivo();
-    }
-
-    private void wireTablaSeleccion() {
-        // En historial, el checkbox "Seleccionar" debe comportarse como radio:
-        // solo una fila seleccionable a la vez.
-        try {
-            tableTurnos.getModel().addTableModelListener(e -> {
-                if (actualizandoSeleccionTabla) {
-                    return;
-                }
-                int col = e.getColumn();
-                // Columna 0 = "Seleccionar"
-                if (col == 0) {
-                    int row = e.getFirstRow();
-                    marcarSoloFilaSeleccionada(row);
-                }
-            });
-        } catch (Exception ignore) {
-        }
-    }
-
-    private void marcarSoloFilaSeleccionada(int fila) {
-        if (fila < 0) {
-            return;
-        }
-        try {
-            DefaultTableModel model = (DefaultTableModel) tableTurnos.getModel();
-            Object val = model.getValueAt(fila, 0);
-            boolean selected = (val instanceof Boolean) ? (Boolean) val : false;
-
-            actualizandoSeleccionTabla = true;
-            // Desmarcar todos
-            for (int i = 0; i < model.getRowCount(); i++) {
-                if (i != fila) {
-                    model.setValueAt(false, i, 0);
-                }
-            }
-            // Mantener seleccionado si el usuario lo marcó.
-            model.setValueAt(selected, fila, 0);
-        } catch (Exception ignore) {
-        } finally {
-            actualizandoSeleccionTabla = false;
-        }
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnBuscar;
