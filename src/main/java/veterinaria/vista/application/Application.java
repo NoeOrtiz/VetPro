@@ -62,7 +62,11 @@ public class Application extends javax.swing.JFrame {
 
             @Override
             public void windowClosing(WindowEvent e) {
-                if(getContentPane()==mainForm&&mainForm!=null&&!mainForm.confirmarSalidaActual())return;
+                if(getContentPane()==mainForm&&mainForm!=null) {
+                    if(!mainForm.confirmarSalidaActual() || !confirmarSalidaConCaja()) return;
+                    registrarCierreSesion();
+                    sesionUsuario.cerrarSesion();
+                }
                 JPAUtil.close();dispose();System.exit(0);
             }
         });
@@ -163,12 +167,20 @@ public class Application extends javax.swing.JFrame {
 
     public static void logout() {
         if(app==null||app.mainForm!=null&&!app.mainForm.confirmarSalidaActual())return;
+        if (!confirmarSalidaConCaja()) return;
         FlatAnimatedLafChange.showSnapshot();
         app.loginForm.clearFields();  // Limpiar los campos de inicio de sesión
         app.setContentPane(app.loginForm);
         app.loginForm.applyComponentOrientation(app.getComponentOrientation());
         SwingUtilities.updateComponentTreeUI(app.loginForm);
         FlatAnimatedLafChange.hideSnapshotWithAnimation();
+        registrarCierreSesion();
+        System.out.println(app);
+        sesionUsuario.cerrarSesion();
+    }
+
+    private static void registrarCierreSesion() {
+        if (sesionUsuario.getUsuario() == null) return;
         if (app != null) {
             app.auditoriaService.registrar(
                     "LOGOUT",
@@ -182,8 +194,33 @@ public class Application extends javax.swing.JFrame {
                     null
             );
         }
-        System.out.println(app);
-        sesionUsuario.cerrarSesion();
+    }
+
+    /**
+     * La sesión de usuario es independiente de la caja compartida.
+     * La salida no realiza un cierre contable ni crea movimientos.
+     */
+    private static boolean confirmarSalidaConCaja() {
+        if (sesionUsuario.getUsuario() == null || !sesionUsuario.puede("FormCajaRegistradora")) return true;
+        String mensaje;
+        try {
+            var abierta = new veterinaria.servicio.CajaSesionService().obtenerSesionAbierta();
+            if (abierta == null) return true;
+            String fecha = abierta.getFechaApertura() == null ? ""
+                    : " desde el " + new java.text.SimpleDateFormat("dd/MM/yyyy 'a las' HH:mm").format(abierta.getFechaApertura());
+            mensaje = "Existe una sesión de caja abierta" + fecha + ".\n"
+                    + "Si cerrás tu sesión de usuario, la caja seguirá abierta para los demás usuarios.\n"
+                    + (sesionUsuario.isAdministrador()
+                            ? "Si finalizó la jornada de la clínica, cancelá y realizá el cierre de caja."
+                            : "Si finalizó la jornada de la clínica, avisá al administrador para que cierre la caja.");
+        } catch (RuntimeException ex) {
+            mensaje = "No se pudo verificar el estado de la caja.\n"
+                    + "Salir del sistema no realiza ningún cierre contable.";
+        }
+        Object[] opciones = {"Cancelar", "Salir sin cerrar caja"};
+        return JOptionPane.showOptionDialog(app, mensaje, "Cierre de sesión",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null,
+                opciones, opciones[0]) == 1;
     }
 
     public static void setSelectedMenu(int index, int subIndex) {
