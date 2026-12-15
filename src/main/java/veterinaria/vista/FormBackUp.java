@@ -19,7 +19,7 @@ import veterinaria.vista.application.form.FichaDialog;
 
 public class FormBackUp extends JPanel implements ConfiguracionEditable {
     private final JButton btnGenerar=new JButton("Generar copia de seguridad");
-    private final JButton btnRestaurar=new JButton("Restaurar respaldo");
+    private final JButton btnRestaurar=new JButton("Restaurar respaldo…");
     private final JLabel estado=new JLabel("Listo");
     private final JTextArea resultado=new JTextArea(3,50);
     private final JProgressBar progreso=new JProgressBar();
@@ -37,8 +37,20 @@ public class FormBackUp extends JPanel implements ConfiguracionEditable {
         datos.add(new JLabel("Recordatorio:"));datos.add(valor("Cada 30 días"),"wrap");
         JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 10","[250!][250!][grow]"));acciones.setOpaque(false);
         acciones.add(btnGenerar,"growx,h 34!");acciones.add(btnRestaurar,"growx,h 34!");
-        EstiloHibrido.botonesPrimarios(btnGenerar);EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGenerar);
-        EstiloHibrido.botonesSecundarios(btnRestaurar);EstiloHibrido.alturaAcciones(btnGenerar,btnRestaurar);
+        EstiloHibrido.botonesPrimarios(btnGenerar);
+        EstiloHibrido.iconosBoton("exportar.svg",btnGenerar);
+        ((com.formdev.flatlaf.extras.FlatSVGIcon)btnGenerar.getIcon()).setColorFilter(
+                new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(c -> new Color(0x111111)));
+        EstiloHibrido.botonesPeligro(btnRestaurar);
+        btnRestaurar.putClientProperty("FlatLaf.style",
+                "font: bold; borderColor: $App.status.error.foreground; borderWidth: 1");
+        EstiloHibrido.iconosBoton("restaurar_respaldo.svg",btnRestaurar);
+        ((com.formdev.flatlaf.extras.FlatSVGIcon)btnRestaurar.getIcon()).setColorFilter(
+                new com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter(c -> {
+                    Color color=UIManager.getColor("App.status.error.foreground");
+                    return color!=null ? color : new Color(0xF3A9A9);
+                }));
+        EstiloHibrido.alturaAcciones(btnGenerar,btnRestaurar);
         cuerpo.add(acciones);cuerpo.add(datos);
         JPanel detalle=tarjeta("Resultado de la operación");
         detalle.add(estado,"span 2,wrap");
