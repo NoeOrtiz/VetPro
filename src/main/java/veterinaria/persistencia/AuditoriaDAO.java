@@ -16,6 +16,17 @@ import veterinaria.entidad.Auditoria;
 
 public class AuditoriaDAO {
 
+    public record OpcionesFiltro(List<String> acciones, List<String> entidades) { }
+
+    public OpcionesFiltro opcionesFiltro() {
+        EntityManager em = getEntityManager();
+        try {
+            var acciones = em.createQuery("SELECT DISTINCT a.accion FROM Auditoria a WHERE a.accion IS NOT NULL", String.class).getResultList();
+            var entidades = em.createQuery("SELECT DISTINCT a.entidad FROM Auditoria a WHERE a.entidad IS NOT NULL", String.class).getResultList();
+            return new OpcionesFiltro(acciones, entidades);
+        } finally { em.close(); }
+    }
+
     public EntityManager getEntityManager() {
         return JPAUtil.getEntityManagerFactory().createEntityManager();
     }
@@ -58,6 +69,10 @@ public class AuditoriaDAO {
 
     // Cambiados los parámetros "desde" y "hasta" a LocalDateTime
     public List<Auditoria> buscar(LocalDateTime desde, LocalDateTime hasta, Integer usuarioId, String accion, String entidad) {
+        return buscar(desde, hasta, usuarioId, accion, entidad, null);
+    }
+
+    public List<Auditoria> buscar(LocalDateTime desde, LocalDateTime hasta, Integer usuarioId, String accion, String entidad, String resultado) {
         EntityManager em = getEntityManager();
         try {
             CriteriaBuilder cb = em.getCriteriaBuilder();
@@ -86,6 +101,9 @@ public class AuditoriaDAO {
                 preds.add(cb.equal(root.get("entidad"), entidad.trim()));
             }
 
+            if (resultado != null && !resultado.isBlank()) {
+                preds.add(cb.equal(root.get("resultado"), resultado));
+            }
             cq.select(root);
             if (!preds.isEmpty()) {
                 cq.where(cb.and(preds.toArray(new Predicate[0])));
