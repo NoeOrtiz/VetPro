@@ -99,7 +99,8 @@ public class MainForm extends JLayeredPane {
         add(menu);
         notificationBell = new NotificationBell(
                 () -> showFormConPermiso(new FormConsulta()),
-                () -> showFormConPermiso(new FormStockProducto()));
+                () -> showFormConPermiso(new FormStockProducto()),
+                () -> Application.mostrarFormularioEnMenu(new FormBackUp(), 11, 1));
         // Cápsula de perfil del compañero con los datos, la foto y la campana
         // de esta versión. El contenido del Home y los permisos no se alteran.
         JPanel header = new JPanel(new BorderLayout());
@@ -527,6 +528,9 @@ public class MainForm extends JLayeredPane {
     }
     private JButton menuButton;
     private NotificationBell notificationBell;
+    public void refrescarNotificaciones() {
+        if (notificationBell != null) notificationBell.refrescar();
+    }
     private JLabel avatarPerfil;
     private JPanel contenedorPrincipal;
 
