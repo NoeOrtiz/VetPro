@@ -223,6 +223,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         btnRegistrarEgreso.addActionListener(e -> abrirEgresoCaja());
         for (int i = 0; i < botones.length; i++) {
             javax.swing.JButton boton = botones[i];
+            if ((boton == btnAbrirCaja || boton == btnCerrarCaja)
+                    && (sesion == null || !sesion.isAdministrador())) continue;
             javax.swing.JPanel tarjeta = new javax.swing.JPanel(new java.awt.BorderLayout(0, 10));
             tarjeta.putClientProperty("vetpro.caja.card", Boolean.TRUE);
             tarjeta.setBorder(javax.swing.BorderFactory.createCompoundBorder(
@@ -2785,6 +2787,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnRegistrarAperturaCajaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrarAperturaCajaActionPerformed
+        if (sesion == null || !sesion.isAdministrador()) {
+            JOptionPane.showMessageDialog(this, "Solo el administrador puede abrir o cerrar la caja.",
+                    "Acceso restringido", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         if (txtMontoInicialCaja.getText().trim().isEmpty()) {
             JOptionPane.showMessageDialog(this, "Debe ingresar un monto de apertura de caja!");
             return;
@@ -2807,6 +2814,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     }//GEN-LAST:event_btnRegistrarAperturaCajaActionPerformed
 
     private void btnCerrarCajaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCerrarCajaActionPerformed
+        if (sesion == null || !sesion.isAdministrador()) {
+            JOptionPane.showMessageDialog(this, "Solo el administrador puede abrir o cerrar la caja.",
+                    "Acceso restringido", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         String perm = "FormCajaRegistradora.CERRAR_CAJA";
         if (sesion != null && sesion.puede(perm)) {
             cierreDeCajaDiario();
@@ -2821,6 +2833,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     }//GEN-LAST:event_btnCerrarCajaActionPerformed
 
     private void btnAbrirCajaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAbrirCajaActionPerformed
+        if (sesion == null || !sesion.isAdministrador()) {
+            JOptionPane.showMessageDialog(this, "Solo el administrador puede abrir o cerrar la caja.",
+                    "Acceso restringido", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         if ("ABIERTA".equals(operarCaja.estadoCaja())) {
             JOptionPane.showMessageDialog(this, "Ya existe una sesión de caja abierta.");
             return;
@@ -2942,6 +2959,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     }//GEN-LAST:event_btnCancelarAperturaCajaActionPerformed
 
     private void btnRegistrarCierreCajaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrarCierreCajaActionPerformed
+        if (sesion == null || !sesion.isAdministrador()) {
+            JOptionPane.showMessageDialog(this, "Solo el administrador puede abrir o cerrar la caja.",
+                    "Acceso restringido", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         try {
             BigDecimal contado = MoneyUtil.parse(txtMontoCierreCaja.getText());
             if (contado == null || contado.signum() < 0) throw new IllegalArgumentException("El efectivo contado no puede ser negativo.");
