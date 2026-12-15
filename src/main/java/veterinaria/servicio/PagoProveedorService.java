@@ -41,7 +41,7 @@ public class PagoProveedorService {
             // Actualizar el saldo bajo el mismo orden de bloqueo que el alta de factura.
             em.refresh(cuentaInicial,LockModeType.PESSIMISTIC_WRITE);
             CajaMovimiento existente = em.createQuery("SELECT m FROM CajaMovimiento m WHERE m.claveOperacion = :c", CajaMovimiento.class)
-                    .setParameter("c", clave).setMaxResults(1).getResultStream().findFirst().orElse(null);
+                    .setParameter("c", clave).setLockMode(LockModeType.PESSIMISTIC_WRITE).setMaxResults(1).getResultStream().findFirst().orElse(null);
             if (existente != null) {
                 // Reintento seguro: la operación ya fue aplicada, no vuelve a reducir la deuda.
                 return 0;
