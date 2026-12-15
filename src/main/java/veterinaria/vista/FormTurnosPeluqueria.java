@@ -1702,7 +1702,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     private javax.swing.JSeparator jSeparator4;
     private javax.swing.JSeparator jSeparator5;
     private javax.swing.JComboBox jcbClienteDueño;
-    private javax.swing.JComboBox<String> jcbPaciente;
+    private javax.swing.JComboBox<Object> jcbPaciente;
     private javax.swing.JComboBox<TipoCitaPeluqueria> jcbTipoDeCita;
     private javax.swing.JComboBox<String> jcbTurno;
     private javax.swing.JComboBox<String> jcbVeterinario;
