@@ -796,16 +796,24 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         veterinaria.util.ui.DateChooserThemeSupport.aplicar(jdcFechaFacturaDeCompra);
         jdcFechaFacturaDeCompra.setDateFormatString("dd/MM/yyyy");
         datos.add(jdcFechaFacturaDeCompra, alto); datos.add(txtTotalFacturaCompra, alto);
-        JButton vincular=new JButton("Buscar recepción"), quitar=new JButton("Quitar selección");
+        JButton vincular=new JButton("Buscar recepción"), quitar=new JButton("Quitar selección"), verRecepciones=new JButton("Ver recepciones");
         EstiloHibrido.botonesPrimarios(vincular);EstiloHibrido.botonesSutiles(quitar);
+        EstiloHibrido.estilizarAccionOperacion(verRecepciones,"ver_recibo.svg");
         EstiloHibrido.iconosBoton("buscar_primario.svg",vincular);
         EstiloHibrido.iconosBoton("limpiar_usuario.svg",quitar);
-        JPanel enlaces=new JPanel(new MigLayout("insets 0,fillx","[grow,fill][][]"));
-        enlaces.setOpaque(false);enlaces.add(resumenRecepciones);enlaces.add(vincular,"h 34!");enlaces.add(quitar,"h 34!");
+        JPanel enlaces=new JPanel(new MigLayout("insets 0,fillx","[grow,fill][][][]"));
+        enlaces.setOpaque(false);enlaces.add(resumenRecepciones);enlaces.add(vincular,"h 34!");enlaces.add(verRecepciones,"h 34!");enlaces.add(quitar,"h 34!");
         datos.add(enlaces,"span 2, growx, wrap");
         vincular.addActionListener(e->buscarRecepcionFactura());
         quitar.addActionListener(e->limpiarRecepcionesFactura());
-        jcbProveedorCompra.addActionListener(e->limpiarRecepcionesFactura());
+        verRecepciones.addActionListener(e->mostrarRecepcionesFactura());
+        jcbProveedorCompra.addActionListener(e->{
+            if(!recepcionesFactura.isEmpty()){
+                limpiarRecepcionesFactura();
+                txtNumeroFactura.setText("");txtTotalFacturaCompra.setText("");txtMontoFacturaCompra.setText("");
+                ((DefaultTableModel)tablePagosCompra.getModel()).setRowCount(0);
+            }
+        });
         jpRegistrarCompras.add(datos, "growx");
 
         JPanel pagos = new JPanel(new MigLayout("insets 12, fillx, wrap 3, gapx 12, gapy 5", "[grow,fill][grow,fill][]"));
@@ -910,8 +918,32 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         if(sugerir&&total!=null&&total.signum()>0)txtTotalFacturaCompra.setText(MoneyUtil.formatStandard(total));
         else if(sugerir&&total==null)txtTotalFacturaCompra.setText("");
         String ids=recepcionesFactura.stream().map(x->"#"+x.getIdCompraRecepcion()+" / OC "+x.getOrden().getNumeroOrden()).collect(java.util.stream.Collectors.joining(", "));
-        resumenRecepciones.setText(recepcionesFactura.size()+" recepción(es) vinculada(s)");
+        resumenRecepciones.setText(recepcionesFactura.size()==1?"Recepción #"+r.getIdCompraRecepcion()+" / OC "+r.getOrden().getNumeroOrden():recepcionesFactura.size()+" recepciones vinculadas");
         resumenRecepciones.setToolTipText(ids+(total==null?" | Costos incompletos":" | Costo informado: "+MoneyUtil.formatPesos(total)));
+    }
+    private void mostrarRecepcionesFactura(){
+        if(recepcionesFactura.isEmpty()){JOptionPane.showMessageDialog(this,"No hay recepciones vinculadas.");return;}
+        DefaultTableModel m=new DefaultTableModel(new String[]{"Recepción / OC","Producto","Cantidad","Costo unitario","Subtotal"},0){
+            @Override public boolean isCellEditable(int r,int c){return false;}
+        };
+        for(var r:recepcionesFactura)for(var it:r.getItems()){
+            BigDecimal costo=it.getPrecioCostoUnitario();
+            m.addRow(new Object[]{"#"+r.getIdCompraRecepcion()+" / "+r.getOrden().getNumeroOrden(),it.getProducto().getNombre(),it.getCantidadRecibida(),
+                costo==null?"Sin informar":MoneyUtil.formatPesos(costo),
+                costo==null?"—":MoneyUtil.formatPesos(costo.multiply(BigDecimal.valueOf(it.getCantidadRecibida())))});
+        }
+        JTable t=new JTable(m);EstiloHibrido.tablaClientes(t,-1);
+        t.getColumnModel().getColumn(1).setPreferredWidth(210);
+        JScrollPane sp=new JScrollPane(t,JScrollPane.VERTICAL_SCROLLBAR_NEVER,JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setWheelScrollingEnabled(false);JTextField filtro=new JTextField();
+        JPanel p=new JPanel(new MigLayout("insets 8,fillx,wrap 1","[grow,fill]"));
+        p.add(new JLabel("Mercadería recibida — no se volverá a ingresar al stock."));
+        filtro.putClientProperty("JTextField.placeholderText","Buscar producto u orden");
+        p.add(filtro,"h 34!");p.add(sp,"w 740!,h 230!");
+        PaginacionTablas pag=new PaginacionTablas(t,filtro,7,0,1);pag.activarTamanoAdaptable();p.add(pag.getControles());
+        BigDecimal total=totalRecepcionesFactura();
+        p.add(new JLabel(total==null?"Hay costos sin informar. Verificá el importe del comprobante.":"Costo total informado: "+MoneyUtil.formatPesos(total)+" | Verificá el total real de la factura."));
+        JOptionPane.showMessageDialog(this,p,"Recepciones asociadas",JOptionPane.PLAIN_MESSAGE);
     }
     private void buscarRecepcionFactura(){
         ProveedorItem p=(ProveedorItem)jcbProveedorCompra.getSelectedItem();
