@@ -786,7 +786,11 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         if (idRecibo != null) {
             sb.append("\n");
             sb.append("==============================\n");
-            sb.append("Detalle de Recibo #").append(idRecibo).append("\n");
+            sb.append(esDevolucion(mov) ? "Recibo de venta original #" : "Detalle de Recibo #").append(idRecibo).append("\n");
+            if (esDevolucion(mov)) {
+                sb.append("Importe reintegrado: $ ").append(formatMoney(mov.getMonto())).append("\n");
+                sb.append("Los productos y totales siguientes corresponden a la venta original.\n");
+            }
 
             if (reciboDet == null) {
                 sb.append("No fue posible cargar el detalle completo del recibo.\n");
@@ -967,6 +971,12 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
             return;
         }
         ReporteRequest req = new ReporteRequest().put("movimiento", mov);
+        if (esDevolucion(mov)) {
+            Recibo recibo = mov.getRecibo();
+            Recibo detalle = recibo == null || recibo.getIdRecibo() == null
+                    ? null : reciboDAO.obtenerReciboConDetalles(recibo.getIdRecibo());
+            req.put("descripcionMovimiento", descripcionMovimiento(mov, detalle, false));
+        }
         veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(this,
                 "Configurar informe de movimiento de caja", ReporteTipo.CAJA_MOVIMIENTO, req);
     }
@@ -1052,6 +1062,14 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         }
     }
 
+    private static boolean esDevolucion(CajaMovimiento movimiento) {
+        if (movimiento == null || movimiento.getTipoMovimiento() != TipoMovimiento.DEBITO) return false;
+        String descripcion = java.text.Normalizer.normalize(safe(movimiento.getDescripcion()).strip(),
+                java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT);
+        return descripcion.startsWith("devolucion");
+    }
+
     private static String descripcionMovimiento(CajaMovimiento movimiento, Recibo detalle,
             boolean informativoCC) {
         String descripcion = safe(movimiento.getDescripcion());
@@ -1066,6 +1084,18 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         if (informativoCC) {
             return "Venta a Cuenta Corriente - " + comprobante
                     + (clienteIdentificado ? " - Cliente: " + cliente : "");
+        }
+        // El recibo asociado es la venta original, no el tipo del movimiento actual.
+        // Una devolución conserva su naturaleza de débito y no debe rotularse como venta.
+        if (esDevolucion(movimiento)) {
+            String destinatario = clienteIdentificado ? cliente
+                    : detalle != null && detalle.getCliente() == null ? "Consumidor Final" : "";
+            return "Devolución de venta" + (destinatario.isBlank() ? "" : " a " + destinatario)
+                    + " - " + comprobante;
+        }
+        if (movimiento.getTipoMovimiento() == TipoMovimiento.DEBITO) {
+            return clienteIdentificado && !descripcion.contains(cliente)
+                    ? descripcion + " - Cliente: " + cliente : descripcion;
         }
         if ((detalle != null && "Venta".equalsIgnoreCase(detalle.getTipo()))
                 || (detalle == null && descripcion.toLowerCase(java.util.Locale.ROOT).startsWith("venta"))) {
