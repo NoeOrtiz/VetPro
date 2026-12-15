@@ -217,8 +217,22 @@ public class AuditoriaFormBinder {
                 .sorted(java.util.Comparator.comparing(etiqueta,orden).thenComparing(java.util.Comparator.naturalOrder())).toList();
         combo.removeAllItems();
         combo.addItem("Todas");
-        lista.forEach(combo::addItem);
-        if (lista.contains(anterior)) combo.setSelectedItem(anterior);
+        java.util.Map<String,String> unicos = new java.util.LinkedHashMap<>();
+        for (String codigo : lista) unicos.putIfAbsent(etiqueta.apply(codigo),codigo);
+        unicos.values().forEach(combo::addItem);
+        if (anterior instanceof String previo && !"Todas".equals(previo)) {
+            String equivalente=unicos.get(etiqueta.apply(previo));
+            if(equivalente!=null) combo.setSelectedItem(equivalente);
+        }
+    }
+
+    private List<String> equivalentes(String codigo, List<String> existentes, java.util.function.Function<String,String> etiqueta) {
+        if (codigo==null) return List.of();
+        String visible=etiqueta.apply(codigo);
+        java.util.Set<String> codigos=new java.util.LinkedHashSet<>();
+        codigos.add(codigo);
+        for(String otro:existentes) if(otro!=null && visible.equals(etiqueta.apply(otro))) codigos.add(otro);
+        return new ArrayList<>(codigos);
     }
 
     private void configurarEventos() {
@@ -273,8 +287,10 @@ public class AuditoriaFormBinder {
         btnImprimirLista.setEnabled(false);
         consultaActiva = new javax.swing.SwingWorker<Consulta, Void>() {
             @Override protected Consulta doInBackground() {
-                return new Consulta(auditoriaService.buscar(fechaDesde, fechaHasta, idUsuario, accionFiltro, entidadFiltro, resultadoFiltro),
-                        auditoriaService.opcionesFiltro());
+                var opciones = auditoriaService.opcionesFiltro();
+                return new Consulta(auditoriaService.buscarCodigos(fechaDesde, fechaHasta, idUsuario,
+                        equivalentes(accionFiltro,opciones.acciones(),AuditoriaTextos::accion),
+                        equivalentes(entidadFiltro,opciones.entidades(),AuditoriaTextos::entidad), resultadoFiltro), opciones);
             }
             @Override protected void done() {
                 if (consultaActiva != this) return;
