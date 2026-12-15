@@ -32,7 +32,7 @@ import veterinaria.reportes.pdf.ReporteSelectorUtil;
 public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.ui.ConfiguracionEditable {
     private final veterinaria.util.ui.ProteccionBorrador proteccionBorrador=new veterinaria.util.ui.ProteccionBorrador();
     @Override public void iniciarSeguimientoBorrador(){proteccionBorrador.observar(jpCamposFormularioUsuario);}
-    @Override public boolean confirmarSalidaBorrador(){return !proteccionBorrador.hayCambios()||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
+    @Override public boolean confirmarSalidaBorrador(){return (!proteccionBorrador.hayCambios() && !(jpCamposFormularioUsuario.isShowing() && (quitarFotoPendiente || archivoSeleccionado!=null))) || veterinaria.util.ui.ConfiguracionEditable.confirmar(this);}
 
 
     private boolean ajustandoSeleccionUsuario;
@@ -47,6 +47,9 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
     private char caracterOcultoContrasena;
 
     private javax.swing.JLabel visorFoto;
+    private javax.swing.JButton btnQuitarFoto;
+    private String rutaFotoOriginal;
+    private boolean quitarFotoPendiente;
     private java.io.File archivoSeleccionado; // Guardará temporalmente el archivo elegido de la PC
     private final Map<Integer, String> rolesMap = new HashMap<>();
     private final RolDAO rolDAO = new RolDAO();
@@ -1319,7 +1322,10 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
             txtDireccion.setText(personaUsuario.getDireccion());
             txtEmail.setText(usuario.getEmail());
             txtUsuario.setText(usuario.getNombreUsuario());
-            mostrarFoto(usuario.getRutaImagenPerfil());
+            archivoSeleccionado = null;
+            quitarFotoPendiente = false;
+            rutaFotoOriginal = usuario.getRutaImagenPerfil();
+            mostrarFoto(rutaFotoOriginal);
             // Seguridad/UX: no precargar contraseña en edición.
             txtContraseña.setText("");
 
@@ -1614,7 +1620,10 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
         // ========================================================
         // CONTROL DE IMAGEN DE PERFIL AQUÍ:
         // ========================================================
-        if (archivoSeleccionado != null) {
+        if (quitarFotoPendiente) {
+            cambios.append("<b>Imagen de perfil:</b> <b>Se quitará la foto actual</b><br>");
+            cambiosCount++;
+        } else if (archivoSeleccionado != null) {
             cambios.append("<b>Imagen de perfil:</b> <b>(se actualizará nueva foto)</b><br>");
             cambiosCount++;
         }
@@ -1742,6 +1751,10 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
             usuario.setContrasena(null);
         }
 
+        // La eliminación de la foto viaja en la misma transacción de edición del usuario.
+        String rutaAntes = usuario.getRutaImagenPerfil();
+        boolean quitar = quitarFotoPendiente && "EditandoUsuario".equals(Application.consultarEstadoUsuario());
+        if (quitar) usuario.setRutaImagenPerfil(null);
         // Usamos try-catch para capturar las reglas de negocio / validaciones de seguridad
         try {
             if ("CreandoUsuario".equals(Application.consultarEstadoUsuario())) {
@@ -1777,11 +1790,16 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
                     JOptionPane.ERROR_MESSAGE);
         }
 
+        if (quitar && !retornar) usuario.setRutaImagenPerfil(rutaAntes);
         return retornar;
     }
 
     private void btnLimpiarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarActionPerformed
         limpiarCamposFormulario();
+        if ("EditandoUsuario".equals(Application.consultarEstadoUsuario()) && usuario != null) {
+            rutaFotoOriginal = usuario.getRutaImagenPerfil();
+            mostrarFoto(rutaFotoOriginal);
+        }
         cargarRolesEnComboBox();
     }//GEN-LAST:event_btnLimpiarActionPerformed
 
@@ -1953,6 +1971,8 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
         habilitarDatosDeCuenta(false);
         txtBusqueda.setText("");
         archivoSeleccionado = null;
+        rutaFotoOriginal = null;
+        quitarFotoPendiente = false;
         mostrarFoto(null);
     }
 
@@ -1999,9 +2019,9 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
         visorFoto = new javax.swing.JLabel();
         visorFoto.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         visorFoto.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
-        visorFoto.setPreferredSize(new java.awt.Dimension(110, 110));
-        visorFoto.setMinimumSize(new java.awt.Dimension(110, 110));
-        visorFoto.setMaximumSize(new java.awt.Dimension(110, 110));
+        visorFoto.setPreferredSize(new java.awt.Dimension(100, 100));
+        visorFoto.setMinimumSize(new java.awt.Dimension(100, 100));
+        visorFoto.setMaximumSize(new java.awt.Dimension(100, 100));
         foto.add(visorFoto);
         foto.add(javax.swing.Box.createVerticalStrut(6));
         javax.swing.JButton elegirFoto = new javax.swing.JButton("Agregar foto");
@@ -2011,7 +2031,15 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
         veterinaria.util.ui.EstiloHibrido.iconosBoton("agregar_foto.svg", elegirFoto);
         configurarTamanoAccion(elegirFoto, 122);
         foto.add(elegirFoto);
-        foto.add(javax.swing.Box.createVerticalStrut(4));
+        foto.add(javax.swing.Box.createVerticalStrut(3));
+        btnQuitarFoto = new javax.swing.JButton("Quitar foto");
+        btnQuitarFoto.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+        veterinaria.util.ui.EstiloHibrido.botonesPeligro(btnQuitarFoto);
+        veterinaria.util.ui.EstiloHibrido.iconosBoton("desactivar_usuario.svg", btnQuitarFoto);
+        configurarTamanoAccion(btnQuitarFoto, 122);
+        btnQuitarFoto.addActionListener(e -> quitarFotografia());
+        foto.add(btnQuitarFoto);
+        foto.add(javax.swing.Box.createVerticalStrut(3));
         javax.swing.JLabel ayudaFoto = new javax.swing.JLabel("JPG o PNG - opcional");
         ayudaFoto.putClientProperty("FlatLaf.styleClass", "ayuda");
         ayudaFoto.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
@@ -2115,10 +2143,23 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
             if (imagen == null || imagen.getWidth() < 1) throw new java.io.IOException("Imagen no válida");
             if (elegida.length() > 5_000_000L) throw new java.io.IOException("Máximo 5 MB");
             archivoSeleccionado = elegida;
+            quitarFotoPendiente = false;
             mostrarIconoFoto(new javax.swing.ImageIcon(imagen));
         } catch (java.io.IOException ex) {
             javax.swing.JOptionPane.showMessageDialog(this, "No se pudo cargar la foto: " + ex.getMessage());
         }
+    }
+
+    private void quitarFotografia() {
+        archivoSeleccionado = null;
+        quitarFotoPendiente = rutaFotoOriginal != null && !rutaFotoOriginal.isBlank();
+        mostrarIconoFoto(null);
+    }
+
+    private void actualizarAccionFoto() {
+        if (btnQuitarFoto == null) return;
+        btnQuitarFoto.setEnabled(archivoSeleccionado != null ||
+                (!quitarFotoPendiente && rutaFotoOriginal != null && !rutaFotoOriginal.isBlank()));
     }
 
     private void mostrarFoto(String ruta) {
@@ -2147,11 +2188,12 @@ public class FormUsuario extends javax.swing.JPanel implements veterinaria.util.
             g.drawOval(43, 25, 24, 24);
             g.drawArc(24, 53, 62, 44, 0, 180);
             g.dispose();
-            visorFoto.setIcon(new javax.swing.ImageIcon(avatar));
+            visorFoto.setIcon(new javax.swing.ImageIcon(avatar.getScaledInstance(100,100,java.awt.Image.SCALE_SMOOTH)));
         } else {
-            visorFoto.setIcon(veterinaria.util.ui.ImageUtils.toCircularIcon(icono, 110));
+            visorFoto.setIcon(veterinaria.util.ui.ImageUtils.toCircularIcon(icono, 100));
         }
         visorFoto.setText("");
+        actualizarAccionFoto();
     }
 
     private void procesarYGuardarImagenPerfil() {
