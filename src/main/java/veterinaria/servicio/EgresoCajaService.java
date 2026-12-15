@@ -76,9 +76,9 @@ public final class EgresoCajaService {
                 .getResultList().stream().filter(m -> esMedioReal(m)).toList());
     }
     private static boolean esMedioReal(MetodoPago medio){
-        return medio != null && medio.isActivo()
-                && veterinaria.util.enums.MetodoPagoTipo.fromEtiqueta(medio.getNombre())
-                        != veterinaria.util.enums.MetodoPagoTipo.CUENTA_CORRIENTE;
+        if(medio==null||!medio.isActivo()||medio.getNombre()==null||medio.getNombre().isBlank())return false;
+        String n=medio.getNombre().toLowerCase(java.util.Locale.ROOT).strip();
+        return !n.contains("cuenta corriente") && !n.contains("cta cte");
     }
 
     public Long registrar(Datos datos, Usuario usuario, String clave, Long idSesion) {
@@ -148,7 +148,7 @@ public final class EgresoCajaService {
         return q.getResultStream().findFirst().orElseThrow(() -> new IllegalStateException("Abrí la caja antes de registrar un egreso."));
     }
 
-    private static BigDecimal efectivo(EntityManager em, CajaSesion sesion, boolean bloquear) {
+    public static BigDecimal efectivo(EntityManager em, CajaSesion sesion, boolean bloquear) {
         var q = em.createQuery("SELECT m FROM CajaMovimiento m WHERE m.cajaSesion.idCajaSesion = :id AND m.eliminado = false AND m.afectaEfectivo = true", CajaMovimiento.class)
                 .setParameter("id", sesion.getIdCajaSesion());
         if (bloquear) q.setLockMode(LockModeType.PESSIMISTIC_READ);
