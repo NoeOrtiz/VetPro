@@ -175,6 +175,18 @@ public class CompraProveedorDAO {
         finally{em.close();}
     }
 
+    public java.util.Map<Long,String> facturasPorOrden(Integer orden){
+        EntityManager em=getEntityManager();
+        try{
+            java.util.Map<Long,String> resultado=new java.util.HashMap<>();
+            for(Object[] fila:em.createQuery("SELECT r.idCompraRecepcion,c.numeroFactura FROM CompraProveedor c JOIN c.recepciones r "
+                    +"WHERE r.orden.idCompraOrden=:o AND c.estado<>:a",Object[].class)
+                    .setParameter("o",orden).setParameter("a",CompraProveedorEstado.ANULADA).getResultList())
+                resultado.put((Long)fila[0],(String)fila[1]);
+            return resultado;
+        }finally{em.close();}
+    }
+
     public boolean recepcionFacturada(Long id) {
         EntityManager em=getEntityManager();
         try{return !em.createQuery("SELECT c.idCompraProveedor FROM CompraProveedor c JOIN c.recepciones r "
