@@ -68,13 +68,13 @@ public class ClassConfig extends JPanel {
         JTabbedPane profesionales = new JTabbedPane();
         profesionales.putClientProperty("FlatLaf.style","tabHeight: 36; tabInsets: 0,14,0,14");
         profesionales.addTab("Profesionales externos",panelProfesionalesExternos);
-        profesionales.addTab("Tratamiento profesional",panelTratamientos);
+        profesionales.addTab("Título profesional",panelTratamientos);
         profesionales.addChangeListener(e -> {
             if(profesionales.getSelectedIndex()==0) panelProfesionalesExternos.cargar();
             else panelTratamientos.cargar();
             TableLayoutSupport.prepare(profesionales.getSelectedComponent());
         });
-        registrar("profesionales","Profesionales","Externos y tratamientos","1.svg",profesionales,() -> {
+        registrar("profesionales","Profesionales","Externos y títulos profesionales","1.svg",profesionales,() -> {
             if(profesionales.getSelectedIndex()==0) panelProfesionalesExternos.cargar();
             else panelTratamientos.cargar();
         });
