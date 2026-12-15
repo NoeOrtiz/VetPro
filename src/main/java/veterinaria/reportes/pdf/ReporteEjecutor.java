@@ -165,7 +165,13 @@ public class ReporteEjecutor {
                                 destinoFinal = new File(ruta + ".xls");
                             }
 
-                            Files.copy(archivoTemporal.toPath(), destinoFinal.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                            try {
+                                Files.copy(archivoTemporal.toPath(), destinoFinal.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                            } catch (IOException | SecurityException ex) {
+                                ReporteService.auditarExcel(tipo, request, ex);
+                                throw ex;
+                            }
+                            ReporteService.auditarExcel(tipo, request, null);
 
                             JOptionPane.showMessageDialog(componentePadre,
                                     "Archivo descargado con éxito.",
