@@ -5,13 +5,11 @@ import java.io.File;
 import java.io.IOException;
 
 import veterinaria.reportes.core.ReporteRequest;
-import veterinaria.reportes.core.ReporteRegistry;
+import veterinaria.reportes.core.ReporteService;
 import veterinaria.reportes.core.ReporteTipo;
-import veterinaria.reportes.pdf.ReporteSelectorUtil;
 
 public class ComprobantePdfService {
 
-    private final ReporteRegistry reporteRegistry = new ReporteRegistry();
 
     public enum HistorialTurnosModo {
         COMPACTO,
@@ -61,14 +59,7 @@ public class ComprobantePdfService {
 
     private File generarDelegado(ReporteTipo tipo, ReporteRequest request) throws IOException {
         try {
-            // 1. Extraemos el formato del request (si llega a ser null, por defecto usamos PDF)
-            ReporteSelectorUtil.Formato formato = request.get("FORMATO_REPORTE", ReporteSelectorUtil.Formato.class);
-            if (formato == null) {
-                formato = ReporteSelectorUtil.Formato.PDF;
-            }
-
-            // 2. Le pasamos AMBOS datos al registro modificado
-            return reporteRegistry.get(tipo, formato).generar(request);
+            return ReporteService.getInstance().generar(tipo, request);
 
         } catch (Exception e) {
             if (e instanceof IOException) {
@@ -89,8 +80,21 @@ public class ComprobantePdfService {
         if (f == null) {
             return;
         }
-        if (Desktop.isDesktopSupported()) {
+        imprimirArchivo(f, ReporteTipo.RECIBO_VENTA, new ReporteRequest());
+    }
+
+    public void imprimirArchivo(File f, ReporteTipo tipo, ReporteRequest request) throws IOException {
+        if (f == null) return;
+        try {
+            if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.PRINT)) {
+                throw new IOException("No hay un servicio de impresión disponible.");
+            }
             Desktop.getDesktop().print(f);
+        } catch (IOException | RuntimeException ex) {
+            ReporteService.auditarImpresion(tipo, request, ex);
+            if (ex instanceof IOException io) throw io;
+            throw new IOException("No se pudo enviar el comprobante a impresión.", ex);
         }
+        ReporteService.auditarImpresion(tipo, request, null);
     }
 }
