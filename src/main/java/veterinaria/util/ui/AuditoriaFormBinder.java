@@ -98,6 +98,7 @@ public class AuditoriaFormBinder {
                         new int[]{1, 2, 3, 4, 5, 6, 7}, new int[]{1, 2, 3, 4, 5, 6, 7}, 10));
         paginacion.activarBusquedaPorPrefijo();
         paginacion.activarTamanoAdaptable();
+        paginacion.activarFilasMultilinea(EstiloHibrido.envolverColumnaAjustada(tableAuditoria, 6, buscador));
         tableAuditoria.getColumnModel().getColumn(0).setCellRenderer(
                 new veterinaria.vista.table.TableGradientCheckBoxRenderer());
         veterinaria.util.GestorTablas.instalarSeleccion(tableAuditoria, this::actualizarBotones);
@@ -142,6 +143,7 @@ public class AuditoriaFormBinder {
         javax.swing.JPanel pie = new javax.swing.JPanel(new java.awt.BorderLayout(8,0));
         pie.setOpaque(false);
         pie.add(cantidad, java.awt.BorderLayout.WEST);
+        paginacion.getControles().setOpaque(false);
         pie.add(paginacion.getControles(), java.awt.BorderLayout.CENTER);
         return pie;
     }
@@ -170,8 +172,8 @@ public class AuditoriaFormBinder {
         });
         // Distribuir el ancho disponible, sin dejar una franja vacía a la derecha.
         tableAuditoria.setAutoResizeMode(javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS);
-        int[] anchos = {85, 185, 100, 95, 110, 95, 300, 85};
-        int[] minimos = {80, 180, 75, 75, 85, 75, 160, 70};
+        int[] anchos = {85, 150, 105, 125, 105, 115, 340, 90};
+        int[] minimos = {80, 135, 75, 80, 80, 75, 180, 70};
         for (int i = 0; i < anchos.length; i++) {
             javax.swing.table.TableColumn columna = tableAuditoria.getColumnModel().getColumn(i);
             columna.setMinWidth(minimos[i]);
@@ -323,7 +325,7 @@ public class AuditoriaFormBinder {
         DefaultTableModel model = (DefaultTableModel) tableAuditoria.getModel();
         model.setRowCount(0);
 
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
         for (Auditoria a : cache) {
             String fecha = "";
@@ -340,7 +342,7 @@ public class AuditoriaFormBinder {
                 AuditoriaTextos.accion(a.getAccion()),
                 AuditoriaTextos.entidad(a.getEntidad()),
                 AuditoriaTextos.modulo(a.getModulo()),
-                a.getDescripcion(),
+                AuditoriaTextos.descripcion(a.getDescripcion()),
                 AuditoriaTextos.resultado(a.getResultado())
             });
         }
