@@ -20,29 +20,42 @@ public class PanelConfigHistoriaClinica extends JPanel {
     private final JCheckBox otros = new JCheckBox("Otros tipos de eventos");
 
     public PanelConfigHistoriaClinica() {
-        setLayout(new BorderLayout(10, 15));
-        setBorder(BorderFactory.createEmptyBorder(20, 22, 18, 22));
-        JPanel cuerpo = new JPanel(new BorderLayout(0, 18));
-        JPanel encabezado = new JPanel(new GridLayout(0, 1, 0, 7));
-        JLabel titulo = new JLabel("Eventos incluidos en la historia clínica");
+        setLayout(new BorderLayout(0, 12));
+        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JPanel cuerpo = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, fillx, wrap 1, gapy 12", "[grow,fill]"));
+        cuerpo.setOpaque(false);
+        JLabel titulo = new JLabel("Historia clínica");
         EstiloHibrido.tituloPrincipal(titulo);
-        encabezado.add(titulo);
-        encabezado.add(new JLabel("Elegí qué actividades se muestran en la pantalla y en los PDF."));
-        encabezado.add(new JLabel("Los registros ocultos no se eliminan ni se modifican."));
-        cuerpo.add(encabezado, BorderLayout.NORTH);
-        JPanel opciones = new JPanel(new GridLayout(0, 2, 28, 18));
+        cuerpo.add(titulo);
+        cuerpo.add(new JLabel("Elegí los eventos que se mostrarán en la historia clínica y sus comprobantes PDF."));
+        JPanel opciones = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 18, fillx, wrap 2, gapx 24, gapy 18", "[grow,fill][grow,fill]"));
+        opciones.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel seccion = new JLabel("Eventos incluidos");
+        seccion.setFont(seccion.getFont().deriveFont(java.awt.Font.BOLD, 15f));
+        opciones.add(seccion, "span 2, wrap");
         for (JCheckBox check : new JCheckBox[]{
                 visitas, laboratorio, hospitalizacion, procedimientos, peluqueria, otros}) {
             check.setOpaque(false);
-            opciones.add(check);
+            opciones.add(check, "growx, hmin 28");
         }
-        cuerpo.add(opciones, BorderLayout.CENTER);
+        cuerpo.add(opciones, "growx");
+        JPanel nota = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 12 18 12 18, fillx, wrap 1, gapy 4", "[grow,fill]"));
+        nota.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel aviso = new JLabel("Conservación de la información");
+        aviso.setFont(aviso.getFont().deriveFont(java.awt.Font.BOLD));
+        nota.add(aviso);
+        nota.add(new JLabel("Los eventos que no se muestran siguen registrados. No se eliminan ni se modifican."));
+        cuerpo.add(nota, "growx");
         add(cuerpo, BorderLayout.NORTH);
         JButton guardar = new JButton("Guardar configuración");
         EstiloHibrido.botonesPrimarios(guardar);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg", guardar);
         EstiloHibrido.alturaAcciones(guardar);
         guardar.addActionListener(e -> guardar());
-        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel acciones = EstiloHibrido.filaAcciones();
         acciones.add(guardar);
         add(acciones, BorderLayout.SOUTH);
         cargar();
