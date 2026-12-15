@@ -62,7 +62,7 @@ public class PanelConfigVentas extends JPanel {
 
     private final JButton btnGuardar = new JButton("Guardar cambios");
     private final JButton btnEditarGanancia = new JButton("Editar ganancia");
-    private final JButton btnRecargar = new JButton("Recargar");
+    private final JButton btnRecargar = new JButton("Actualizar");
 
     public PanelConfigVentas() {
         setLayout(new BorderLayout(0, 8));
@@ -75,8 +75,7 @@ public class PanelConfigVentas extends JPanel {
         EstiloHibrido.estilizarAccionOperacion(btnEditarGanancia,"editar_usuario.svg");
         EstiloHibrido.alturaAcciones(btnEditarGanancia);
         btnEditarGanancia.setEnabled(false);
-        EstiloHibrido.botonesSecundarios(btnRecargar);
-        EstiloHibrido.iconosBoton("actualizar.svg", btnRecargar);
+        EstiloHibrido.estilizarAccionOperacion(btnRecargar, "actualizar.svg");
         EstiloHibrido.alturaAcciones(btnGuardar);
         EstiloHibrido.alturaAcciones(btnRecargar);
         tblRubros.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
