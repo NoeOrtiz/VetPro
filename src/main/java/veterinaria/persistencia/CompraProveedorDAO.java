@@ -340,8 +340,6 @@ public class CompraProveedorDAO {
                     throw new IllegalArgumentException("Cuenta Corriente no es un medio de pago de la compra");
                 }
                 CajaSesion sesion = buscarCajaAbierta(em);
-                em.lock(sesion,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
-                if(sesion.getEstado()!=CajaSesion.Estado.ABIERTA)throw new IllegalStateException("La caja se cerró antes de registrar el pago.");
                 if(mp.isAfectaEfectivo()){
                     em.flush();
                     BigDecimal disponible=veterinaria.servicio.EgresoCajaService.efectivo(em,sesion,true);
@@ -365,6 +363,10 @@ public class CompraProveedorDAO {
                 ccpDAO.crearSiNoExiste(em, compraManaged.getProveedor());
                 movDAO.registrarDeudaPorCompra(em, compraManaged, deuda, compraManaged.getFecha());
             }
+            em.flush();
+            veterinaria.servicio.AuditoriaService.registrarOperacion(em,usuarioManaged,"FACTURA_PROVEEDOR","CompraProveedor",
+                    compraManaged.getIdCompraProveedor(),"Proveedores",
+                    "Registro de factura "+numeroFactura+" | Total: "+compraManaged.getTotalFactura()+" | Saldo pendiente: "+deuda,null,null);
             em.getTransaction().commit();
             compra.setIdCompraProveedor(compraManaged.getIdCompraProveedor());
         } catch (Exception e) {
@@ -374,12 +376,7 @@ public class CompraProveedorDAO {
     }
 
     private CajaSesion buscarCajaAbierta(EntityManager em) {
-        return em.createQuery(
-                "SELECT s FROM CajaSesion s WHERE s.estado = :estado ORDER BY s.fechaApertura DESC", CajaSesion.class)
-                .setParameter("estado", CajaSesion.Estado.ABIERTA)
-                .setMaxResults(1)
-                .getResultStream().findFirst()
-                .orElseThrow(() -> new IllegalStateException("Debe abrir la caja antes de registrar un pago real de una compra."));
+        return veterinaria.servicio.CajaSesionService.bloquearAbierta(em,"Debe abrir la caja antes de registrar un pago real de una compra.");
     }
 
     public void crearCompraConPagos(
