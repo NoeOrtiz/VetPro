@@ -55,6 +55,8 @@ public class NotificationBell extends JPanel {
     private final Timer actualizador;
     private final Runnable abrirConsultas;
     private final Runnable abrirStock;
+    private final Runnable abrirBackup;
+    private String alertaBackup;
     private boolean cargando;
     private long cantidad;
     private ResumenInicioService.Indicadores ultimos;
@@ -67,8 +69,13 @@ public class NotificationBell extends JPanel {
 
 
     public NotificationBell(Runnable abrirConsultas, Runnable abrirStock) {
+        this(abrirConsultas, abrirStock, () -> {});
+    }
+
+    public NotificationBell(Runnable abrirConsultas, Runnable abrirStock, Runnable abrirBackup) {
         this.abrirConsultas = abrirConsultas;
         this.abrirStock = abrirStock;
+        this.abrirBackup = abrirBackup;
         setOpaque(false);
         setLayout(new BorderLayout());
         setPreferredSize(new Dimension(56, 38));
@@ -92,7 +99,10 @@ public class NotificationBell extends JPanel {
         refrescar();
     }
 
-    private void refrescar() {
+    public void refrescar() {
+        actualizarAlertaBackup();
+        actualizarCantidad();
+        if (popup.isVisible()) construirPopup();
         if (cargando) return;
         cargando = true;
         new SwingWorker<ResumenInicioService.Indicadores, Void>() {
@@ -105,20 +115,20 @@ public class NotificationBell extends JPanel {
                 cargando = false;
                 try {
                     ultimos = get();
-                    cantidad = ultimos.productosStockCritico
-                            + (ultimos.pacientesEnEspera > 0 ? 1 : 0);
+                    solicitudesPendientes = 0;
                     // La cuenta de solicitudes se consulta al abrir la campanita.
                     if (esAdmin()) {
                         try {
                             solicitudesPendientes = new veterinaria.servicio.SolicitudReactivacionService()
                                     .contarPendientes();
-                            cantidad += solicitudesPendientes;
+
                         } catch (RuntimeException ex) {
                             Logger.getLogger(NotificationBell.class.getName()).log(
                                     Level.WARNING, "No se pudieron cargar solicitudes", ex);
                         }
                     }
-                    boton.repaint();
+                    actualizarAlertaBackup();
+                    actualizarCantidad();
                     if (popup.isVisible()) construirPopup();
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -129,6 +139,21 @@ public class NotificationBell extends JPanel {
                 }
             }
         }.execute();
+    }
+
+    private void actualizarAlertaBackup() {
+        var sesion = veterinaria.vista.application.Application.getSesionUsuario();
+        alertaBackup = sesion != null && sesion.getUsuario() != null
+                && sesion.puede("FormBackUp")
+                ? veterinaria.util.BackupAlertaUtil.mensajePendiente() : null;
+    }
+
+    private void actualizarCantidad() {
+        cantidad = (ultimos == null ? 0 : ultimos.productosStockCritico
+                + (ultimos.pacientesEnEspera > 0 ? 1 : 0))
+                + (esAdmin() ? solicitudesPendientes : 0)
+                + (alertaBackup == null ? 0 : 1);
+        boton.repaint();
     }
 
     private void construirPopup() {
@@ -144,6 +169,8 @@ public class NotificationBell extends JPanel {
         cabecera.setForeground(UIManager.getColor("Label.foreground"));
         cabecera.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(cabecera);
+        if (alertaBackup != null)
+            agregarAlerta(panel, "Copia de seguridad pendiente", alertaBackup, abrirBackup);
         if (ultimos == null) {
             agregarFila(panel, "Cargando notificaciones...", null);
         } else {
