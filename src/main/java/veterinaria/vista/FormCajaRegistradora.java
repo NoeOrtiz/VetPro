@@ -202,7 +202,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
                 btnCobros, btnRegistrarEgreso, btnPagosProveedores, btnCompras};
         String[] recursos = {"caja-abrir.svg", "caja-cerrar.svg", "5.svg", "4.svg", "6.svg", "7.svg", "6.svg"};
         String[] detalles = {"Iniciar operaciones", "Finalizar jornada",
-                "Registrar una venta", "Registrar un cobro", "Salida de efectivo",
+                "Registrar una venta", "Cuenta Corriente Clientes", "Salida de efectivo",
                 "Gestionar pagos", "Registrar una factura de proveedor"};
         btnRegistrarEgreso.addActionListener(e -> abrirEgresoCaja());
         for (int i = 0; i < botones.length; i++) {
