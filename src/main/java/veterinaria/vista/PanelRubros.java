@@ -108,7 +108,14 @@ public class PanelRubros extends JPanel {
         veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(table,buscar,10,new int[]{1,2,3,4},new int[]{1,2,3,4});
         paginas.activarBusquedaPorPrefijo();
         paginas.preservarRenderizadoresPersonalizados();
-        paginas.activarTamanoAdaptable();
+        EstiloHibrido.tablaClientes(table,-1);
+        var altoNombre=EstiloHibrido.envolverColumnaAjustada(table,1,buscar);
+        for(int c=2;c<=3;c++){
+            var renderer=new veterinaria.vista.table.TableGradientCell(-1);
+            renderer.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+            table.getColumnModel().getColumn(c).setCellRenderer(renderer);
+        }
+        paginas.activarFilasMultilinea(altoNombre);
         buscar.setLayout(new BorderLayout());
         buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
         content.add(buscar,BorderLayout.NORTH);
