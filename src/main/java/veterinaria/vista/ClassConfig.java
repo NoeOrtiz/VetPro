@@ -26,6 +26,7 @@ public class ClassConfig extends JPanel {
     private final PanelConfigPeluqueria panelConfigPeluqueria = new PanelConfigPeluqueria();
     private final PanelTiposCitaPeluqueria panelTiposCitaPeluqueria = new PanelTiposCitaPeluqueria();
     private final PanelRubros panelRubros = new PanelRubros();
+    private final PanelConfigCategoriasGastos panelGastos = new PanelConfigCategoriasGastos();
     private final PanelConfigHistoriaClinica panelHistoriaClinica = new PanelConfigHistoriaClinica();
     private final PanelConfigHospitalizacion panelHospitalizacion = new PanelConfigHospitalizacion();
     private final PanelConfigProfesionalesExternos panelProfesionalesExternos = new PanelConfigProfesionalesExternos();
@@ -60,6 +61,7 @@ public class ClassConfig extends JPanel {
         registrar("horarios","Turnos y horarios","Días y disponibilidad","10.svg",panelConfigPeluqueria,panelConfigPeluqueria::cargar);
         registrar("citas","Tipos de cita de peluquería","Servicios y precios","10.svg",panelTiposCitaPeluqueria,panelTiposCitaPeluqueria::cargarTabla);
         registrar("rubros","Rubros y stock","Categorías y existencias","6.svg",panelRubros,panelRubros::refrescarTabla);
+        registrar("gastos","Categorías de gastos","Servicios y gastos de funcionamiento","5.svg",panelGastos,panelGastos::cargar);
         registrar("historia","Historia clínica","Eventos y reportes","pacientes.svg",panelHistoriaClinica,panelHistoriaClinica::cargar);
         registrar("hospital","Hospitalización","Capacidad e internaciones","3.svg",panelHospitalizacion,panelHospitalizacion::cargar);
 
