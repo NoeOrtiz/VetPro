@@ -8,6 +8,21 @@ import veterinaria.entidad.Auditoria;
 public final class AuditoriaTextos {
     private AuditoriaTextos() {}
     private static final Map<String,String> ACCIONES = Map.ofEntries(
+        Map.entry("MODIFICAR_LIMITE_CC","Modificación del límite de crédito"),
+        Map.entry("DESACTIVAR_CC","Desactivación de cuenta corriente"),
+        Map.entry("REACTIVAR_CC","Reactivación de cuenta corriente"),
+        Map.entry("INGRESO_DERIVACION","Ingreso por derivación"),
+        Map.entry("INGRESO_URGENTE","Ingreso urgente"),
+        Map.entry("CANCELAR","Cancelación"),
+        Map.entry("REGISTRAR_INGRESO","Registro de ingreso"),
+        Map.entry("ALTA_MEDICA","Alta médica"),
+        Map.entry("CAMBIAR_ESTADO","Cambio de estado"),
+        Map.entry("COMPLETAR_INFORME","Finalización de informe"),
+        Map.entry("DERIVAR","Derivación"),
+        Map.entry("APERTURA_CAJA","Apertura de caja"),
+        Map.entry("CIERRE_CAJA","Cierre de caja"),
+        Map.entry("DESACTIVAR","Desactivación"),
+        Map.entry("REACTIVAR","Reactivación"),
         Map.entry("LOGIN","Inicio de sesión"), Map.entry("LOGIN_FAIL","Inicio de sesión fallido"),
         Map.entry("LOGOUT","Cierre de sesión"), Map.entry("CREATE","Creación"),
         Map.entry("UPDATE","Modificación"), Map.entry("DELETE","Eliminación"),
@@ -42,6 +57,8 @@ public final class AuditoriaTextos {
             case "sesioncaja", "sesion_caja" -> "Sesión de caja";
             case "configuracion" -> "Configuración";
             case "hospitalizacion" -> "Hospitalización";
+            case "peluqueria" -> "Peluquería";
+            case "sesión de caja" -> "Sesión de caja";
             case "ordencompra", "orden_compra" -> "Orden de compra";
             default -> legible(codigo);
         };
@@ -50,7 +67,7 @@ public final class AuditoriaTextos {
         if (codigo == null || codigo.isBlank()) return "Sin especificar";
         if ("FormLogin".equalsIgnoreCase(codigo)) return "Inicio de sesión";
         if ("FormAuditoria".equalsIgnoreCase(codigo)) return "Auditoría";
-        return legible(codigo.replaceFirst("^Form(?=[A-Z])", ""));
+        return legible(codigo.replaceFirst("^Form(?=[A-Z])", "").replaceFirst("Service$", "").replaceFirst("DAO$", ""));
     }
     public static String resultado(String codigo) {
         if ("OK".equalsIgnoreCase(codigo)) return "Correcto";
