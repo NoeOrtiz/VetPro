@@ -219,6 +219,8 @@ public class VentaService {
                 cuenta.setUltimaEdicion(LocalDate.now());
             }
 
+            AuditoriaService.registrarOperacion(em,usuario,"VENTA","Recibo",recibo.getIdRecibo(),"CAJA",
+                    "Venta registrada. Recibo N.º "+recibo.getIdRecibo()+" | Total: "+recibo.getTotalRecibo(),null,null);
             return recibo;
         });
     }
@@ -251,13 +253,7 @@ public class VentaService {
     }
 
     private CajaSesion buscarCajaAbierta(EntityManager em) {
-        return em.createQuery(
-                "SELECT s FROM CajaSesion s WHERE s.estado = :estado ORDER BY s.fechaApertura DESC",
-                CajaSesion.class)
-                .setParameter("estado", CajaSesion.Estado.ABIERTA)
-                .setMaxResults(1)
-                .getResultStream().findFirst()
-                .orElseThrow(() -> new IllegalStateException("Debe abrir la caja antes de confirmar la venta."));
+        return CajaSesionService.bloquearAbierta(em,"Debe abrir la caja antes de confirmar la venta.");
     }
 
     private void validarEntrada(Recibo recibo, List<ReciboProductos> items,
