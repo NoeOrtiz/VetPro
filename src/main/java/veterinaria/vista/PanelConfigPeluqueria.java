@@ -149,7 +149,7 @@ public class PanelConfigPeluqueria extends JPanel {
         add(acciones, BorderLayout.SOUTH);
 
         // Tamaños consistentes
-        spTurnosManana.setPreferredSize(new java.awt.Dimension(140, 26));
+        spTurnosManana.setPreferredSize(new java.awt.Dimension(140, 30));
         spTurnosTarde.setPreferredSize(new java.awt.Dimension(140, 26));
         spDuracion.setPreferredSize(new java.awt.Dimension(140, 26));
         spDuracionLab.setPreferredSize(new java.awt.Dimension(140, 26));
@@ -251,7 +251,7 @@ public class PanelConfigPeluqueria extends JPanel {
 
     private GridBagConstraints baseGbc() {
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(6, 10, 6, 10);
+        c.insets = new Insets(3, 10, 3, 10);
         c.fill = GridBagConstraints.HORIZONTAL;
         c.anchor = GridBagConstraints.WEST;
         return c;
