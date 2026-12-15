@@ -52,6 +52,7 @@ public class CajaSesionService {
             if (managed == null || !managed.isActivo()) {
                 throw new IllegalStateException("El usuario de apertura no existe o esta inactivo.");
             }
+            exigirAdministrador(managed);
 
             CajaSesion sesion = new CajaSesion();
             sesion.setFechaApertura(new Date());
@@ -65,6 +66,14 @@ public class CajaSesionService {
             return sesion;
         });
         return sesionAbierta;
+    }
+
+    /** Apertura y cierre reservados al rol Administrador, también fuera de la interfaz. */
+    private static void exigirAdministrador(Usuario usuario) {
+        if (usuario.getRol() == null || usuario.getRol().getNombreRol() == null
+                || !"Administrador".equalsIgnoreCase(usuario.getRol().getNombreRol().trim())) {
+            throw new SecurityException("Solo el administrador puede abrir o cerrar la caja.");
+        }
     }
 
     /** Lectura actual bajo bloqueo hasta finalizar la operación. Compatible con MariaDB. */
@@ -108,6 +117,7 @@ public class CajaSesionService {
             if (managed == null || !managed.isActivo()) {
                 throw new IllegalStateException("El usuario de cierre no existe o esta inactivo.");
             }
+            exigirAdministrador(managed);
 
             sesion.setEfectivoEsperado(esperado);
             sesion.setEfectivoContado(efectivoContado);
