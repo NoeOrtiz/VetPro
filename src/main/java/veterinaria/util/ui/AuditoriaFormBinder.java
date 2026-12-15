@@ -145,6 +145,9 @@ public class AuditoriaFormBinder {
         pie.add(paginacion.getControles(), java.awt.BorderLayout.CENTER);
         return pie;
     }
+    public javax.swing.JComponent getSelectorUsuario() {
+        return SelectorFiltroAuditoria.campo(jcbUsuario, "Usuario", UsuarioItem::getNombre);
+    }
     public javax.swing.JComponent getSelectorAccion() {
         return SelectorFiltroAuditoria.campo(jcbAccion, "Acción", AuditoriaTextos::accion);
     }
