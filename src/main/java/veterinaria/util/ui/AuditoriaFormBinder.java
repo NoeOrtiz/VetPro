@@ -427,12 +427,7 @@ public class AuditoriaFormBinder {
         veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(parent,
                 "Configurar informe de evento de auditoría", ReporteTipo.AUDITORIA_EVENTO, req);
 
-        // 3. Registramos la acción (esto corre rápido en el hilo principal sin congelar nada)
-        try {
-            new AuditoriaService().registrar("PRINT", "Auditoria", a.getIdAuditoria(), "FormAuditoria", "Impresión de evento de auditoría", AuditoriaService.RESULT_OK, null, null, null);
-        } catch (Exception ex) {
-            ex.printStackTrace(); // Si falla el log de auditoría, se imprime en consola para no molestar al usuario
-        }
+
     }
 
     private void imprimirLista() {
@@ -453,12 +448,7 @@ public class AuditoriaFormBinder {
         veterinaria.reportes.pdf.ReporteEjecutor.configurarPdfYEjecutar(parent,
                 "Configurar informe de auditoría", ReporteTipo.AUDITORIA_LISTADO, req);
 
-        // 3. Registramos la acción en el log local
-        try {
-            new AuditoriaService().registrar("PRINT", "Auditoria", null, "FormAuditoria", "Impresión de listado de auditoría", AuditoriaService.RESULT_OK, null, null, null);
-        } catch (Exception ex) {
-            ex.printStackTrace();
-        }
+
     }
 
     private JFrame getFrame() {
