@@ -439,6 +439,7 @@ public class MainForm extends JLayeredPane {
                 || component instanceof FormGestionCuentasCorrientes
                 || component instanceof FormHistoriaClinica
                 || component instanceof FormBienvenida
+                || component instanceof ClassConfig
                 || component instanceof FormAuditoria
                 || component instanceof FormCajaRegistradora
                 || component instanceof FormOrdenesCompra
