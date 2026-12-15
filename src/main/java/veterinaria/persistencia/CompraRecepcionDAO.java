@@ -89,6 +89,12 @@ public class CompraRecepcionDAO {
                 o = em.find(CompraOrden.class, o.getIdCompraOrden(), LockModeType.PESSIMISTIC_WRITE);
             }
 
+            if(!em.createQuery("SELECT c.idCompraProveedor FROM CompraProveedor c JOIN c.recepciones cr "
+                    +"WHERE cr.idCompraRecepcion=:id AND c.estado<>:anulada",Long.class)
+                    .setParameter("id",idCompraRecepcion)
+                    .setParameter("anulada",veterinaria.entidad.CompraProveedorEstado.ANULADA)
+                    .setMaxResults(1).getResultList().isEmpty())
+                throw new IllegalStateException("La recepción tiene una factura activa vinculada. Regularizá primero la factura.");
             if (r.getEstado() == CompraRecepcionEstado.ANULADA) {
                 throw new IllegalStateException("La recepción ya se encuentra ANULADA.");
             }
