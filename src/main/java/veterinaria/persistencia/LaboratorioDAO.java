@@ -43,6 +43,10 @@ public class LaboratorioDAO {
         EntityTransaction transaction = em.getTransaction();
         try {
             transaction.begin();
+            em.createNativeQuery("INSERT INTO configuracion (clave,valor,descripcion) VALUES ('LABORATORIO_MUTEX','1','Control transaccional interno de agenda') ON DUPLICATE KEY UPDATE valor=valor").executeUpdate();
+            var estado=veterinaria.util.enums.EstadoLaboratorio.fromEtiqueta(laboratorio.getEstado());
+            if(estado!=veterinaria.util.enums.EstadoLaboratorio.COMPLETADO && estado!=veterinaria.util.enums.EstadoLaboratorio.CANCELADO)
+                veterinaria.servicio.LaboratorioService.validarEstudioActivo(em,laboratorio.getMascota().getIdMascota(),laboratorio.getTipoAnalisis(),null);
             em.persist(laboratorio);
             transaction.commit();
             return true;
@@ -62,6 +66,10 @@ public class LaboratorioDAO {
         EntityTransaction transaction = em.getTransaction();
         try {
             transaction.begin();
+            em.createNativeQuery("INSERT INTO configuracion (clave,valor,descripcion) VALUES ('LABORATORIO_MUTEX','1','Control transaccional interno de agenda') ON DUPLICATE KEY UPDATE valor=valor").executeUpdate();
+            var estado=veterinaria.util.enums.EstadoLaboratorio.fromEtiqueta(laboratorio.getEstado());
+            if(estado!=veterinaria.util.enums.EstadoLaboratorio.COMPLETADO && estado!=veterinaria.util.enums.EstadoLaboratorio.CANCELADO)
+                veterinaria.servicio.LaboratorioService.validarEstudioActivo(em,laboratorio.getMascota().getIdMascota(),laboratorio.getTipoAnalisis(),laboratorio.getIdLaboratorio());
             em.merge(laboratorio);
             transaction.commit();
             return true;

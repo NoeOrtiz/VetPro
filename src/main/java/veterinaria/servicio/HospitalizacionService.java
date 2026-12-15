@@ -105,7 +105,7 @@ public class HospitalizacionService {
     }
 
     /** Debe ejecutarse después de adquirir el mutex transaccional. */
-    private void validarSinOtraActiva(EntityManager em, Integer idMascota, Integer idExcluir) {
+    public static void validarSinOtraActiva(EntityManager em, Integer idMascota, Integer idExcluir) {
         var activas = em.createQuery(
                 "SELECT h FROM Hospitalizacion h WHERE h.mascota.idMascota = :idMascota "
                 + "AND LOWER(TRIM(COALESCE(h.estado, ''))) IN ('pendiente', 'internado', 'en observación') "
@@ -113,7 +113,7 @@ public class HospitalizacionService {
                 + "ORDER BY h.fechaIngreso, h.hora, h.idHospitalizacion", Hospitalizacion.class)
                 .setParameter("idMascota", idMascota)
                 .setParameter("idExcluir", idExcluir)
-                .setMaxResults(1).getResultList();
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE).setMaxResults(1).getResultList();
         if (!activas.isEmpty()) {
             Hospitalizacion existente = activas.get(0);
             String fecha = existente.getFechaIngreso()==null?"Sin fecha":existente.getFechaIngreso().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));

@@ -279,6 +279,17 @@ public class ProcedimientoDAO {
             if((anterior==null || anterior.getHospitalizacion()==null) && !"Internado".equalsIgnoreCase(h.getEstado()))
                 throw new IllegalArgumentException("La hospitalización debe estar activa para vincularla.");
         }
+        if(estado==EstadoProcedimiento.PENDIENTE || (previo==EstadoProcedimiento.PENDIENTE && estado==EstadoProcedimiento.EN_PREPARACION)) {
+            var activos=em.createQuery("SELECT otro FROM Procedimiento otro WHERE otro.mascota.idMascota=:mascota",Procedimiento.class)
+                    .setParameter("mascota",p.getMascota().getIdMascota()).getResultList();
+            for(var otro:activos){
+                if(Objects.equals(otro.getIdProcedimiento(),p.getIdProcedimiento()))continue;
+                var e=EstadoProcedimiento.fromEtiqueta(otro.getEstado());
+                if(e==EstadoProcedimiento.PENDIENTE || e==EstadoProcedimiento.EN_PREPARACION
+                        || e==EstadoProcedimiento.EN_PROCEDIMIENTO_QUIRURGICO || e==EstadoProcedimiento.EN_RECUPERACION_POSTQUIRURGICA)
+                    throw new ProcedimientoDuplicadoException(otro);
+            }
+        }
         if(!p.esQuirurgico()) {
             if(anterior!=null && estado!=previo && !previo.permiteTransicion(estado,false))throw new IllegalArgumentException("Transición no permitida.");
             if(estado!=EstadoProcedimiento.PENDIENTE && estado!=EstadoProcedimiento.CANCELADO && LocalDateTime.of(p.getFechaIngreso(),p.getHora()).isAfter(LocalDateTime.now()))throw new IllegalArgumentException("Todavía no se alcanzó el horario programado.");

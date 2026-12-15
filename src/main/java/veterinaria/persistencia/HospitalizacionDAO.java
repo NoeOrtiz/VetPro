@@ -40,10 +40,19 @@ public class HospitalizacionDAO {
 
     public void crear(Hospitalizacion hospitalizacion) {
         EntityManager em = getEntityManager();
-        em.getTransaction().begin();
-        em.persist(hospitalizacion);
-        em.getTransaction().commit();
-        em.close();
+        try {
+            em.getTransaction().begin();
+            em.createNativeQuery("INSERT INTO configuracion (clave,valor,descripcion) VALUES ('HOSPITALIZACION_MUTEX','1','Control transaccional de ingresos') ON DUPLICATE KEY UPDATE valor=valor").executeUpdate();
+            if(hospitalizacion==null || hospitalizacion.getMascota()==null)throw new IllegalArgumentException("Seleccione un paciente.");
+            var estado=EstadoHospitalizacion.fromEtiqueta(hospitalizacion.getEstado());
+            if(estado==EstadoHospitalizacion.PENDIENTE || estado==EstadoHospitalizacion.INTERNADO)
+                veterinaria.servicio.HospitalizacionService.validarSinOtraActiva(em,hospitalizacion.getMascota().getIdMascota(),null);
+            em.persist(hospitalizacion);
+            em.getTransaction().commit();
+        } finally {
+            if(em.getTransaction().isActive())em.getTransaction().rollback();
+            em.close();
+        }
     }
 
     public Hospitalizacion buscarPorId(Integer idHospitalizacion) {
@@ -103,10 +112,19 @@ public class HospitalizacionDAO {
 
     public void actualizar(Hospitalizacion hospitalizacion) {
         EntityManager em = getEntityManager();
-        em.getTransaction().begin();
-        em.merge(hospitalizacion);
-        em.getTransaction().commit();
-        em.close();
+        try {
+            em.getTransaction().begin();
+            em.createNativeQuery("INSERT INTO configuracion (clave,valor,descripcion) VALUES ('HOSPITALIZACION_MUTEX','1','Control transaccional de ingresos') ON DUPLICATE KEY UPDATE valor=valor").executeUpdate();
+            if(hospitalizacion==null || hospitalizacion.getMascota()==null)throw new IllegalArgumentException("Seleccione un paciente.");
+            var estado=EstadoHospitalizacion.fromEtiqueta(hospitalizacion.getEstado());
+            if(estado==EstadoHospitalizacion.PENDIENTE || estado==EstadoHospitalizacion.INTERNADO)
+                veterinaria.servicio.HospitalizacionService.validarSinOtraActiva(em,hospitalizacion.getMascota().getIdMascota(),hospitalizacion.getIdHospitalizacion());
+            em.merge(hospitalizacion);
+            em.getTransaction().commit();
+        } finally {
+            if(em.getTransaction().isActive())em.getTransaction().rollback();
+            em.close();
+        }
     }
 
     /**

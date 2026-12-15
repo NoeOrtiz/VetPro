@@ -91,6 +91,10 @@ public class LaboratorioService {
             String antes=resumenAuditoria(lab);
             if (destino == EstadoLaboratorio.EN_EXTRACCION) {
                 if (!puedeGestionarClinica() || lab.getFechaExtraccion() == null || lab.getFechaExtraccion().isAfter(LocalDate.now())) return false;
+                var simultaneas=em.createQuery("SELECT COUNT(l) FROM Laboratorio l WHERE l.mascota.idMascota=:mascota AND l.idLaboratorio<>:id AND l.estado=:estado",Long.class)
+                        .setParameter("mascota",lab.getMascota().getIdMascota()).setParameter("id",id)
+                        .setParameter("estado",EstadoLaboratorio.EN_EXTRACCION.getEtiqueta()).getSingleResult();
+                if(simultaneas>0)throw new IllegalArgumentException("El paciente ya tiene una extracción en curso.");
                 var sesion=SesionUsuario.getInstancia();
                 Integer idProfesional=esVeterinario()?sesion.getUsuario().getIdUsuario():profesionalId;
                 if(idProfesional==null)return false;
@@ -119,6 +123,19 @@ public class LaboratorioService {
         }
     }
 
+    public static void validarEstudioActivo(EntityManager em,Integer mascota,String estudio,Integer excluir) {
+        if(mascota==null || estudio==null || estudio.isBlank())throw new IllegalArgumentException("Seleccione paciente y estudio.");
+        var lista=em.createQuery("SELECT l FROM Laboratorio l WHERE l.mascota.idMascota=:mascota",Laboratorio.class)
+                .setParameter("mascota",mascota).getResultList();
+        for(var otro:lista){
+            if(java.util.Objects.equals(otro.getIdLaboratorio(),excluir))continue;
+            var estado=EstadoLaboratorio.fromEtiqueta(otro.getEstado());
+            if(estado==EstadoLaboratorio.COMPLETADO || estado==EstadoLaboratorio.CANCELADO)continue;
+            if(otro.getTipoAnalisis()!=null && otro.getTipoAnalisis().strip().equalsIgnoreCase(estudio.strip()))
+                throw new IllegalArgumentException("El paciente ya tiene el estudio "+otro.getTipoAnalisis()+" activo (N.º "+otro.getIdLaboratorio()+", "+otro.getEstado()+"). Utilice el pedido existente.");
+        }
+    }
+
     public boolean reservarExtraccion(Laboratorio lab, LocalDate dia, LocalTime hora) {
         return guardarReserva(lab, dia, hora, true);
     }
@@ -137,6 +154,7 @@ public class LaboratorioService {
             if (!autorizado(pedido) || (!alta && !programado(pedido))) return false;
             if (!alta && (!java.util.Objects.equals(pedido.getFechaExtraccion(), lab.getFechaExtraccion())
                     || !java.util.Objects.equals(pedido.getHoraExtraccion(), lab.getHoraExtraccion()))) return false;
+            validarEstudioActivo(em,pedido.getMascota().getIdMascota(),lab.getTipoAnalisis(),alta?null:pedido.getIdLaboratorio());
             String antes=alta?null:resumenAuditoria(pedido);
             boolean cambio = alta || !java.util.Objects.equals(pedido.getFechaExtraccion(), dia)
                     || !java.util.Objects.equals(pedido.getHoraExtraccion(), hora);
