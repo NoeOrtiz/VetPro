@@ -148,6 +148,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         actualizarAccionesCobro(false);
         configurarAtajosReimpresion();
         configurarCamposMonetarios();
+        configurarPanelesSesionCaja();
         configurarCalculoDiferenciaCierre();
         actualizarForm();
         jpAperturaCaja.setVisible(false);
@@ -1323,8 +1324,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
      */
     private void configurarCamposMonetarios() {
         // Campos donde el usuario escribe montos
-        // Aceptar formato argentino de miles y decimales en apertura.\n        normalizarEnFocusLost(txtMontoInicialCaja);
-        aplicarFiltroMonetario(txtMontoCierreCaja);
+        configurarImporteFactura(txtMontoInicialCaja);
+        configurarImporteFactura(txtMontoCierreCaja);
         // Este campo acepta formato argentino (7.602,00); el filtro antiguo lo corrompía.
         configurarMontoVentaConFormatoAutomatico();
         aplicarFiltroMonetario(txtMontoPagoCC);
@@ -1375,8 +1376,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         configurarCampoInformativo(txtDescuentoVenta);
         configurarCampoInformativo(txtIvaVenta);
         configurarCampoInformativo(txtTotalVenta);
-        normalizarEnFocusLost(txtIngresoCierreCaja);
-        normalizarEnFocusLost(txtEgresosCierreCaja);
+        configurarCampoInformativo(txtIngresoCierreCaja);
+        configurarCampoInformativo(txtEgresosCierreCaja);
 
     }
 
@@ -1408,27 +1409,78 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     }
 
     private void actualizarDiferenciaCierre() {
-        if (txtEgresosCierreCaja == null || txtIngresoCierreCaja == null || txtMontoCierreCaja == null) {
-            return;
-        }
-        String rawContado = txtMontoCierreCaja.getText();
-        String rawEsperado = txtIngresoCierreCaja.getText();
-        if (rawContado == null || rawContado.trim().isEmpty()
-                || rawEsperado == null || rawEsperado.trim().isEmpty()) {
-            txtEgresosCierreCaja.setText(MoneyUtil.formatStandard(BigDecimal.ZERO));
-            return;
-        }
+        lbEgreso.setText("Diferencia:");
+        txtEgresosCierreCaja.setForeground(javax.swing.UIManager.getColor("TextField.foreground"));
+        btnRegistrarCierreCaja.setEnabled(false);
         try {
-            BigDecimal contado = MoneyUtil.parse(rawContado);
-            BigDecimal esperado = MoneyUtil.parse(rawEsperado);
+            BigDecimal contado = leerImporteProveedor(txtMontoCierreCaja.getText());
+            BigDecimal esperado = leerImporteProveedor(txtIngresoCierreCaja.getText());
             BigDecimal diferencia = contado.subtract(esperado);
-            txtEgresosCierreCaja.setText(MoneyUtil.formatStandard(diferencia));
-            lbEgreso.setText(diferencia.signum() > 0 ? "Diferencia (sobrante):"
-                    : diferencia.signum() < 0 ? "Diferencia (faltante):" : "Diferencia:");
-        } catch (Exception ex) {
-            txtEgresosCierreCaja.setText(MoneyUtil.formatStandard(BigDecimal.ZERO));
-            lbEgreso.setText("Diferencia:");
+            txtEgresosCierreCaja.setText(MoneyUtil.format(diferencia));
+            if (diferencia.signum() != 0) {
+                boolean faltante = diferencia.signum() < 0;
+                lbEgreso.setText(faltante ? "Diferencia (faltante):" : "Diferencia (sobrante):");
+                boolean oscuro = com.formdev.flatlaf.FlatLaf.isLafDark();
+                txtEgresosCierreCaja.setForeground(new java.awt.Color(faltante
+                        ? (oscuro ? 0xF18D8D : 0xA32626) : (oscuro ? 0xA7D784 : 0x236C35)));
+            } else {
+                lbEgreso.setText("Diferencia (sin diferencia):");
+            }
+            btnRegistrarCierreCaja.setEnabled(sesion != null && sesion.isAdministrador());
+        } catch (IllegalArgumentException ex) {
+            txtEgresosCierreCaja.setText("");
         }
+    }
+
+    private void configurarPanelesSesionCaja() {
+        configurarPanelSesionCaja(jpAperturaCaja, false);
+        configurarPanelSesionCaja(jpCierreCaja, true);
+    }
+
+    private void configurarPanelSesionCaja(JPanel panel, boolean cierre) {
+        panel.removeAll();
+        panel.setOpaque(false);
+        panel.setLayout(new java.awt.BorderLayout(0, 12));
+        JPanel cuerpo = new JPanel(new MigLayout("insets 12 16 12 16, fillx, wrap 1, gapy 12", "[grow,fill]"));
+        cuerpo.setOpaque(false);
+        JPanel datos = new JPanel(new MigLayout("insets 18, fillx, wrap 3, gapx 18, gapy 8",
+                "[grow,fill][grow,fill][grow,fill]"));
+        datos.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel titulo = new JLabel(cierre ? "Arqueo de efectivo" : "Fondo inicial");
+        titulo.putClientProperty("FlatLaf.styleClass", "seccion");
+        datos.add(titulo, "span 3, wrap");
+        datos.add(new JLabel(cierre
+                ? "Contá el efectivo físico disponible antes de confirmar el cierre."
+                : "Ingresá el efectivo disponible al iniciar las operaciones."), "span 3, gapbottom 8, wrap");
+        if (cierre) {
+            datos.add(lbIngreso); datos.add(lbMontoFinal); datos.add(lbEgreso);
+            for (JTextField campo : new JTextField[]{txtIngresoCierreCaja, txtEgresosCierreCaja}) {
+                campo.putClientProperty("JTextField.leadingComponent", new JLabel(" $ "));
+                campo.setFont(campo.getFont().deriveFont(java.awt.Font.BOLD, 16f));
+            }
+            datos.add(txtIngresoCierreCaja, "h 40!, growx, wmin 0");
+            datos.add(txtMontoCierreCaja, "h 40!, growx, wmin 0");
+            datos.add(txtEgresosCierreCaja, "h 40!, growx, wmin 0, wrap");
+            datos.add(new JLabel("Si existe un sobrante o faltante, se solicitará el motivo antes de registrar el cierre."),
+                    "span 3, gaptop 10, wrap");
+        } else {
+            lbMontoInicial.setText("Efectivo inicial: *");
+            datos.add(lbMontoInicial, "span 3, wrap");
+            datos.add(txtMontoInicialCaja, "span 3, w 280!, h 40!, wrap");
+        }
+        cuerpo.add(datos, "growx");
+        JButton guardar = cierre ? btnRegistrarCierreCaja : btnRegistrarAperturaCaja;
+        JButton cancelar = cierre ? btnCancelarCierreCaja : btnCancelarAperturaCaja;
+        guardar.setText(cierre ? "Registrar cierre" : "Registrar apertura");
+        EstiloHibrido.botonesPrimarios(guardar);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg", guardar);
+        EstiloHibrido.estilizarAccionOperacion(cancelar, "cancelar_usuario.svg");
+        EstiloHibrido.alturaAcciones(cancelar, guardar);
+        JPanel acciones = EstiloHibrido.filaAcciones();
+        ((java.awt.FlowLayout) acciones.getLayout()).setAlignment(java.awt.FlowLayout.RIGHT);
+        acciones.add(cancelar); acciones.add(guardar);
+        cuerpo.add(acciones, "growx");
+        panel.add(cuerpo, java.awt.BorderLayout.NORTH);
     }
 
     /**
@@ -2805,7 +2857,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             return;
         }
         try {
-            BigDecimal monto = MoneyUtil.parse(txtMontoInicialCaja.getText());
+            BigDecimal monto = leerImporteProveedor(txtMontoInicialCaja.getText());
             if (monto == null || monto.signum() < 0) {
                 throw new IllegalArgumentException("El monto de apertura no puede ser negativo.");
             }
@@ -2814,7 +2866,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
                         ? "No se pudo abrir la caja." : operarCaja.getUltimoError());
             }
             JOptionPane.showMessageDialog(this, "Caja abierta correctamente.");
-            jpAperturaCaja.setVisible(false);
+            volverMenuCaja();
             actualizarForm();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "No se puede abrir caja", JOptionPane.WARNING_MESSAGE);
@@ -2856,6 +2908,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         jpRegistrarCompras.setVisible(false);
         jpAperturaCaja.setVisible(true);
         txtMontoInicialCaja.setText("0,00");
+        javax.swing.SwingUtilities.invokeLater(() -> txtMontoInicialCaja.requestFocusInWindow());
     }//GEN-LAST:event_btnAbrirCajaActionPerformed
 
     private void btnVentasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnVentasActionPerformed
@@ -2973,7 +3026,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             return;
         }
         try {
-            BigDecimal contado = MoneyUtil.parse(txtMontoCierreCaja.getText());
+            BigDecimal contado = leerImporteProveedor(txtMontoCierreCaja.getText());
             if (contado == null || contado.signum() < 0) throw new IllegalArgumentException("El efectivo contado no puede ser negativo.");
             BigDecimal esperado = operarCaja.obtenerEfectivoEsperadoSesionAbierta();
             BigDecimal diferencia = contado.subtract(esperado);
@@ -2992,7 +3045,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             }
             JOptionPane.showMessageDialog(this, "Caja cerrada correctamente.\nEfectivo esperado: $"
                     + MoneyUtil.format(esperado) + "\nEfectivo contado: $" + MoneyUtil.format(contado));
-            jpCierreCaja.setVisible(false); actualizarForm();
+            volverMenuCaja(); actualizarForm();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "No se puede cerrar caja", JOptionPane.WARNING_MESSAGE);
         }
@@ -5012,10 +5065,9 @@ private void generarReporte(Integer idRecibo) {
         jpRegistrarCobros.setVisible(false); jpAperturaCaja.setVisible(false);
         jpRegistrarVentas.setVisible(false); jpRegistrarCompras.setVisible(false); jpCierreCaja.setVisible(true);
         BigDecimal esperado = operarCaja.obtenerEfectivoEsperadoSesionAbierta();
-        txtIngresoCierreCaja.setText(MoneyUtil.formatStandard(esperado));
-        txtEgresosCierreCaja.setText(MoneyUtil.formatStandard(BigDecimal.ZERO));
-        lbEgreso.setText("Diferencia:");
+        txtIngresoCierreCaja.setText(MoneyUtil.format(esperado));
         txtMontoCierreCaja.setText("");
+        actualizarDiferenciaCierre();
         txtIngresoCierreCaja.setEditable(false);
         txtEgresosCierreCaja.setEditable(false);
         txtMontoCierreCaja.requestFocusInWindow();
