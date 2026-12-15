@@ -125,11 +125,19 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     private veterinaria.vista.componentes.SelectorTitularInforme selectorProveedorFactura;
     private final java.util.List<veterinaria.entidad.CompraRecepcion> recepcionesFactura=new java.util.ArrayList<>();
     private final JLabel resumenRecepciones=new JLabel("Sin recepción vinculada");
+    private boolean avisoEntradaCajaProcesado;
     public FormCajaRegistradora() { this(false); }
 
     public FormCajaRegistradora(boolean soloFacturasProveedor) {
         this.soloFacturasProveedor=soloFacturasProveedor;
         initComponents();
+        if (!soloFacturasProveedor) {
+            addHierarchyListener(e -> {
+                if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                    javax.swing.SwingUtilities.invokeLater(this::avisarSesionCajaExistente);
+                }
+            });
+        }
         configurarAccesosCaja();
         configurarVentaCompacta();
         configurarCobrosCuentaCorriente();
@@ -4649,6 +4657,25 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
         String n = java.text.Normalizer.normalize(nombre.trim().toLowerCase(), java.text.Normalizer.Form.NFD)
                 .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
         return n.contains("cuenta corriente") || n.contains("cta cte");
+    }
+
+    private void avisarSesionCajaExistente() {
+        if (avisoEntradaCajaProcesado || !isShowing()) return;
+        avisoEntradaCajaProcesado = true;
+        if (sesion == null || sesion.getUsuario() == null || !sesion.puede("FormCajaRegistradora")) return;
+        try {
+            var abierta = new veterinaria.servicio.CajaSesionService().obtenerSesionAbierta();
+            if (abierta == null) return;
+            String fecha = abierta.getFechaApertura() == null ? ""
+                    : " desde el " + new java.text.SimpleDateFormat("dd/MM/yyyy 'a las' HH:mm").format(abierta.getFechaApertura());
+            JOptionPane.showMessageDialog(this,
+                    "Ya existe una sesión de caja abierta" + fecha + ".\n"
+                    + "Continuarás trabajando en la misma caja. No se abrirá una nueva.",
+                    "Sesión de caja existente", JOptionPane.INFORMATION_MESSAGE);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo consultar el estado de la caja.",
+                    "Caja", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private void actualizarForm() {
