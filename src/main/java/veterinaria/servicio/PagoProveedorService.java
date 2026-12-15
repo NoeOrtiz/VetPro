@@ -54,6 +54,11 @@ public class PagoProveedorService {
             if (sesion.getEstado() != CajaSesion.Estado.ABIERTA)
                 throw new IllegalStateException("La caja se cerró antes de confirmar el pago.");
 
+            if(mp.isAfectaEfectivo()){
+                BigDecimal disponible=EgresoCajaService.efectivo(em,sesion,true);
+                if(monto.compareTo(disponible)>0)throw new IllegalStateException("Efectivo insuficiente en Caja. Disponible: "
+                        +veterinaria.util.MoneyUtil.formatPesos(disponible));
+            }
             BigDecimal nuevoSaldo = deuda.subtract(monto);
             CuentaCorrienteProveedorMovimiento movCC = new CuentaCorrienteProveedorMovimiento();
             movCC.setCuentaCorrienteProveedor(cc); movCC.setFechaMovimiento(LocalDate.now());
