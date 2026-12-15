@@ -184,7 +184,10 @@ public class PanelRolesPermisos extends JPanel {
         tablePermisos.putClientProperty("terminateEditOnFocusLost",Boolean.TRUE);
         veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(tablePermisos,txtBuscar,10,1,2,3);
         paginas.activarBusquedaPorPrefijo();
-        paginas.activarTamanoAdaptable();
+        paginas.preservarRenderizadoresPersonalizados();
+        var altoNombre=EstiloHibrido.envolverColumnaAjustada(tablePermisos,1,txtBuscar);
+        var altoDescripcion=EstiloHibrido.envolverColumnaAjustada(tablePermisos,2,txtBuscar);
+        paginas.activarFilasMultilinea(fila -> Math.max(altoNombre.applyAsInt(fila),altoDescripcion.applyAsInt(fila)));
         tableArea.add(paginas.getControles(),BorderLayout.SOUTH);
         txtBuscar.putClientProperty("JTextField.placeholderText","Buscar permiso");
         txtBuscar.setLayout(new BorderLayout());
