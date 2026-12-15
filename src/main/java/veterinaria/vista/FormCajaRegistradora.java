@@ -3669,6 +3669,63 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         }
     }//GEN-LAST:event_btnRegistrarCobroActionPerformed
 
+    /** Validación anticipada; el DAO vuelve a verificar el efectivo bajo bloqueo al guardar. */
+    private boolean validarPagosFactura(MetodoPagoItem adicional, BigDecimal importeAdicional) {
+        try {
+            BigDecimal total = leerImporteProveedor(txtTotalFacturaCompra.getText());
+            if(total.signum()<=0)throw new IllegalArgumentException("Ingresá primero un total de factura mayor a cero.");
+            BigDecimal pagado = BigDecimal.ZERO, efectivo = BigDecimal.ZERO;
+            var modelo = tablePagosCompra.getModel();
+            for(int i=0;i<=modelo.getRowCount();i++){
+                MetodoPagoItem item;
+                BigDecimal monto;
+                if(i==modelo.getRowCount()){
+                    if(adicional==null)break;
+                    item=adicional;monto=importeAdicional;
+                }else{
+                    if(!(modelo.getValueAt(i,0) instanceof MetodoPagoItem mp))
+                        throw new IllegalArgumentException("Hay un medio de pago inválido.");
+                    item=mp;
+                    Object valor=modelo.getValueAt(i,1);
+                    monto=valor instanceof Number n?new BigDecimal(n.toString()):leerImporteProveedor(String.valueOf(valor));
+                }
+                if(monto==null||monto.signum()<=0)throw new IllegalArgumentException("El importe del pago debe ser mayor a cero.");
+                MetodoPago medio=operandoMetodoPago.buscarPorId(item.getIdMetodoPago());
+                if(medio==null||!medio.isActivo()||esMetodoCuentaCorriente(medio.getNombre()))
+                    throw new IllegalArgumentException("Seleccioná un medio de pago real y activo.");
+                pagado=pagado.add(monto);
+                if(medio.isAfectaEfectivo())efectivo=efectivo.add(monto);
+            }
+            if(pagado.compareTo(total)>0)throw new IllegalArgumentException("Los pagos no pueden superar el total de la factura.");
+            if(pagado.signum()>0){
+                if(!"ABIERTA".equals(operarCaja.estadoCaja()))
+                    throw new IllegalStateException("Abrí la Caja antes de registrar pagos. Podés registrar la factura sin pagos.");
+                if(efectivo.signum()>0){
+                    BigDecimal disponible=new veterinaria.servicio.EgresoCajaService().consultarDisponible().disponible();
+                    if(efectivo.compareTo(disponible)>0)
+                        throw new IllegalArgumentException("Efectivo insuficiente en Caja.\n\nDisponible: "+MoneyUtil.formatPesos(disponible)
+                            +"\nPagos en efectivo: "+MoneyUtil.formatPesos(efectivo)
+                            +"\nImporte excedido: "+MoneyUtil.formatPesos(efectivo.subtract(disponible))
+                            +"\n\nReducí el pago en efectivo o utilizá otro medio de pago.");
+                }
+            }
+            return true;
+        }catch(IllegalArgumentException | IllegalStateException ex){
+            String mensaje=ex.getMessage();
+            if(mensaje==null||ex.getCause()!=null){
+                AppLog.error(FormCajaRegistradora.class,"No se pudieron validar los pagos de factura",ex);
+                mensaje="No se pudieron verificar los pagos. Revisá la conexión y volvé a intentar.";
+            }
+            JOptionPane.showMessageDialog(this,mensaje,"Facturas de proveedores",JOptionPane.WARNING_MESSAGE);
+            return false;
+        }catch(RuntimeException ex){
+            AppLog.error(FormCajaRegistradora.class,"No se pudieron validar los pagos de factura",ex);
+            JOptionPane.showMessageDialog(this,"No se pudieron verificar los pagos. Revisá la conexión y volvé a intentar.",
+                    "Facturas de proveedores",JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+    }
+
     private void btnRegistrarPagoCompraActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrarPagoCompraActionPerformed
 
         MetodoPagoItem mpSeleccionado = (MetodoPagoItem) jcbMetodoDePagoCompra.getSelectedItem();
@@ -3688,6 +3745,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             return;
         }
 
+        if(!validarPagosFactura(mpSeleccionado,monto))return;
         DefaultTableModel modelo = (DefaultTableModel) tablePagosCompra.getModel();
         boolean existe = false;
         for (int i = 0; i < modelo.getRowCount(); i++) {
@@ -3797,22 +3855,23 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             return;
         }
         BigDecimal montoCuentaCorriente = totalFactura.subtract(sumaPagos);
+        if(!validarPagosFactura(null,BigDecimal.ZERO))return;
 
         // Control de duplicidad de factura por proveedor
         try {
             CompraProveedorDAO compraDAOCheck = new CompraProveedorDAO();
             if (compraDAOCheck.existeFacturaProveedor(proveedorSel.getIdProveedor(), numeroFactura)) {
                 JOptionPane.showMessageDialog(this,
-                        "No se puede registrar la compra.\n\n"
+                        "No se puede registrar la factura.\n\n"
                         + "Ya existe una factura con el número '" + numeroFactura + "' cargada para el proveedor seleccionado.",
-                        "Compras",
+                        "Facturas de proveedores",
                         JOptionPane.WARNING_MESSAGE);
                 return;
             }
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this,
                     "No se pudo validar el número de factura. " + ex.getMessage(),
-                    "Compras",
+                    "Facturas de proveedores",
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -3829,12 +3888,14 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             String totalStr = MoneyUtil.formatPesos(totalFactura);
             int confirm = JOptionPane.showOptionDialog(
                     this,
-                    "¿Confirmar registro de compra?\n\n"
-                    + "Proveedor: " + String.valueOf(proveedorSel) + "\\n"
-                    + "Factura: " + numeroFactura + "\\n"
-                    + "Fecha: " + fechaStr + "\\n"
-                    + "Total: " + totalStr,
-                    "Confirmar compra",
+                    "¿Confirmar registro de factura?\n\n"
+                    + "Proveedor: " + String.valueOf(proveedorSel) + "\n"
+                    + "Factura: " + numeroFactura + "\n"
+                    + "Fecha: " + fechaStr + "\n\n"
+                    + "Total: " + totalStr + "\n"
+                    + "Pagado: " + MoneyUtil.formatPesos(sumaPagos) + "\n"
+                    + "Saldo pendiente: " + MoneyUtil.formatPesos(montoCuentaCorriente),
+                    "Confirmar factura",
                     JOptionPane.YES_NO_OPTION,
                     JOptionPane.QUESTION_MESSAGE,
                     null,
@@ -3845,10 +3906,12 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             if (confirm != JOptionPane.YES_OPTION) {
                 return;
             }
-        } catch (Exception ignore) {
-            // Si falla el formateo, no bloqueamos: el registro seguirá con datos ya validados.
+        } catch (Exception ex) {
+            AppLog.error(FormCajaRegistradora.class,"No se pudo preparar la confirmación de factura",ex);
+            return;
         }
 
+        boolean registrada = false;
         try {
             // Cargar entidades base
             Proveedor proveedor = operandoProveedor.buscarProveedorPorId(proveedorSel.getIdProveedor());
@@ -3902,21 +3965,22 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             CuentaCorrienteProveedorMovimientoDAO ccpMovDAO = new CuentaCorrienteProveedorMovimientoDAO();
 
             compraDAO.crearCompraConPagosReales(compra, pagos, montoCuentaCorriente, usuario, ccpDAO, ccpMovDAO);
+            registrada = true;
             actualizarForm();
             if(listadoFacturas!=null)listadoFacturas.cargar();
 
             if (montoCuentaCorriente.signum() > 0 && sumaPagos.signum() > 0) {
-                JOptionPane.showMessageDialog(this, "Compra registrada con pago parcial. Saldo pendiente con el proveedor: $" + MoneyUtil.format(montoCuentaCorriente));
+                JOptionPane.showMessageDialog(this, "Factura registrada con pago parcial. Saldo pendiente con el proveedor: $" + MoneyUtil.format(montoCuentaCorriente));
                 AuditoriaLogger.evento("COMPRA_PROVEEDOR_MIXTA",
                         "proveedorId=" + proveedor.getIdProveedor() + " factura=" + numeroFactura + " total=" + totalFactura + " cc=" + montoCuentaCorriente,
                         usuario);
             } else if (montoCuentaCorriente.signum() > 0) {
-                JOptionPane.showMessageDialog(this, "Compra registrada totalmente adeudada al proveedor. Saldo pendiente: $" + MoneyUtil.format(montoCuentaCorriente));
+                JOptionPane.showMessageDialog(this, "Factura registrada sin pagos. Saldo pendiente: $" + MoneyUtil.format(montoCuentaCorriente));
                 AuditoriaLogger.evento("COMPRA_PROVEEDOR_CC",
                         "proveedorId=" + proveedor.getIdProveedor() + " factura=" + numeroFactura + " total=" + totalFactura,
                         usuario);
             } else {
-                JOptionPane.showMessageDialog(this, "Compra registrada como pagada. No queda saldo pendiente con el proveedor.");
+                JOptionPane.showMessageDialog(this, "Factura registrada como pagada. No queda saldo pendiente con el proveedor.");
                 AuditoriaLogger.evento("COMPRA_PROVEEDOR_EFECTIVO",
                         "proveedorId=" + proveedor.getIdProveedor() + " factura=" + numeroFactura + " total=" + totalFactura,
                         usuario);
@@ -3926,7 +3990,19 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             volverMenuCaja();
 
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "No se pudo registrar la compra. " + ex.getMessage(), "Compras", JOptionPane.ERROR_MESSAGE);
+            AppLog.error(FormCajaRegistradora.class,"Error al registrar o actualizar factura",ex);
+            if(registrada){
+                JOptionPane.showMessageDialog(this,"La factura fue registrada, pero no se pudo actualizar la pantalla. Consultá el listado antes de volver a operar.",
+                        "Facturas de proveedores",JOptionPane.WARNING_MESSAGE);
+                limpiarCompra();
+                volverMenuCaja();
+                return;
+            }
+            boolean validacion=(ex instanceof IllegalArgumentException || ex instanceof IllegalStateException) && ex.getCause()==null;
+            String mensaje=validacion && ex.getMessage()!=null ? ex.getMessage()
+                    : "No se pudo registrar la factura. No se completó la operación. Revisá la conexión y consultá el listado antes de reintentar.";
+            JOptionPane.showMessageDialog(this,mensaje,"Facturas de proveedores",
+                    validacion?JOptionPane.WARNING_MESSAGE:JOptionPane.ERROR_MESSAGE);
             AuditoriaLogger.evento("COMPRA_PROVEEDOR_ERROR", "error=" + ex.getMessage(), usuario);
         }
     }//GEN-LAST:event_btnRegistrarCompraActionPerformed
