@@ -43,14 +43,15 @@ public class PanelMetodosPago extends JPanel {
 
     private int filaMarcada() {
         for (int i = 0; i < model.getRowCount(); i++) {
-            if (Boolean.TRUE.equals(model.getValueAt(i, 0))) return i;
+            if (Boolean.TRUE.equals(model.getValueAt(i, 0)) && table.convertRowIndexToView(i)>=0) return i;
         }
         return -1;
     }
 
     private int filaObjetivo() {
         int marcada = filaMarcada();
-        return marcada >= 0 ? marcada : table.getSelectedRow();
+        int vista = table.getSelectedRow();
+        return marcada >= 0 ? marcada : vista<0 ? -1 : table.convertRowIndexToModel(vista);
     }
 
     private final JButton btnNuevo = new JButton("Agregar");
@@ -77,7 +78,7 @@ public class PanelMetodosPago extends JPanel {
 
         JPanel top = new JPanel(new BorderLayout());
         top.add(titulo, BorderLayout.WEST);
-        top.add(crearPoliticaDescuentoEfectivo(), BorderLayout.EAST);
+        top.add(crearPoliticaDescuentoEfectivo(), BorderLayout.SOUTH);
 
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         acciones.add(btnNuevo);
@@ -86,17 +87,21 @@ public class PanelMetodosPago extends JPanel {
         acciones.add(btnRefrescar);
 
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setWheelScrollingEnabled(false);
         // La tabla ocupa el área central y se adapta al tamaño de la ventana.
         scroll.setPreferredSize(new Dimension(800, 420));
         JPanel contenido = new JPanel(new BorderLayout(0, 8));
-        contenido.add(scroll, BorderLayout.CENTER);
+        JPanel tablaYPie = new JPanel(new BorderLayout(0,5));
+        tablaYPie.add(EstiloHibrido.tablaRedondeada(scroll),BorderLayout.CENTER);
+        contenido.add(tablaYPie, BorderLayout.CENTER);
         contenido.add(acciones, BorderLayout.SOUTH);
         contenido.add(top, BorderLayout.NORTH);
-        add(contenido, BorderLayout.NORTH);
+        add(contenido, BorderLayout.CENTER);
 
         table.setRowHeight(29);
-        table.setFillsViewportHeight(false);
+        table.setFillsViewportHeight(true);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         table.setShowVerticalLines(false);
         table.setIntercellSpacing(new Dimension(8, 2));
@@ -111,7 +116,8 @@ public class PanelMetodosPago extends JPanel {
                     model.setValueAt(Boolean.FALSE, i, 0);
                 }
             }
-            table.setRowSelectionInterval(e.getFirstRow(), e.getFirstRow());
+            int vista=table.convertRowIndexToView(e.getFirstRow());
+            if(vista>=0) table.setRowSelectionInterval(vista,vista);
         });
         javax.swing.table.DefaultTableCellRenderer centrado = new javax.swing.table.DefaultTableCellRenderer();
         centrado.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
@@ -128,6 +134,17 @@ public class PanelMetodosPago extends JPanel {
         // Evitar que las descripciones largas parezcan datos cortados sin explicación.
         table.setToolTipText("Seleccione un método y presione Modificar para configurar porcentajes.");
 
+        javax.swing.JTextField buscar = new javax.swing.JTextField();
+        buscar.putClientProperty("JTextField.placeholderText","Buscar");
+        buscar.setPreferredSize(new java.awt.Dimension(240,34));
+        veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(table,buscar,10,new int[]{2,3,6},new int[]{2,3,6});
+        paginas.activarBusquedaPorPrefijo();
+        paginas.preservarRenderizadoresPersonalizados();
+        paginas.activarTamanoAdaptable();
+        buscar.setLayout(new BorderLayout());
+        buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
+        top.add(buscar,BorderLayout.CENTER);
+        tablaYPie.add(paginas.getControles(),BorderLayout.SOUTH);
         wireEvents();
         refrescarTabla();
         TableLayoutSupport.prepare(this);
@@ -393,14 +410,14 @@ public class PanelMetodosPago extends JPanel {
     }
 
     private void eliminarMetodoPagoSeleccionado() {
-        int row = table.getSelectedRow();
+        int row = filaObjetivo();
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un método de pago.", "Atención",
                     JOptionPane.INFORMATION_MESSAGE);
             return;
         }
 
-        Integer id = (Integer) model.getValueAt(row, 0);
+        Integer id = (Integer) model.getValueAt(row, 1);
 
         int op = JOptionPane.showConfirmDialog(this,
                 "¿Seguro que desea eliminar el método de pago seleccionado?",
