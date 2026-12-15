@@ -57,7 +57,7 @@ public class PanelMetodosPago extends JPanel {
     private final JButton btnNuevo = new JButton("Agregar");
     private final JButton btnEditar = new JButton("Modificar");
     private final JButton btnEliminar = new JButton("Eliminar");
-    private final JButton btnRefrescar = new JButton("Refrescar");
+    private final JButton btnRefrescar = new JButton("Actualizar");
 
     public PanelMetodosPago() {
         setLayout(new BorderLayout(12, 12));
@@ -76,9 +76,10 @@ public class PanelMetodosPago extends JPanel {
         EstiloHibrido.alturaAcciones(btnEliminar);
         table.putClientProperty("FlatLaf.styleClass", "hibridoTabla");
 
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(titulo, BorderLayout.WEST);
-        top.add(crearPoliticaDescuentoEfectivo(), BorderLayout.SOUTH);
+        JPanel top = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0 0 4 0, fillx, wrap 1, gapy 9", "[grow,fill]"));
+        top.setOpaque(false);
+        top.add(titulo, "growx, wrap");
 
         JPanel acciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         acciones.add(btnNuevo);
@@ -106,6 +107,9 @@ public class PanelMetodosPago extends JPanel {
         table.setShowVerticalLines(false);
         table.setIntercellSpacing(new Dimension(8, 2));
         table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        table.setCellSelectionEnabled(false);
+        table.setRowSelectionAllowed(true);
+        table.setColumnSelectionAllowed(false);
         table.setDefaultRenderer(Boolean.class, table.getDefaultRenderer(Boolean.class));
         model.addTableModelListener(e -> {
             if (e.getColumn() != 0 || e.getFirstRow() < 0
@@ -135,16 +139,16 @@ public class PanelMetodosPago extends JPanel {
         table.setToolTipText("Seleccione un método y presione Modificar para configurar porcentajes.");
 
         javax.swing.JTextField buscar = new javax.swing.JTextField();
-        buscar.putClientProperty("JTextField.placeholderText","Buscar");
+        buscar.putClientProperty("JTextField.placeholderText","Buscar método de pago");
         buscar.setPreferredSize(new java.awt.Dimension(240,34));
         veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(table,buscar,10,new int[]{2,3,6},new int[]{2,3,6});
         paginas.activarBusquedaPorPrefijo();
         paginas.preservarRenderizadoresPersonalizados();
         EstiloHibrido.tablaClientes(table,6);
         table.getColumnModel().getColumn(0).setCellRenderer(new veterinaria.vista.table.TableGradientCheckBoxRenderer());
-        for(int c=4;c<=5;c++){
+        for(int c=2;c<=5;c++){
             var renderer=new veterinaria.vista.table.TableGradientCell(0);
-            renderer.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+            renderer.setHorizontalAlignment(c<=3?javax.swing.SwingConstants.LEFT:javax.swing.SwingConstants.CENTER);
             table.getColumnModel().getColumn(c).setCellRenderer(renderer);
         }
         var altoNombre=EstiloHibrido.envolverColumnaAjustada(table,2,buscar);
@@ -152,8 +156,24 @@ public class PanelMetodosPago extends JPanel {
         paginas.activarFilasMultilinea(fila -> Math.max(altoNombre.applyAsInt(fila),altoDescripcion.applyAsInt(fila)));
         buscar.setLayout(new BorderLayout());
         buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
-        top.add(buscar,BorderLayout.CENTER);
+        JPanel filaBusqueda = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, fillx, gapx 10", "[][grow,fill]"));
+        filaBusqueda.setOpaque(false);
+        filaBusqueda.add(new JLabel("Buscar:"));
+        filaBusqueda.add(buscar, "h 34!, growx");
+        top.add(filaBusqueda, "growx, wrap");
+        top.add(crearPoliticaDescuentoEfectivo(), "growx, wrap");
+        paginas.getControles().setOpaque(false);
         tablaYPie.add(paginas.getControles(),BorderLayout.SOUTH);
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                int fila = table.rowAtPoint(e.getPoint()), col = table.columnAtPoint(e.getPoint());
+                if(fila >= 0 && col >= 0 && table.convertColumnIndexToModel(col) != 0) {
+                    model.setValueAt(Boolean.TRUE, table.convertRowIndexToModel(fila), 0);
+                    table.repaint();
+                }
+            }
+        });
         wireEvents();
         refrescarTabla();
         TableLayoutSupport.prepare(this);
@@ -162,13 +182,16 @@ public class PanelMetodosPago extends JPanel {
     private JPanel crearPoliticaDescuentoEfectivo() {
         ConfiguracionService configuracion = new ConfiguracionService();
         String clave = ConfiguracionService.KEY_VENTAS_DESCUENTO_EFECTIVO_PROPORCIONAL;
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel panel = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, fillx, gapx 10", "[grow][][][]"));
+        panel.setOpaque(false);
         JComboBox<String> politica = new JComboBox<>(new String[]{
             "Solo pago íntegro en efectivo", "Proporcional al importe asignado a efectivo"
         });
         politica.setSelectedIndex(configuracion.getBoolean(clave, false) ? 1 : 0);
         JButton guardar = new JButton("Guardar regla");
         EstiloHibrido.botonesPrimarios(guardar);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg",guardar);
         EstiloHibrido.alturaAcciones(guardar);
         guardar.addActionListener(e -> {
             boolean guardado = configuracion.setBoolean(clave, politica.getSelectedIndex() == 1,
@@ -178,9 +201,9 @@ public class PanelMetodosPago extends JPanel {
                     "Descuento en efectivo",
                     guardado ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
         });
-        panel.add(new JLabel("Descuento en efectivo:"));
-        panel.add(politica);
-        panel.add(guardar);
+        panel.add(new JLabel("Descuento en efectivo:"), "cell 1 0");
+        panel.add(politica, "cell 2 0, h 34!");
+        panel.add(guardar, "cell 3 0, h 34!");
         return panel;
     }
 
@@ -207,10 +230,11 @@ public class PanelMetodosPago extends JPanel {
         idCol.setMinWidth(0);
         idCol.setMaxWidth(0);
         idCol.setPreferredWidth(0);
-        table.getColumnModel().getColumn(0).setCellRenderer(table.getDefaultRenderer(Boolean.class));
+        table.getColumnModel().getColumn(0).setCellRenderer(new veterinaria.vista.table.TableGradientCheckBoxRenderer());
         table.getColumnModel().getColumn(0).setCellEditor(table.getDefaultEditor(Boolean.class));
         table.getColumnModel().getColumn(0).setMinWidth(85);
         table.getColumnModel().getColumn(0).setMaxWidth(100);
+        table.repaint();
     }
 
     private void crearMetodoPago() {
