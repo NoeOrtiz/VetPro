@@ -120,7 +120,11 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     private BigDecimal recargoMetodoPagoVenta = BigDecimal.ZERO;
     private Timer relojTimer = null;
 
-    public FormCajaRegistradora() {
+    private final boolean soloFacturasProveedor;
+    public FormCajaRegistradora() { this(false); }
+
+    public FormCajaRegistradora(boolean soloFacturasProveedor) {
+        this.soloFacturasProveedor=soloFacturasProveedor;
         initComponents();
         configurarAccesosCaja();
         configurarVentaCompacta();
@@ -145,6 +149,13 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         jpRegistrarCompras.setVisible(false);
         cargarDatosComboBoxes();
         configurarTarjetasPago();
+        if(soloFacturasProveedor){
+            lbCajaRegistradora.setText("Facturas de proveedores");
+            lbCompras.setText("Registrar factura de proveedor");
+            btnCompras.setText("Nueva factura");
+            btnCompras.setEnabled(btnRegistrarCompra.isEnabled());
+            if(btnCompras.isEnabled()) btnComprasActionPerformed(null);
+        }
         sincronizarVistaCaja();
         this.revalidate();
         this.repaint();
@@ -198,12 +209,15 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         panelAccesosCaja = new javax.swing.JPanel(new java.awt.GridLayout(0, 3, 16, 16));
         panelAccesosCaja.setOpaque(false);
         panelAccesosCaja.setBorder(javax.swing.BorderFactory.createEmptyBorder(22, 22, 22, 22));
-        javax.swing.JButton[] botones = {btnAbrirCaja, btnCerrarCaja, btnVentas,
-                btnCobros, btnRegistrarEgreso, btnPagosProveedores, btnCompras};
-        String[] recursos = {"caja-abrir.svg", "caja-cerrar.svg", "5.svg", "4.svg", "6.svg", "7.svg", "6.svg"};
-        String[] detalles = {"Iniciar operaciones", "Finalizar jornada",
-                "Registrar una venta", "Cuenta Corriente Clientes", "Salida de efectivo",
-                "Gestionar pagos", "Registrar una factura de proveedor"};
+        javax.swing.JButton[] botones = soloFacturasProveedor
+                ? new JButton[]{btnCompras}
+                : new JButton[]{btnAbrirCaja, btnCerrarCaja, btnVentas, btnCobros, btnRegistrarEgreso, btnPagosProveedores};
+        String[] recursos = soloFacturasProveedor?new String[]{"6.svg"}
+                :new String[]{"caja-abrir.svg", "caja-cerrar.svg", "5.svg", "4.svg", "6.svg", "7.svg"};
+        String[] detalles = soloFacturasProveedor?new String[]{"Registrar factura y saldo pendiente"}
+                :new String[]{"Iniciar operaciones", "Finalizar jornada", "Registrar una venta",
+                "Cuenta Corriente Clientes", "Gastos de funcionamiento", "Cancelar deudas de proveedores"};
+        btnRegistrarEgreso.setText("Registrar gastos");
         btnRegistrarEgreso.addActionListener(e -> abrirEgresoCaja());
         for (int i = 0; i < botones.length; i++) {
             javax.swing.JButton boton = botones[i];
@@ -384,7 +398,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             tituloOperacionCaja.setText(jpRegistrarCobros.isVisible() ? "Cobros y pagos de cuenta corriente"
                     : jpAperturaCaja.isVisible() ? "Apertura de Caja"
                     : jpCierreCaja.isVisible() ? "Cierre de Caja"
-                    : jpRegistrarCompras.isVisible() ? "Registro de Compras" : "Registro de Ventas");
+                    : jpRegistrarCompras.isVisible() ? "Registro de factura" : "Registro de Ventas");
         }
         zonaCaja.revalidate();
         zonaCaja.repaint();
@@ -3471,6 +3485,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     }//GEN-LAST:event_btnCancelarCompraActionPerformed
 
     private void btnRegistrarCompraActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrarCompraActionPerformed
+        if(!sesion.puede("FormCajaRegistradora.GUARDAR")) return;
         // Validaciones básicas
         ProveedorItem proveedorSel = (ProveedorItem) jcbProveedorCompra.getSelectedItem();
         if (proveedorSel == null || proveedorSel.getIdProveedor() == 0) {
@@ -3664,6 +3679,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     }//GEN-LAST:event_btnRegistrarCompraActionPerformed
 
     private void btnComprasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnComprasActionPerformed
+        if(!sesion.puede("FormCajaRegistradora.GUARDAR")) return;
 
         String estadoCaja = operarCaja.estadoCaja();
         jpRegistrarCobros.setVisible(false);
