@@ -478,14 +478,14 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
         Integer idMascota = mascotaSeleccionada.getIdMascota();
         estadoHistoria.setText("Cargando registros…");
         cargaHistoria = new javax.swing.SwingWorker<>() {
-            private boolean tieneRegistros;
+            private int cantidadOriginal;
 
             @Override
             protected List<HistoriaEvento> doInBackground() {
                 List<HistoriaEvento> registros = historiaEventoControlador.listarPorMascota(idMascota);
                 if (registros == null) return null;
-                tieneRegistros = !registros.isEmpty();
-                return tieneRegistros
+                cantidadOriginal = registros.size();
+                return cantidadOriginal > 0
                         ? veterinaria.servicio.HistoriaClinicaPreferencias.filtrar(registros)
                         : registros;
             }
@@ -499,11 +499,16 @@ public class FormHistoriaClinica extends javax.swing.JPanel {
                     if (visibles == null) {
                         estadoHistoria.setText("No se pudieron cargar los registros.");
                     } else if (visibles.isEmpty()) {
-                        estadoHistoria.setText(tieneRegistros
-                                ? "La configuración actual no muestra estos registros."
+                        estadoHistoria.setText(cantidadOriginal > 0
+                                ? cantidadOriginal + (cantidadOriginal == 1 ? " evento oculto" : " eventos ocultos")
+                                        + " por Configuración > Historia clínica. Los registros se conservan."
                                 : "Este paciente no tiene registros clínicos.");
                     } else {
-                        estadoHistoria.setText("");
+                        int ocultos = cantidadOriginal - visibles.size();
+                        estadoHistoria.setText(ocultos > 0
+                                ? ocultos + (ocultos == 1 ? " evento oculto" : " eventos ocultos")
+                                        + " por Configuración > Historia clínica."
+                                : "");
                         mostrarEventos(visibles);
                     }
                 } catch (InterruptedException ex) {
