@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 import veterinaria.entidad.Auditoria;
+import veterinaria.util.ui.AuditoriaTextos;
 import veterinaria.entidad.Usuario;
 import veterinaria.reportes.core.ReporteRequest;
 import veterinaria.reportes.core.ReporteTipo;
@@ -50,7 +51,7 @@ public class AuditoriaEventoPdfReporte extends AbstractPdfReporte {
 
         String fecha = "";
         if (a.getFechaHora() != null) {
-            fecha = a.getFechaHora().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            fecha = a.getFechaHora().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
         }
 
         Usuario u = a.getUsuario();
@@ -60,15 +61,15 @@ public class AuditoriaEventoPdfReporte extends AbstractPdfReporte {
         pdf.down(lineH);
 
         pdf.text(PdfStyle.TXT_FONT, fsLabel, x, pdf.getY(), "Usuario:");
-        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), u != null ? safe(u.getNombreUsuario()) : "N/D");
+        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), AuditoriaTextos.usuario(a));
         pdf.down(lineH);
 
         pdf.text(PdfStyle.TXT_FONT, fsLabel, x, pdf.getY(), "Acción:");
-        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), safe(a.getAccion()));
+        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), AuditoriaTextos.accion(a.getAccion()));
         pdf.down(lineH);
 
         pdf.text(PdfStyle.TXT_FONT, fsLabel, x, pdf.getY(), "Entidad:");
-        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), safe(a.getEntidad()));
+        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), AuditoriaTextos.entidad(a.getEntidad()));
         pdf.down(lineH);
 
         pdf.text(PdfStyle.TXT_FONT, fsLabel, x, pdf.getY(), "Entidad ID:");
@@ -76,11 +77,11 @@ public class AuditoriaEventoPdfReporte extends AbstractPdfReporte {
         pdf.down(lineH);
 
         pdf.text(PdfStyle.TXT_FONT, fsLabel, x, pdf.getY(), "Módulo:");
-        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), safe(a.getModulo()));
+        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), AuditoriaTextos.modulo(a.getModulo()));
         pdf.down(lineH);
 
         pdf.text(PdfStyle.TXT_FONT, fsLabel, x, pdf.getY(), "Resultado:");
-        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), safe(a.getResultado()));
+        pdf.text(PdfStyle.TXT_FONT, fsValue, x + 120, pdf.getY(), AuditoriaTextos.resultado(a.getResultado()));
         pdf.down(18f);
 
         pdf.text(PdfStyle.TXT_BOLD_FONT, 11, x, pdf.getY(), "Descripción:");
