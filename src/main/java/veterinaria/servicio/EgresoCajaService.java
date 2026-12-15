@@ -13,12 +13,26 @@ import veterinaria.entidad.*;
 import veterinaria.entidad.util.ProveedorItem;
 import veterinaria.util.MoneyUtil;
 
-/** Gasto directo en efectivo: no crea facturas ni deuda con proveedores. */
+/** Gasto pagado: registra una salida real sin crear facturas ni deuda. */
 public final class EgresoCajaService {
     private final TxRunner tx = new TxRunner();
 
+    public enum Categoria {
+        SERVICIOS("Servicios"), ALQUILERES("Alquileres"), INSUMOS("Insumos"),
+        MANTENIMIENTO("Mantenimiento"), HONORARIOS("Honorarios"),
+        ADMINISTRATIVOS("Gastos administrativos"), OTROS("Otros");
+        private final String etiqueta;
+        Categoria(String etiqueta){this.etiqueta=etiqueta;}
+        @Override public String toString(){return etiqueta;}
+    }
+
     public record Datos(BigDecimal monto, String concepto, Integer proveedorId,
-            String comprobante, LocalDate fecha, String observacion) {
+            String comprobante, LocalDate fecha, String observacion, Categoria categoria,
+            Integer metodoPagoId) {
+        // Compatibilidad con llamadas anteriores: efectivo y categoría Otros.
+        public Datos(BigDecimal monto,String concepto,Integer proveedorId,String comprobante,LocalDate fecha,String observacion){
+            this(monto,concepto,proveedorId,comprobante,fecha,observacion,Categoria.OTROS,null);
+        }
         public Datos {
             if (monto == null || monto.signum() <= 0) throw new IllegalArgumentException("Ingresá un importe mayor a cero.");
             monto = monto.setScale(2, RoundingMode.UNNECESSARY);
@@ -26,12 +40,15 @@ public final class EgresoCajaService {
             comprobante = Objects.toString(comprobante, "").strip();
             observacion = Objects.toString(observacion, "").strip();
             if (concepto.isBlank()) throw new IllegalArgumentException("Ingresá el concepto del gasto.");
-            if (proveedorId == null || proveedorId <= 0) throw new IllegalArgumentException("Seleccioná un proveedor.");
+            if (proveedorId != null && proveedorId <= 0) proveedorId = null;
+            if (categoria == null) throw new IllegalArgumentException("Seleccioná una categoría.");
+            if (metodoPagoId != null && metodoPagoId <= 0) throw new IllegalArgumentException("Medio de pago inválido.");
         }
 
         public String descripcion(String proveedor) {
             StringBuilder texto = new StringBuilder("Gasto / egreso: ").append(concepto)
-                    .append(" | Proveedor: ").append(proveedor).append(" (ID ").append(proveedorId).append(")");
+                    .append(" | Categoría: ").append(categoria);
+            if (proveedorId != null) texto.append(" | Proveedor: ").append(proveedor).append(" (ID ").append(proveedorId).append(")");
             if (!comprobante.isBlank()) texto.append(" | Comprobante: ").append(comprobante);
             if (fecha != null) texto.append(" | Fecha: ").append(fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
             if (!observacion.isBlank()) texto.append(" | Observación: ").append(observacion);
@@ -54,6 +71,16 @@ public final class EgresoCajaService {
                 .getResultList().stream().map(p -> new ProveedorItem(p.getIdProveedor(), nombre(p))).toList());
     }
 
+    public List<MetodoPago> consultarMediosPago(){
+        return tx.runInTx(em -> em.createQuery("SELECT m FROM MetodoPago m WHERE m.activo = true ORDER BY m.nombre",MetodoPago.class)
+                .getResultList().stream().filter(m -> esMedioReal(m)).toList());
+    }
+    private static boolean esMedioReal(MetodoPago medio){
+        return medio != null && medio.isActivo()
+                && veterinaria.util.enums.MetodoPagoTipo.fromEtiqueta(medio.getNombre())
+                        != veterinaria.util.enums.MetodoPagoTipo.CUENTA_CORRIENTE;
+    }
+
     public Long registrar(Datos datos, Usuario usuario, String clave, Long idSesion) {
         Objects.requireNonNull(datos);
         if (usuario == null || usuario.getIdUsuario() == null) throw new IllegalArgumentException("Usuario requerido.");
@@ -62,28 +89,35 @@ public final class EgresoCajaService {
         Long id = tx.runInTx(em -> {
             CajaSesion sesion = em.find(CajaSesion.class, idSesion, LockModeType.PESSIMISTIC_WRITE);
             if (sesion == null) throw new IllegalStateException("La sesión de Caja no existe.");
-            Proveedor proveedor = em.find(Proveedor.class, datos.proveedorId());
-            if (proveedor == null) throw new IllegalStateException("El proveedor no existe.");
-            String descripcion = datos.descripcion(nombre(proveedor));
+            Proveedor proveedor = datos.proveedorId()==null?null:em.find(Proveedor.class, datos.proveedorId());
+            if (datos.proveedorId()!=null && proveedor == null) throw new IllegalStateException("El proveedor no existe.");
+            String descripcion = datos.descripcion(proveedor==null?null:nombre(proveedor));
             CajaMovimiento previo = em.createQuery("SELECT m FROM CajaMovimiento m WHERE m.claveOperacion = :clave", CajaMovimiento.class)
                     .setParameter("clave", clave).setLockMode(LockModeType.PESSIMISTIC_READ).getResultStream().findFirst().orElse(null);
             if (previo != null) {
                 if (previo.getMonto().compareTo(datos.monto()) != 0 || !descripcion.equals(previo.getDescripcion())
-                        || !Objects.equals(previo.getUsuario().getIdUsuario(), usuario.getIdUsuario()))
+                        || !Objects.equals(previo.getUsuario().getIdUsuario(), usuario.getIdUsuario())
+                        || (datos.metodoPagoId()!=null && (previo.getMetodoPago()==null
+                            || !Objects.equals(previo.getMetodoPago().getIdMetodoPago(),datos.metodoPagoId()))))
                     throw new IllegalStateException("La operación ya fue utilizada para otro egreso.");
                 return previo.getIdMovimiento();
             }
             if (sesion.getEstado() != CajaSesion.Estado.ABIERTA) throw new IllegalStateException("La caja se cerró. Volvé al menú y abrí una nueva operación.");
-            if (!"activo".equalsIgnoreCase(Objects.toString(proveedor.getEstado(), "").strip()))
+            if (proveedor!=null && !"activo".equalsIgnoreCase(Objects.toString(proveedor.getEstado(), "").strip()))
                 throw new IllegalStateException("El proveedor está inactivo.");
             Usuario registrado = em.find(Usuario.class, usuario.getIdUsuario());
             if (registrado == null || !registrado.isActivo()) throw new IllegalStateException("El usuario está inactivo.");
-            MetodoPago medio = em.createQuery("SELECT m FROM MetodoPago m WHERE m.activo = true AND m.afectaEfectivo = true AND LOWER(TRIM(m.nombre)) IN ('efectivo', 'pago efectivo') ORDER BY m.idMetodoPago", MetodoPago.class)
+            MetodoPago medio = datos.metodoPagoId()!=null
+                    ? em.find(MetodoPago.class,datos.metodoPagoId(),LockModeType.PESSIMISTIC_READ)
+                    : em.createQuery("SELECT m FROM MetodoPago m WHERE m.activo = true AND m.afectaEfectivo = true AND LOWER(TRIM(m.nombre)) IN ('efectivo', 'pago efectivo') ORDER BY m.idMetodoPago", MetodoPago.class)
                     .setLockMode(LockModeType.PESSIMISTIC_READ).getResultList().stream()
                     .sorted(java.util.Comparator.comparingInt(m -> "efectivo".equalsIgnoreCase(m.getNombre().trim()) ? 0 : 1))
                     .findFirst().orElseThrow(() -> new IllegalStateException("No hay un medio de pago Efectivo habilitado."));
-            BigDecimal disponible = efectivo(em, sesion, true);
-            if (datos.monto().compareTo(disponible) > 0) throw new IllegalStateException("Efectivo insuficiente. Disponible: " + MoneyUtil.formatPesos(disponible));
+            if(!esMedioReal(medio))throw new IllegalArgumentException("Seleccioná un medio de pago real y activo.");
+            if(medio.isAfectaEfectivo()){
+                BigDecimal disponible = efectivo(em, sesion, true);
+                if (datos.monto().compareTo(disponible) > 0) throw new IllegalStateException("Efectivo insuficiente. Disponible: " + MoneyUtil.formatPesos(disponible));
+            }
             CajaMovimiento movimiento = new CajaMovimiento();
             Date ahora = new Date();
             movimiento.setCajaSesion(sesion);
@@ -93,7 +127,7 @@ public final class EgresoCajaService {
             movimiento.setFechaHora(ahora);
             movimiento.setUsuario(registrado);
             movimiento.setMetodoPago(medio);
-            movimiento.setAfectaEfectivo(true);
+            movimiento.setAfectaEfectivo(medio.isAfectaEfectivo());
             movimiento.setDescripcion(descripcion);
             movimiento.setClaveOperacion(clave);
             movimiento.setAnulado(false);
