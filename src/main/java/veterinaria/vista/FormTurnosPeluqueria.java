@@ -213,7 +213,9 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         var seleccionado=veterinaria.vista.componentes.AgendaExtraccionDialog.elegirServicio(this,"Elegir turno de peluquería","Agenda de peluquería","Peluquería",
             agendaServicio::habilitado,dia->agendaServicio.listarDisponibles(dia,id),s->id!=null&&turno.getFecha().equals(s.getFecha())&&turno.getHora().equals(s.getHoraInicio()),horarioServicio,
             dia->dia.equals(LocalDate.now())&&agendaServicio.listarDisponibles(dia,id).isEmpty());
-        if(seleccionado!=null){horarioServicio=seleccionado;actualizarHoraLabel();actualizarEstadoBotonGuardar();}
+        if(seleccionado!=null&&validarTurnoActivoPaciente(seleccionado)){
+            horarioServicio=seleccionado;actualizarHoraLabel();actualizarEstadoBotonGuardar();
+        }
     }
 
     /**
@@ -1684,7 +1686,19 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     }
 
     private boolean validarDatosTurno() {
-        if(!camposObligatoriosCompletos()){JOptionPane.showMessageDialog(this,"Completá paciente, tipo de cita y horario.");return false;}return true;
+        if(!camposObligatoriosCompletos()){JOptionPane.showMessageDialog(this,"Completá paciente, tipo de cita y horario.");return false;}
+        return validarTurnoActivoPaciente(horarioServicio);
+    }
+    private boolean validarTurnoActivoPaciente(AgendaSlot horario){
+        if(mascotaSeleccionada==null||horario==null)return false;
+        try{
+            agendaServicio.validarTurnoActivo(mascotaSeleccionada.getIdMascota(),mascotaSeleccionada.getNombre(),
+                    horario.getFecha(),turno==null?null:turno.getIdTurno());
+            return true;
+        }catch(Exception ex){
+            JOptionPane.showMessageDialog(this,ex.getMessage(),"No se puede reservar el turno",JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
     }
     private boolean persistirTurno(){
         var tipo=(TipoCitaPeluqueria)jcbTipoDeCita.getSelectedItem();
