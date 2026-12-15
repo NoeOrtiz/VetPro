@@ -16,13 +16,40 @@ public class PanelConfigHospitalizacion extends JPanel {
     private final JButton guardar = new JButton("Guardar");
     private final ConfiguracionService config = new ConfiguracionService();
     public PanelConfigHospitalizacion() {
-        setLayout(new MigLayout("insets 20,fillx,wrap 1,gapy 12","[grow,fill]"));
-        JLabel titulo=new JLabel("Capacidad de hospitalización"); EstiloHibrido.tituloPrincipal(titulo); add(titulo);
-        add(new JLabel("Pacientes simultáneos en observación clínica:")); add(capacidad,"w 130!");
-        add(new JLabel("Las cirugías ambulatorias no utilizan estas plazas."));
-        add(internacion);
-        EstiloHibrido.botonesPrimarios(guardar);EstiloHibrido.iconosBoton("guardar_disquete.svg",guardar);EstiloHibrido.alturaAcciones(guardar);
-        add(guardar,"alignx right,w 150!,h 34!"); guardar.addActionListener(e->guardar());
+        setLayout(new BorderLayout(0,12));
+        setBorder(BorderFactory.createEmptyBorder(12,12,12,12));
+        JPanel cuerpo = new JPanel(new MigLayout("insets 0,fillx,wrap 1,gapy 12","[grow,fill]"));
+        cuerpo.setOpaque(false);
+        JLabel titulo = new JLabel("Hospitalización");
+        EstiloHibrido.tituloPrincipal(titulo);
+        cuerpo.add(titulo);
+        cuerpo.add(new JLabel("Configurá la capacidad de atención y las modalidades habilitadas de la clínica."));
+        JPanel observacion = new JPanel(new MigLayout("insets 18,fillx,wrap 2,gapx 20,gapy 10","[grow,fill][pref]"));
+        observacion.putClientProperty("FlatLaf.styleClass","tarjeta");
+        JLabel capacidadTitulo = new JLabel("Capacidad de observación clínica");
+        capacidadTitulo.setFont(capacidadTitulo.getFont().deriveFont(java.awt.Font.BOLD,15f));
+        observacion.add(capacidadTitulo,"span 2,wrap");
+        observacion.add(new JLabel("Cantidad máxima de pacientes simultáneos:"));
+        observacion.add(capacidad,"w 130!,h 34!,wrap");
+        observacion.add(new JLabel("Las cirugías ambulatorias no utilizan estas plazas."),"span 2,wrap");
+        cuerpo.add(observacion,"growx");
+        JPanel modalidades = new JPanel(new MigLayout("insets 18,fillx,wrap 1,gapy 10","[grow,fill]"));
+        modalidades.putClientProperty("FlatLaf.styleClass","tarjeta");
+        JLabel modalidadTitulo = new JLabel("Modalidad de internación");
+        modalidadTitulo.setFont(modalidadTitulo.getFont().deriveFont(java.awt.Font.BOLD,15f));
+        modalidades.add(modalidadTitulo);
+        internacion.setOpaque(false);
+        modalidades.add(internacion,"growx,hmin 28");
+        modalidades.add(new JLabel("Habilitá esta opción únicamente si la clínica ofrece internaciones prolongadas."));
+        cuerpo.add(modalidades,"growx");
+        add(cuerpo,BorderLayout.NORTH);
+        EstiloHibrido.botonesPrimarios(guardar);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg",guardar);
+        EstiloHibrido.alturaAcciones(guardar);
+        JPanel acciones=EstiloHibrido.filaAcciones();
+        acciones.add(guardar);
+        add(acciones,BorderLayout.SOUTH);
+        guardar.addActionListener(e->guardar());
     }
     public final void cargar() {
         ConfiguracionService.invalidateCache();
