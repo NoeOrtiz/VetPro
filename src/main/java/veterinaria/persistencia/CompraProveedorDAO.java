@@ -95,6 +95,49 @@ public class CompraProveedorDAO {
         return managed;
     }
 
+    public List<CompraProveedor> listarFacturas() {
+        try (var em = new EmCierre(getEntityManager())) {
+            return em.valor.createQuery("SELECT DISTINCT c FROM CompraProveedor c JOIN FETCH c.proveedor "
+                    + "LEFT JOIN FETCH c.recepciones r LEFT JOIN FETCH r.orden ORDER BY c.fecha DESC, c.idCompraProveedor DESC",
+                    CompraProveedor.class).getResultList();
+        }
+    }
+    // EntityManager JPA 2.2 no implementa AutoCloseable.
+    private static final class EmCierre implements AutoCloseable {
+        final EntityManager valor;
+        EmCierre(EntityManager valor){this.valor=valor;}
+        @Override public void close(){valor.close();}
+    }
+    public List<CompraProveedor> pendientesPorProveedor(Integer proveedor) {
+        EntityManager em=getEntityManager();
+        try {
+            return em.createQuery("SELECT c FROM CompraProveedor c WHERE c.proveedor.idProveedor=:p "
+                    +"AND c.estado<>:anulada AND c.saldoPendiente>0 ORDER BY c.fecha,c.idCompraProveedor",CompraProveedor.class)
+                    .setParameter("p",proveedor).setParameter("anulada",CompraProveedorEstado.ANULADA).getResultList();
+        } finally {em.close();}
+    }
+    public boolean recepcionFacturada(Long id) {
+        EntityManager em=getEntityManager();
+        try{return !em.createQuery("SELECT c.idCompraProveedor FROM CompraProveedor c JOIN c.recepciones r "
+                    +"WHERE r.idCompraRecepcion=:id AND c.estado<>:anulada",Long.class)
+                .setParameter("id",id).setParameter("anulada",CompraProveedorEstado.ANULADA)
+                .setMaxResults(1).getResultList().isEmpty();}
+        finally{em.close();}
+    }
+    public List<veterinaria.entidad.CompraRecepcion> recepcionesDisponibles(Integer proveedor) {
+        EntityManager em=getEntityManager();
+        try {
+            return em.createQuery("SELECT DISTINCT r FROM CompraRecepcion r JOIN FETCH r.orden o "
+                +"JOIN FETCH o.proveedor LEFT JOIN FETCH r.items it LEFT JOIN FETCH it.producto "
+                +"WHERE o.proveedor.idProveedor=:p AND r.estado=:estado "
+                +"AND NOT EXISTS (SELECT c.idCompraProveedor FROM CompraProveedor c JOIN c.recepciones cr "
+                +"WHERE cr.idCompraRecepcion=r.idCompraRecepcion AND c.estado<>:anulada) "
+                +"ORDER BY r.fecha,r.idCompraRecepcion",veterinaria.entidad.CompraRecepcion.class)
+                .setParameter("p",proveedor).setParameter("estado",veterinaria.entidad.CompraRecepcionEstado.CONFIRMADA)
+                .setParameter("anulada",CompraProveedorEstado.ANULADA).getResultList();
+        } finally {em.close();}
+    }
+
     public boolean existeFacturaProveedor(int idProveedor, String numeroFactura) {
         if (idProveedor <= 0) return false;
         if (numeroFactura == null) return false;
@@ -195,6 +238,25 @@ public class CompraProveedorDAO {
             compraManaged.setUsuario(usuarioManaged);
             compraManaged.setSaldoPendiente(deuda);
             compraManaged.getPagos().clear();
+            if(numeroFactura.length()>64)throw new IllegalArgumentException("El número de factura admite hasta 64 caracteres.");
+            // Bloquear cada recepción y validar su pertenencia y vigencia antes de registrar deuda o pagos.
+            var ids=compra.getRecepciones().stream().map(veterinaria.entidad.CompraRecepcion::getIdCompraRecepcion)
+                    .sorted().toList();
+            for(Long id:ids){
+                var r=em.find(veterinaria.entidad.CompraRecepcion.class,id,javax.persistence.LockModeType.PESSIMISTIC_WRITE);
+                if(r==null||r.getEstado()!=veterinaria.entidad.CompraRecepcionEstado.CONFIRMADA
+                        ||!idProveedor.equals(r.getOrden().getProveedor().getIdProveedor()))
+                    throw new IllegalStateException("La recepción no está confirmada o corresponde a otro proveedor.");
+                if(r.getNumeroFactura()!=null&&!r.getNumeroFactura().isBlank()
+                        &&!numeroFactura.equalsIgnoreCase(r.getNumeroFactura().strip()))
+                    throw new IllegalArgumentException("El número de factura no coincide con el informado en la recepción "+id+".");
+                var existentes=em.createQuery("SELECT c FROM CompraProveedor c JOIN c.recepciones cr "
+                    +"WHERE cr.idCompraRecepcion=:id AND c.estado<>:anulada",CompraProveedor.class)
+                    .setParameter("id",id).setParameter("anulada",CompraProveedorEstado.ANULADA)
+                    .setLockMode(javax.persistence.LockModeType.PESSIMISTIC_WRITE).getResultList();
+                if(!existentes.isEmpty())throw new IllegalStateException("La recepción "+id+" ya está facturada.");
+                compraManaged.getRecepciones().add(r);
+            }
 
             for (CompraProveedorPago pago : pagos) {
                 if (pago == null || pago.getMetodoPago() == null || pago.getMetodoPago().getIdMetodoPago() == null
@@ -233,6 +295,7 @@ public class CompraProveedorDAO {
                 movDAO.registrarDeudaPorCompra(em, compraManaged, deuda, compraManaged.getFecha());
             }
             em.getTransaction().commit();
+            compra.setIdCompraProveedor(compraManaged.getIdCompraProveedor());
         } catch (Exception e) {
             if (em.getTransaction().isActive()) em.getTransaction().rollback();
             throw e;
