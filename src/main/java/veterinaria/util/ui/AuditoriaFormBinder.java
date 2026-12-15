@@ -40,6 +40,12 @@ public class AuditoriaFormBinder {
     private final JComboBox<UsuarioItem> jcbUsuario;
     private final JComboBox<String> jcbAccion;
     private final JComboBox<String> jcbEntidad;
+    private final JComboBox<String> resultado = new JComboBox<>(new String[]{"Todos","Correcto","Error"});
+    private final javax.swing.JLabel cantidad = new javax.swing.JLabel("Consultando eventos…");
+    private final boolean permisoImprimir;
+    private final boolean permisoVer;
+    private final boolean permisoImprimirLista;
+    private record Consulta(List<Auditoria> eventos, veterinaria.persistencia.AuditoriaDAO.OpcionesFiltro opciones) {}
     private final JDateChooser jDateDesde;
     private final JDateChooser jDateHasta;
     private final JButton btnBuscar;
@@ -52,7 +58,7 @@ public class AuditoriaFormBinder {
     private final javax.swing.JTextField buscador;
     private veterinaria.util.PaginacionTablas paginacion;
     private boolean sincronizandoSeleccion;
-    private javax.swing.SwingWorker<List<Auditoria>, Void> consultaActiva;
+    private javax.swing.SwingWorker<Consulta, Void> consultaActiva;
 
     public AuditoriaFormBinder(Component parent,
             JTable tableAuditoria,
@@ -80,6 +86,9 @@ public class AuditoriaFormBinder {
         this.btnImprimir = btnImprimir;
         this.btnImprimirLista = btnImprimirLista;
         this.buscador = buscador;
+        this.permisoImprimir = btnImprimir.isEnabled();
+        this.permisoVer = btnVer.isEnabled();
+        this.permisoImprimirLista = btnImprimirLista.isEnabled();
     }
 
     public void init() {
@@ -129,7 +138,20 @@ public class AuditoriaFormBinder {
         buscar();
     }
 
-    public javax.swing.JPanel getControlesPaginacion() { return paginacion.getControles(); }
+    public javax.swing.JPanel getControlesPaginacion() {
+        javax.swing.JPanel pie = new javax.swing.JPanel(new java.awt.BorderLayout(8,0));
+        pie.setOpaque(false);
+        pie.add(cantidad, java.awt.BorderLayout.WEST);
+        pie.add(paginacion.getControles(), java.awt.BorderLayout.CENTER);
+        return pie;
+    }
+    public javax.swing.JComponent getSelectorAccion() {
+        return SelectorFiltroAuditoria.campo(jcbAccion, "Acción", AuditoriaTextos::accion);
+    }
+    public javax.swing.JComponent getSelectorEntidad() {
+        return SelectorFiltroAuditoria.campo(jcbEntidad, "Entidad", AuditoriaTextos::entidad);
+    }
+    public JComboBox<String> getFiltroResultado() { return resultado; }
     public javax.swing.JButton getBotonLimpiarBusqueda() { return paginacion.getBotonLimpiar(); }
 
     private void configurarTabla() {
@@ -173,23 +195,30 @@ public class AuditoriaFormBinder {
         } catch (Exception e) {
         }
 
-        jcbAccion.removeAllItems();
-        jcbAccion.addItem("Todas");
-        jcbAccion.addItem("LOGIN");
-        jcbAccion.addItem("LOGIN_FAIL");
-        jcbAccion.addItem("LOGOUT");
-        jcbAccion.addItem("CREATE");
-        jcbAccion.addItem("UPDATE");
-        jcbAccion.addItem("DELETE");
-        jcbAccion.addItem("PRINT");
+        actualizarOpciones(new veterinaria.persistencia.AuditoriaDAO.OpcionesFiltro(List.of(),List.of()));
+    }
 
-        jcbEntidad.removeAllItems();
-        jcbEntidad.addItem("Todas");
-        jcbEntidad.addItem("Producto");
-        jcbEntidad.addItem("Proveedor");
-        jcbEntidad.addItem("Visita");
-        jcbEntidad.addItem("Usuario");
-        jcbEntidad.addItem("Caja");
+    private void actualizarOpciones(veterinaria.persistencia.AuditoriaDAO.OpcionesFiltro opciones) {
+        java.util.Set<String> acciones = new java.util.HashSet<>(AuditoriaTextos.accionesConocidas());
+        acciones.addAll(opciones.acciones());
+        java.util.Set<String> entidades = new java.util.HashSet<>(List.of("Auditoria","Cliente","Configuracion",
+                "Consulta","Cuenta corriente","Formulario","Mascota","Producto","Proveedor","Reporte","Rubro","Sesión de caja",
+                "Usuario","Visita","Caja","Hospitalizacion","Turno","Laboratorio","OrdenCompra","Respaldo"));
+        entidades.addAll(opciones.entidades());
+        cargarOpciones(jcbAccion,acciones,AuditoriaTextos::accion);
+        cargarOpciones(jcbEntidad,entidades,AuditoriaTextos::entidad);
+    }
+
+    private void cargarOpciones(JComboBox<String> combo, java.util.Set<String> codigos,
+            java.util.function.Function<String,String> etiqueta) {
+        Object anterior = combo.getSelectedItem();
+        java.text.Collator orden = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("es-AR"));
+        java.util.List<String> lista = codigos.stream().filter(c -> c!=null && !c.isBlank() && !"Todas".equals(c))
+                .sorted(java.util.Comparator.comparing(etiqueta,orden).thenComparing(java.util.Comparator.naturalOrder())).toList();
+        combo.removeAllItems();
+        combo.addItem("Todas");
+        lista.forEach(combo::addItem);
+        if (lista.contains(anterior)) combo.setSelectedItem(anterior);
     }
 
     private void configurarEventos() {
@@ -225,6 +254,12 @@ public class AuditoriaFormBinder {
             entidad = null;
         }
 
+        if (desde != null && hasta != null && desde.after(hasta)
+                && !desde.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().equals(hasta.toInstant().atZone(ZoneId.systemDefault()).toLocalDate())) {
+            JOptionPane.showMessageDialog(parent, "La fecha Desde no puede ser posterior a Hasta.", "Auditoría", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        final String resultadoFiltro = resultado.getSelectedIndex()==1 ? "OK" : resultado.getSelectedIndex()==2 ? "ERROR" : null;
         // Evita consultas a MySQL en el hilo de eventos de Swing.
         if (consultaActiva != null && !consultaActiva.isDone()) consultaActiva.cancel(true);
         final Date fechaDesde = desde, fechaHasta = hasta;
@@ -232,9 +267,14 @@ public class AuditoriaFormBinder {
         final String accionFiltro = accion, entidadFiltro = entidad;
         btnBuscar.setEnabled(false);
         btnLimpiar.setEnabled(false);
-        consultaActiva = new javax.swing.SwingWorker<List<Auditoria>, Void>() {
-            @Override protected List<Auditoria> doInBackground() {
-                return auditoriaService.buscar(fechaDesde, fechaHasta, idUsuario, accionFiltro, entidadFiltro);
+        cantidad.setText("Consultando eventos…");
+        btnVer.setEnabled(false);
+        btnImprimir.setEnabled(false);
+        btnImprimirLista.setEnabled(false);
+        consultaActiva = new javax.swing.SwingWorker<Consulta, Void>() {
+            @Override protected Consulta doInBackground() {
+                return new Consulta(auditoriaService.buscar(fechaDesde, fechaHasta, idUsuario, accionFiltro, entidadFiltro, resultadoFiltro),
+                        auditoriaService.opcionesFiltro());
             }
             @Override protected void done() {
                 if (consultaActiva != this) return;
@@ -242,8 +282,11 @@ public class AuditoriaFormBinder {
                 btnLimpiar.setEnabled(true);
                 if (isCancelled()) return;
                 try {
-                    cargarResultados(get());
+                    Consulta consulta = get();
+                    actualizarOpciones(consulta.opciones());
+                    cargarResultados(consulta.eventos());
                 } catch (Exception ex) {
+                    cantidad.setText("No se pudo actualizar la consulta");
                     JOptionPane.showMessageDialog(parent, "Error al consultar auditoría: " + ex.getMessage(),
                             "Auditoría", JOptionPane.ERROR_MESSAGE);
                 }
@@ -261,7 +304,7 @@ public class AuditoriaFormBinder {
         DefaultTableModel model = (DefaultTableModel) tableAuditoria.getModel();
         model.setRowCount(0);
 
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
         for (Auditoria a : cache) {
             String fecha = "";
@@ -269,21 +312,22 @@ public class AuditoriaFormBinder {
 
                 fecha = a.getFechaHora().format(fmt);
             }
-            String user = (a.getUsuario() != null ? a.getUsuario().getNombreUsuario() : "Usuario No Registrado");
+            String user = AuditoriaTextos.usuario(a);
 
             model.addRow(new Object[]{
                 Boolean.FALSE,
                 fecha,
                 user,
-                a.getAccion(),
-                a.getEntidad(),
-                a.getModulo(),
+                AuditoriaTextos.accion(a.getAccion()),
+                AuditoriaTextos.entidad(a.getEntidad()),
+                AuditoriaTextos.modulo(a.getModulo()),
                 a.getDescripcion(),
-                a.getResultado()
+                AuditoriaTextos.resultado(a.getResultado())
             });
         }
 
         paginacion.actualizar();
+        cantidad.setText(cache.size() + (cache.size()==1 ? " evento encontrado" : " eventos encontrados"));
         actualizarBotones();
     }
 
@@ -306,6 +350,7 @@ public class AuditoriaFormBinder {
             jcbEntidad.setSelectedIndex(0);
         }
 
+        resultado.setSelectedIndex(0);
         buscador.setText("");
         veterinaria.util.GestorSeleccionTabla.limpiar(tableAuditoria);
         btnVer.setEnabled(false);
@@ -323,8 +368,10 @@ public class AuditoriaFormBinder {
 
     private void actualizarBotones() {
         boolean seleccionado = getSeleccionado() != null;
-        btnVer.setEnabled(seleccionado);
-        btnImprimir.setEnabled(seleccionado);
+        boolean disponible = consultaActiva == null || consultaActiva.isDone();
+        btnVer.setEnabled(disponible && permisoVer && seleccionado);
+        btnImprimir.setEnabled(disponible && permisoImprimir && seleccionado);
+        btnImprimirLista.setEnabled(disponible && permisoImprimirLista && !cache.isEmpty());
     }
 
     private Auditoria getSeleccionado() {
@@ -415,14 +462,15 @@ public class AuditoriaFormBinder {
 
         String acc = (String) jcbAccion.getSelectedItem();
         if (acc != null && !"Todas".equalsIgnoreCase(acc)) {
-            parts.add("Acción=" + acc);
+            parts.add("Acción=" + AuditoriaTextos.accion(acc));
         }
 
         String ent = (String) jcbEntidad.getSelectedItem();
         if (ent != null && !"Todas".equalsIgnoreCase(ent)) {
-            parts.add("Entidad=" + ent);
+            parts.add("Entidad=" + AuditoriaTextos.entidad(ent));
         }
 
+        if (resultado.getSelectedIndex() > 0) parts.add("Resultado=" + resultado.getSelectedItem());
         return String.join(" | ", parts);
     }
 }
