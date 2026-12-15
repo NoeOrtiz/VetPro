@@ -34,11 +34,12 @@ public class FormBackUp extends JPanel implements ConfiguracionEditable {
         try{base=BackupUtil.getBaseActual();}catch(Exception e){base="No disponible";}
         datos.add(valor(base),"wrap");
         datos.add(new JLabel("Carpeta sugerida:"));datos.add(valor(BackupUtil.resolverCarpeta().toString()),"growx,wrap");
-        datos.add(new JLabel("Recordatorio:"));datos.add(valor("Cada 30 días"),"wrap");cuerpo.add(datos);
-        JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 8","[grow][] []"));acciones.setOpaque(false);
-        acciones.add(new JPanel(),"growx");acciones.add(btnGenerar,"h 34!");acciones.add(btnRestaurar,"h 34!");
+        datos.add(new JLabel("Recordatorio:"));datos.add(valor("Cada 30 días"),"wrap");
+        JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 10","[250!][250!][grow]"));acciones.setOpaque(false);
+        acciones.add(btnGenerar,"growx,h 34!");acciones.add(btnRestaurar,"growx,h 34!");
         EstiloHibrido.botonesPrimarios(btnGenerar);EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGenerar);
-        EstiloHibrido.botonesSecundarios(btnRestaurar);EstiloHibrido.alturaAcciones(btnGenerar,btnRestaurar);cuerpo.add(acciones);
+        EstiloHibrido.botonesSecundarios(btnRestaurar);EstiloHibrido.alturaAcciones(btnGenerar,btnRestaurar);
+        cuerpo.add(acciones);cuerpo.add(datos);
         JPanel detalle=tarjeta("Resultado de la operación");
         detalle.add(estado,"span 2,wrap");
         resultado.setEditable(false);resultado.setFocusable(false);resultado.setLineWrap(true);resultado.setWrapStyleWord(true);resultado.setOpaque(false);resultado.setFont(UIManager.getFont("Label.font"));resultado.setBorder(null);
