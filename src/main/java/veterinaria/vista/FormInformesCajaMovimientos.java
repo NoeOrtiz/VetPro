@@ -51,7 +51,6 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
     private veterinaria.util.PaginacionTablas paginacionMovimientos;
     private final javax.swing.JTextField busquedaPaginador = new javax.swing.JTextField();
     private boolean ajustandoSeleccionMovimientos;
-    private boolean ajusteAlturasPendiente;
     private final javax.swing.JComboBox<String> filtroMedio = new javax.swing.JComboBox<>(new String[]{"Todos"});
     private final javax.swing.JComboBox<String> filtroAlcance = new javax.swing.JComboBox<>(
             new String[]{"Todos", "Afecta efectivo", "No afecta efectivo"});
@@ -72,16 +71,17 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         btnBuscarMovimientos.setText("Buscar");
         lbInformeDeCreditosyDebitos.setText("Movimientos y cobros");
 
-        // Distribución adaptable: evita que los botones se recorten y elimina
-        // el desplazamiento horizontal cuando la ventana es angosta.
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            tableCajaMovimientos.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
-            tableCajaMovimientos.setFillsViewportHeight(true);
-            if (tableCajaMovimientos.getParent() instanceof javax.swing.JViewport) {
-                javax.swing.JScrollPane panel = (javax.swing.JScrollPane) tableCajaMovimientos.getParent().getParent();
-                panel.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-            }
-        });
+        // El paginador, no el desplazamiento, determina las filas visibles.
+        scroll1.setVerticalScrollBarPolicy(javax.swing.JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll1.setHorizontalScrollBarPolicy(javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll1.setWheelScrollingEnabled(false);
+        tableCajaMovimientos.setPreferredSize(null);
+        tableCajaMovimientos.setMinimumSize(null);
+        tableCajaMovimientos.setFillsViewportHeight(true);
+        if(tableCajaMovimientos instanceof veterinaria.vista.table.AutoTable auto){
+            auto.setAjustarAnchoAutomaticamente(false);
+            auto.setAjustarAlturaAutomaticamente(false);
+        }
 
         organizarPantalla();
         inicializarComboTipos();
@@ -89,11 +89,11 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         paginacionMovimientos = new veterinaria.util.PaginacionTablas(
                 tableCajaMovimientos, busquedaPaginador, 15, 2, 3, 4, 5, 6, 7, 8);
         jpListaOperaciones.add(paginacionMovimientos.getControles(), java.awt.BorderLayout.SOUTH);
-        // Caja mantiene el límite acordado de 15 movimientos por página.
-        // La altura variable de Descripción no debe alterar la cantidad de páginas.
+        // Hasta 15 movimientos; los textos largos cuentan por su altura real.
         paginacionMovimientos.preservarRenderizadoresPersonalizados();
+        paginacionMovimientos.activarFilasMultilinea(this::alturaMovimientoModelo);
         // Limpiar la selección solo al navegar entre páginas de este informe.
-        // El modelo mantiene los 15 registros por página y el degradado intactos.
+        // El modelo conserva todos los registros y el degradado intacto.
         for (java.awt.Component componente : paginacionMovimientos.getControles().getComponents()) {
             if (componente instanceof javax.swing.JButton) {
                 javax.swing.JButton boton = (javax.swing.JButton) componente;
@@ -106,15 +106,6 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
                 }
             }
         }
-        // Solo esta tabla recalcula sus filas al paginar o cambiar anchos.
-        tableCajaMovimientos.getRowSorter().addRowSorterListener(e -> programarAjusteAlturas());
-        tableCajaMovimientos.getColumnModel().addColumnModelListener(new javax.swing.event.TableColumnModelListener() {
-            @Override public void columnMarginChanged(javax.swing.event.ChangeEvent e) { programarAjusteAlturas(); }
-            @Override public void columnAdded(javax.swing.event.TableColumnModelEvent e) { programarAjusteAlturas(); }
-            @Override public void columnRemoved(javax.swing.event.TableColumnModelEvent e) { programarAjusteAlturas(); }
-            @Override public void columnMoved(javax.swing.event.TableColumnModelEvent e) { programarAjusteAlturas(); }
-            @Override public void columnSelectionChanged(javax.swing.event.ListSelectionEvent e) { }
-        });
         initListeners();
 
         // defaults: hoy
@@ -370,7 +361,7 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         tableCajaMovimientos.getTableHeader().setReorderingAllowed(false);
         // El informe debe adaptarse al ancho disponible. La descripción ocupa
         // el espacio restante y se envuelve en varias líneas cuando es extensa.
-        tableCajaMovimientos.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        tableCajaMovimientos.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         // El ID sigue en el modelo para selección interna, pero no se muestra al usuario.
         tableCajaMovimientos.removeColumn(tableCajaMovimientos.getColumnModel().getColumn(0));
         tableCajaMovimientos.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
@@ -461,24 +452,22 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
         }
     }
 
-    /** Ajusta únicamente las filas visibles; no altera el paginador compartido. */
-    private void programarAjusteAlturas() {
-        if (ajusteAlturasPendiente) return;
-        ajusteAlturasPendiente = true;
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            ajusteAlturasPendiente = false;
-            for (int fila = 0; fila < tableCajaMovimientos.getRowCount(); fila++) {
-                int alto = 25;
-                for (int columna = 1; columna < tableCajaMovimientos.getColumnCount(); columna++) {
-                    java.awt.Component comp = tableCajaMovimientos.prepareRenderer(
-                            tableCajaMovimientos.getCellRenderer(fila, columna), fila, columna);
-                    alto = Math.max(alto, comp.getPreferredSize().height + tableCajaMovimientos.getRowMargin());
-                }
-                if (tableCajaMovimientos.getRowHeight(fila) != alto) {
-                    tableCajaMovimientos.setRowHeight(fila, alto);
-                }
-            }
-        });
+    /** Mide también las filas fuera de la página actual, con el mismo renderer de texto. */
+    private int alturaMovimientoModelo(int filaModelo) {
+        int alto=tableCajaMovimientos.getRowHeight();
+        javax.swing.JTextArea medida=new javax.swing.JTextArea();
+        medida.setFont(tableCajaMovimientos.getFont());
+        medida.setLineWrap(true);
+        medida.setWrapStyleWord(true);
+        medida.setBorder(javax.swing.BorderFactory.createEmptyBorder(6,6,6,6));
+        for(int columna=1;columna<tableCajaMovimientos.getColumnCount();columna++){
+            var c=tableCajaMovimientos.getColumnModel().getColumn(columna);
+            Object valor=tableCajaMovimientos.getModel().getValueAt(filaModelo,c.getModelIndex());
+            medida.setText(java.util.Objects.toString(valor,""));
+            medida.setSize(Math.max(1,c.getWidth()),Short.MAX_VALUE);
+            alto=Math.max(alto,medida.getPreferredSize().height+tableCajaMovimientos.getRowMargin());
+        }
+        return alto;
     }
 
     private void limpiarTabla() {
@@ -730,13 +719,8 @@ public class FormInformesCajaMovimientos extends javax.swing.JPanel {
 
         setTotales(totalCreditos, totalDebitos);
         if (paginacionMovimientos != null) paginacionMovimientos.actualizar();
-        // El renderer multilínea ajusta la altura según el ancho real disponible.
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            configurarColumnasInforme();
-            programarAjusteAlturas();
-            tableCajaMovimientos.revalidate();
-            tableCajaMovimientos.repaint();
-        });
+        tableCajaMovimientos.revalidate();
+        tableCajaMovimientos.repaint();
     }
 
     /**
