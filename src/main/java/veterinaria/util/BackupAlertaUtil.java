@@ -3,53 +3,38 @@ package veterinaria.util;
 import java.util.prefs.Preferences;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import javax.swing.JOptionPane;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
 public class BackupAlertaUtil {
-
     private static final Preferences prefs = Preferences.userNodeForPackage(BackupAlertaUtil.class);
     private static final String PREF_ULTIMO_BACKUP = "ultimo_backup_fecha";
-    private static final long DIAS_LIMITE = 30; // Cada cuántos días se sugiere el backup
+    private static final long DIAS_LIMITE = 30;
 
-    // Método que se ejecuta al iniciar sesión o abrir el panel principal
-    public static void verificarEstadoBackup() {
-        String fechaUltimaStr = prefs.get(PREF_ULTIMO_BACKUP, null);
+    /** Compatibilidad con los llamados anteriores: el aviso se consulta desde la campana. */
+    public static void verificarEstadoBackup() { mensajePendiente(); }
 
-        if (fechaUltimaStr == null) {
-            // Si nunca se hizo un backup, guardamos la fecha de hoy como referencia inicial
-            registrarNuevoBackup();
-            return;
-        }
-
-        LocalDate ultimaFecha = LocalDate.parse(fechaUltimaStr);
-        LocalDate hoy = LocalDate.now();
-
-        // Calcular cuántos días pasaron
-        long diasTranscurridos = ChronoUnit.DAYS.between(ultimaFecha, hoy);
-        long diasRestantes = DIAS_LIMITE - diasTranscurridos;
-
-        if (diasRestantes <= 0) {
-
-            JOptionPane.showMessageDialog(
-                    null,
-                    "⚠️ Han transcurrido más de " + DIAS_LIMITE + " días desde la última copia de seguridad.\n\n"
-                    + "Para preservar la información almacenada en VetPRO,\n"
-                    + "se recomienda generar un nuevo respaldo de la base de datos.",
-                    "Recordatorio de Copia de Seguridad",
-                    JOptionPane.WARNING_MESSAGE);
-
-        } else if (diasRestantes <= 5) {
-
-            JOptionPane.showMessageDialog(
-                    null,
-                    "ℹ️ Restan " + diasRestantes + " día(s) para alcanzar el plazo recomendado de "
-                    + DIAS_LIMITE + " días.\n\n"
-                    + "Se recomienda generar una nueva copia de seguridad de la base de datos.",
-                    "Próximo Respaldo",
-                    JOptionPane.INFORMATION_MESSAGE);
+    /** Devuelve el aviso vigente, o null si el respaldo está al día. */
+    public static String mensajePendiente() {
+        String fecha = prefs.get(PREF_ULTIMO_BACKUP, null);
+        if (fecha == null || fecha.isBlank()) return "Todavía no se registró una copia de seguridad.";
+        try {
+            LocalDate ultima = LocalDate.parse(fecha);
+            long dias = ChronoUnit.DAYS.between(ultima, LocalDate.now());
+            if (dias >= DIAS_LIMITE) {
+                return "Hace " + dias + " días que no se genera un respaldo ("
+                        + ultima.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ").";
+            }
+            if (dias >= DIAS_LIMITE - 5) {
+                return "Restan " + (DIAS_LIMITE - dias) + " días para el próximo respaldo.";
+            }
+            return null;
+        } catch (DateTimeParseException ex) {
+            return "No se pudo determinar la fecha del último respaldo.";
         }
     }
-// Este método debes llamarlo *justo después* de que el backup se genere con éxito
+
+    /** Registrar únicamente después de que la copia se genere correctamente. */
     public static void registrarNuevoBackup() {
         prefs.put(PREF_ULTIMO_BACKUP, LocalDate.now().toString());
     }
