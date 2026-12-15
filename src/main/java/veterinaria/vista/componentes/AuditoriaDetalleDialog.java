@@ -65,7 +65,7 @@ public class AuditoriaDetalleDialog extends JDialog {
                 cambios.add(texto("Los datos anteriores y posteriores guardados son iguales. No se registró el valor modificado.", 530),
                         "span 2, growx, wrap");
             } else if (presente(a.getDatosAntes()) && presente(a.getDatosDespues())) {
-                JPanel comparacion = comparar(antes, despues);
+                JPanel comparacion = comparar(antes, despues, "Hospitalizacion".equalsIgnoreCase(a.getEntidad()) || "Hospitalizacion".equalsIgnoreCase(a.getModulo()));
                 if (comparacion != null) {
                     cambios.add(comparacion, "span 2, growx, wrap");
                 } else {
@@ -141,7 +141,44 @@ public class AuditoriaDetalleDialog extends JDialog {
         return valor;
     }
 
-    private static JPanel comparar(String antes, String despues) {
+    private static String etiquetaCampo(String clave) {
+        return switch (clave) {
+            case "Profesional ID" -> "Profesional";
+            case "Veterinario previsto ID" -> "Veterinario previsto";
+            case "Veterinario ingreso ID" -> "Veterinario de ingreso";
+            case "Veterinario alta ID" -> "Veterinario del alta";
+            case "Usuario ingreso ID" -> "Usuario de ingreso";
+            case "Usuario alta ID" -> "Usuario del alta";
+            case "Usuario cancelación ID" -> "Usuario de cancelación";
+            default -> clave;
+        };
+    }
+
+    private static String nombreUsuario(String clave, String valor, java.util.Map<String, String> nombres) {
+        if (valor == null || etiquetaCampo(clave).equals(clave) || !valor.matches("[0-9]+"))
+            return valorVisible(valor);
+        return nombres.computeIfAbsent(valor, id -> {
+            try {
+                veterinaria.entidad.Usuario usuario = new veterinaria.persistencia.UsuarioDAO()
+                        .obtenerPorId(Integer.parseInt(id));
+                if (usuario != null) {
+                    veterinaria.entidad.Persona persona = usuario.getPersona();
+                    if (persona != null) {
+                        String nombre = ((persona.getNombre() == null ? "" : persona.getNombre()) + " "
+                                + (persona.getApellido() == null ? "" : persona.getApellido())).strip();
+                        if (!nombre.isBlank()) return nombre;
+                    }
+                    if (usuario.getNombreUsuario() != null && !usuario.getNombreUsuario().isBlank())
+                        return usuario.getNombreUsuario();
+                }
+            } catch (RuntimeException ex) {
+                // El evento debe seguir disponible aunque falle la consulta del usuario.
+            }
+            return "Usuario no disponible (ID " + id + ")";
+        });
+    }
+
+    private static JPanel comparar(String antes, String despues, boolean hospitalizacion) {
         java.util.Map<String, String> previo = campos(antes);
         java.util.Map<String, String> posterior = campos(despues);
         if (previo == null || posterior == null) return null;
@@ -157,12 +194,13 @@ public class AuditoriaDetalleDialog extends JDialog {
         }
         java.util.List<String> orden = new java.util.ArrayList<>(claves);
         orden.sort(java.util.Comparator.comparing(k -> java.util.Objects.equals(previo.get(k), posterior.get(k))));
+        java.util.Map<String, String> nombres = new java.util.HashMap<>();
         for (String clave : orden) {
             boolean cambio = !java.util.Objects.equals(previo.get(clave), posterior.get(clave));
             panel.add(new JSeparator(), "span 3, growx, wrap");
-            panel.add(texto(clave, 150), "aligny top");
-            panel.add(texto(valorVisible(previo.get(clave)), 280), "aligny top");
-            JTextArea nuevo = texto(valorVisible(posterior.get(clave)), 280);
+            panel.add(texto(hospitalizacion ? etiquetaCampo(clave) : clave, 150), "aligny top");
+            panel.add(texto(hospitalizacion ? nombreUsuario(clave, previo.get(clave), nombres) : valorVisible(previo.get(clave)), 280), "aligny top");
+            JTextArea nuevo = texto(hospitalizacion ? nombreUsuario(clave, posterior.get(clave), nombres) : valorVisible(posterior.get(clave)), 280);
             if (cambio) nuevo.setFont(nuevo.getFont().deriveFont(Font.BOLD));
             panel.add(nuevo, "aligny top");
         }
