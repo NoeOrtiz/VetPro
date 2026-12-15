@@ -39,22 +39,11 @@ public class CobroService {
         String claveBase = normalizarClaveOperacion(claveOperacion);
 
         return tx.runInTx(em -> {
+            CajaSesion sesion = CajaSesionService.bloquearAbierta(em,"Debe abrir la caja antes de registrar un cobro.");
             CuentaCorriente cuentaBloqueada = idCuentaCorriente == null ? null
                     : em.find(CuentaCorriente.class, idCuentaCorriente, LockModeType.PESSIMISTIC_WRITE);
             Recibo recibo = em.find(Recibo.class, idRecibo, LockModeType.PESSIMISTIC_WRITE);
             if (recibo == null) throw new IllegalStateException("El recibo no existe.");
-
-            CajaSesion sesion = em.createQuery(
-                    "SELECT s FROM CajaSesion s WHERE s.estado = :estado ORDER BY s.fechaApertura DESC",
-                    CajaSesion.class)
-                    .setParameter("estado", CajaSesion.Estado.ABIERTA)
-                    .setMaxResults(1)
-                    .getResultStream().findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Debe abrir la caja antes de registrar un cobro."));
-            em.lock(sesion, LockModeType.PESSIMISTIC_WRITE);
-            if (sesion.getEstado() != CajaSesion.Estado.ABIERTA) {
-                throw new IllegalStateException("La caja se cerró antes de confirmar el cobro.");
-            }
 
             // Un mismo recibo puede recibir varios pagos parciales en fechas distintas.
             // La proteccion contra doble clic/reintento se hace por claveOperacion,
@@ -163,6 +152,8 @@ public class CobroService {
                 em.merge(cc);
             }
 
+            AuditoriaService.registrarOperacion(em,usuarioManaged,"COBRO_RECIBO","Recibo",idRecibo,"CAJA",
+                    "Cobro de recibo N.º "+idRecibo+" | Importe: "+totalPagado,null,null);
             return true;
         });
     }
@@ -177,6 +168,7 @@ public class CobroService {
         String clave = normalizarClaveOperacion(claveOperacion);
 
         Object[] resultado = tx.runInTx(em -> {
+            CajaSesion sesion = CajaSesionService.bloquearAbierta(em,"Debe abrir la caja antes de registrar un cobro.");
             CuentaCorriente cc = em.find(CuentaCorriente.class, idCuentaCorriente, LockModeType.PESSIMISTIC_WRITE);
             if (!MoraCuentaCorrienteService.admiteCobro(cc)) {
                 throw new IllegalStateException("La cuenta corriente no está disponible.");
@@ -186,9 +178,6 @@ public class CobroService {
                         .setParameter("clave", clave).getSingleResult();
                 if (repetida != null && repetida > 0L) throw new IllegalStateException("Esta operación de cobro ya fue registrada.");
             }
-            CajaSesion sesion = em.createQuery("SELECT s FROM CajaSesion s WHERE s.estado = :estado ORDER BY s.fechaApertura DESC", CajaSesion.class)
-                    .setParameter("estado", CajaSesion.Estado.ABIERTA).setMaxResults(1).getResultStream().findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Debe abrir la caja antes de registrar un cobro."));
             Usuario u = em.find(Usuario.class, usuario.getIdUsuario());
             if (u == null || !u.isActivo()) throw new IllegalStateException("El usuario no está activo.");
             MetodoPago metodo = em.find(MetodoPago.class, idMetodoPago);
@@ -214,6 +203,9 @@ public class CobroService {
 
             cc.setSaldoActual(saldo.add(monto)); cc.setUltimaEdicion(LocalDate.now()); em.merge(cc);
             Integer idMovimiento = movCC.getIdMovimiento();
+            AuditoriaService.registrarOperacion(em,u,"CUENTA_CORRIENTE_COBRO","CuentaCorriente",idCuentaCorriente.longValue(),"CAJA",
+                    "Cobro de cuenta corriente | Importe: "+monto+" | Medio: "+metodo.getNombre(),
+                    saldo.toPlainString(),saldo.add(monto).toPlainString());
             return new Object[]{idMovimiento, metodo.getNombre()};
         });
 
