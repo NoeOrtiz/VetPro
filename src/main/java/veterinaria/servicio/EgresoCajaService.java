@@ -138,6 +138,9 @@ public final class EgresoCajaService {
             movimiento.setEliminado(false);
             em.persist(movimiento);
             em.flush();
+            AuditoriaService.registrarOperacion(em,registrado,"EGRESO_CAJA","CajaMovimiento",movimiento.getIdMovimiento(),"CAJA",
+                    "Registro de gasto / egreso | Importe: "+datos.monto()+" | Medio: "+medio.getNombre(),
+                    null,descripcion);
             nuevo[0] = true;
             return movimiento.getIdMovimiento();
         });
