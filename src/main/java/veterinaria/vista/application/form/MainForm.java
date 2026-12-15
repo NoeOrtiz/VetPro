@@ -249,6 +249,11 @@ public class MainForm extends JLayeredPane {
             case 3:
                 showFormConPermiso(new FormRecibirPedido());
                 break;
+            case 4:
+                if(sesion!=null && sesion.puede("FormProveedores") && sesion.puede("FormCajaRegistradora"))
+                    showFormConPermiso(new FormCajaRegistradora(true));
+                else action.cancel();
+                break;
             default:
                 action.cancel();
                 break;
