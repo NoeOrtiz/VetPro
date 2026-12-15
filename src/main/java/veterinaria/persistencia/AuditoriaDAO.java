@@ -73,6 +73,13 @@ public class AuditoriaDAO {
     }
 
     public List<Auditoria> buscar(LocalDateTime desde, LocalDateTime hasta, Integer usuarioId, String accion, String entidad, String resultado) {
+        return buscarCodigos(desde,hasta,usuarioId,
+                accion==null || accion.isBlank() ? List.of() : List.of(accion.trim()),
+                entidad==null || entidad.isBlank() ? List.of() : List.of(entidad.trim()),resultado);
+    }
+
+    public List<Auditoria> buscarCodigos(LocalDateTime desde, LocalDateTime hasta, Integer usuarioId,
+            List<String> acciones, List<String> entidades, String resultado) {
         EntityManager em = getEntityManager();
         try {
             CriteriaBuilder cb = em.getCriteriaBuilder();
@@ -94,12 +101,8 @@ public class AuditoriaDAO {
             if (usuarioId != null) {
                 preds.add(cb.equal(usuarioJoin.get("idUsuario"), usuarioId));
             }
-            if (accion != null && !accion.trim().isEmpty()) {
-                preds.add(cb.equal(root.get("accion"), accion.trim()));
-            }
-            if (entidad != null && !entidad.trim().isEmpty()) {
-                preds.add(cb.equal(root.get("entidad"), entidad.trim()));
-            }
+            if (!acciones.isEmpty()) preds.add(root.get("accion").in(acciones));
+            if (!entidades.isEmpty()) preds.add(root.get("entidad").in(entidades));
 
             if (resultado != null && !resultado.isBlank()) {
                 preds.add(cb.equal(root.get("resultado"), resultado));
