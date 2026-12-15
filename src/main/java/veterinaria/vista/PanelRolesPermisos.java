@@ -27,39 +27,6 @@ import veterinaria.util.PermisoUI;
 
 public class PanelRolesPermisos extends JPanel {
 
-    /**
-     * FlatLaf atenúa demasiado el texto de botones deshabilitados en algunos
-     * temas. Conservamos setEnabled(false) y su lógica, pero dibujamos un
-     * rótulo contrastante utilizando el color vigente de las etiquetas.
-     */
-    private static final class BotonTextoLegible extends JButton {
-        BotonTextoLegible(String texto) {
-            super(texto);
-        }
-
-        @Override
-        protected void paintComponent(java.awt.Graphics g) {
-            super.paintComponent(g);
-            if (isEnabled() || getText() == null || getText().isEmpty()) {
-                return;
-            }
-            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
-                        java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                java.awt.Color color = javax.swing.UIManager.getColor("Label.foreground");
-                g2.setColor(color != null ? color : getForeground());
-                g2.setFont(getFont());
-                java.awt.FontMetrics fm = g2.getFontMetrics();
-                int x = Math.max(2, (getWidth() - fm.stringWidth(getText())) / 2);
-                int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-                g2.drawString(getText(), x, y);
-            } finally {
-                g2.dispose();
-            }
-        }
-    }
-
     // UI
     private final JLabel lbTitulo = new JLabel("Configuración - Permisos por Rol");
     private final JTextField txtBuscar = new JTextField();
@@ -75,11 +42,11 @@ public class PanelRolesPermisos extends JPanel {
             new String[]{TipoPermiso.FORMULARIO.toString(), TipoPermiso.FUNCIONALIDAD.toString()}
     );
 
-    private final JButton btnRefrescar = new BotonTextoLegible("Refrescar");
+    private final JButton btnRefrescar = new JButton("Actualizar");
     private final JButton btnGuardarCambios = new JButton("Guardar cambios");
-    private final JButton btnRevocar = new BotonTextoLegible("Revocar (Quitar) seleccionado");
+    private final JButton btnRevocar = new JButton("Quitar permiso");
     private final JLabel lbEstadoAcciones = new JLabel("Seleccione un rol para habilitar las acciones.");
-    private final JButton btnCrearYAsignar = new BotonTextoLegible("Crear permiso + Asignar al rol");
+    private final JButton btnCrearYAsignar = new JButton("Crear y asignar");
 
     // DAOs
     private final RolDAO rolDAO = new RolDAO();
@@ -92,16 +59,26 @@ public class PanelRolesPermisos extends JPanel {
     private boolean internalChange = false;
 
     public PanelRolesPermisos() {
-        setLayout(new BorderLayout(12, 12));
+        setLayout(new BorderLayout(8, 8));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         EstiloHibrido.tituloPrincipal(lbTitulo);
         EstiloHibrido.botonesPrimarios(btnGuardarCambios, btnCrearYAsignar);
-        EstiloHibrido.botonesSecundarios(btnRefrescar);
+        EstiloHibrido.estilizarAccionOperacion(btnRefrescar, "actualizar.svg");
         EstiloHibrido.botonesPeligro(btnRevocar);
-        EstiloHibrido.iconosBoton("actualizar.svg", btnRefrescar);
-        EstiloHibrido.alturaAcciones(btnGuardarCambios, btnCrearYAsignar);
-        EstiloHibrido.alturaAcciones(btnRefrescar);
-        EstiloHibrido.alturaAcciones(btnRevocar);
+        EstiloHibrido.iconosBoton("desactivar_usuario.svg", btnRevocar);
+        EstiloHibrido.iconosBoton("guardar_disquete.svg", btnGuardarCambios);
+        EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnCrearYAsignar);
+        EstiloHibrido.alturaAcciones(btnGuardarCambios, btnCrearYAsignar, btnRefrescar, btnRevocar);
+        for (JButton boton : new JButton[]{btnGuardarCambios, btnCrearYAsignar, btnRevocar}) {
+            // Un único renderizado de FlatLaf: texto visible aun cuando la acción está deshabilitada.
+            boton.putClientProperty("FlatLaf.style", "disabledText: #C2CBD1");
+        }
+        txtNuevoNombre.putClientProperty("JTextField.placeholderText", "Ej.: FormCliente");
+        txtNuevaDesc.putClientProperty("JTextField.placeholderText", "Descripción del permiso");
+        cbNuevoTipo.addActionListener(e -> txtNuevoNombre.putClientProperty("JTextField.placeholderText",
+                TipoPermiso.FUNCIONALIDAD.toString().equals(cbNuevoTipo.getSelectedItem())
+                        ? "Ej.: FormCliente.EDITAR" : "Ej.: FormCliente"));
+        txtNuevoNombre.setToolTipText("Usá el identificador del permiso previsto en el código Java.");
 
 
         // Tabla
@@ -136,6 +113,7 @@ public class PanelRolesPermisos extends JPanel {
         // Armado UI
         add(buildHeader(), BorderLayout.NORTH);
         JPanel content = new JPanel(new BorderLayout(8, 8));
+        content.setOpaque(false);
         content.add(buildCenter(), BorderLayout.CENTER);
         content.add(buildBottom(), BorderLayout.SOUTH);
         add(content, BorderLayout.CENTER);
@@ -168,14 +146,16 @@ public class PanelRolesPermisos extends JPanel {
     }
 
     private JPanel buildCenter() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setOpaque(false);
         panel.add(buildTopFilters(), BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(tablePermisos);
         scroll.setPreferredSize(new Dimension(800, 330));
         scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setWheelScrollingEnabled(false);
-        JPanel tableArea = new JPanel(new BorderLayout());
+        JPanel tableArea = new JPanel(new BorderLayout(0, 4));
+        tableArea.setOpaque(false);
         tableArea.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
         tablePermisos.setRowHeight(28);
         tablePermisos.setFillsViewportHeight(true);
@@ -188,6 +168,8 @@ public class PanelRolesPermisos extends JPanel {
         var altoNombre=EstiloHibrido.envolverColumnaAjustada(tablePermisos,1,txtBuscar);
         var altoDescripcion=EstiloHibrido.envolverColumnaAjustada(tablePermisos,2,txtBuscar);
         paginas.activarFilasMultilinea(fila -> Math.max(altoNombre.applyAsInt(fila),altoDescripcion.applyAsInt(fila)));
+        paginas.activarTamanoAdaptable();
+        paginas.getControles().setOpaque(false);
         tableArea.add(paginas.getControles(),BorderLayout.SOUTH);
         txtBuscar.putClientProperty("JTextField.placeholderText","Buscar permiso");
         txtBuscar.setLayout(new BorderLayout());
@@ -197,44 +179,24 @@ public class PanelRolesPermisos extends JPanel {
     }
 
     private JPanel buildTopFilters() {
-        JPanel p = new JPanel();
-        p.setLayout(new java.awt.GridBagLayout());
-        java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
-        c.insets = new java.awt.Insets(2, 4, 2, 4);
-        c.fill = java.awt.GridBagConstraints.HORIZONTAL;
-        c.weightx = 0;
-
-        // Row 0
-        c.gridx = 0; c.gridy = 0;
-        p.add(new JLabel("Rol:"), c);
-
-        c.gridx = 1; c.gridy = 0; c.weightx = 0.25;
-        p.add(cbRol, c);
-
-        c.gridx = 2; c.gridy = 0; c.weightx = 0;
-        p.add(new JLabel("Tipo:"), c);
-
-        c.gridx = 3; c.gridy = 0; c.weightx = 0.20;
-        p.add(cbTipo, c);
-
-        c.gridx = 4; c.gridy = 0; c.weightx = 0;
-        p.add(btnRefrescar, c);
-
-        // Row 1
-        c.gridx = 0; c.gridy = 1; c.weightx = 0;
-        p.add(new JLabel("Buscar:"), c);
-
-        c.gridx = 1; c.gridy = 1; c.gridwidth = 4; c.weightx = 1;
-        txtBuscar.setPreferredSize(new Dimension(240, 34));
-        p.add(txtBuscar, c);
-
-        c.gridwidth = 1;
+        JPanel p = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 0, fillx, wrap 5, gapx 10, gapy 6",
+                "[][grow,fill][][grow,fill][]"));
+        p.setOpaque(false);
+        p.add(new JLabel("Rol:"));
+        p.add(cbRol, "h 34!, wmin 0");
+        p.add(new JLabel("Tipo:"));
+        p.add(cbTipo, "h 34!, wmin 0");
+        p.add(btnRefrescar, "h 34!, wmin 115, wrap");
+        p.add(new JLabel("Buscar:"));
+        p.add(txtBuscar, "span 4, growx, h 34!, wmin 0, wrap");
         return p;
     }
 
     private JPanel buildBottom() {
         JPanel bottom = new JPanel();
-        bottom.setLayout(new BorderLayout(10, 10));
+        bottom.setLayout(new BorderLayout(8, 8));
+        bottom.setOpaque(false);
 
         bottom.add(buildActionsBar(), BorderLayout.NORTH);
         bottom.add(buildCreatePermissionPanel(), BorderLayout.CENTER);
@@ -243,43 +205,32 @@ public class PanelRolesPermisos extends JPanel {
     }
 
     private JPanel buildActionsBar() {
-        JPanel p = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
-        p.add(lbEstadoAcciones);
-        p.add(btnRevocar);
-        p.add(btnGuardarCambios);
+        JPanel p = new JPanel(new BorderLayout(8, 0));
+        p.setOpaque(false);
+        JPanel botones = EstiloHibrido.filaAcciones();
+        botones.setOpaque(false);
+        botones.add(btnRevocar);
+        botones.add(btnGuardarCambios);
+        p.add(lbEstadoAcciones, BorderLayout.CENTER);
+        p.add(botones, BorderLayout.EAST);
         return p;
     }
 
     private JPanel buildCreatePermissionPanel() {
-        JPanel box = new JPanel(new java.awt.GridBagLayout());
-        box.setBorder(BorderFactory.createTitledBorder("Crear permiso y asignarlo al rol seleccionado"));
-        java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
-        c.insets = new java.awt.Insets(2, 4, 2, 4);
-        c.fill = java.awt.GridBagConstraints.HORIZONTAL;
-
-        c.gridx = 0; c.gridy = 0; c.weightx = 0;
-        box.add(new JLabel("Nombre:"), c);
-
-        c.gridx = 1; c.gridy = 0; c.weightx = 0.35;
-        box.add(txtNuevoNombre, c);
-
-        c.gridx = 2; c.gridy = 0; c.weightx = 0;
-        box.add(new JLabel("Tipo:"), c);
-
-        c.gridx = 3; c.gridy = 0; c.weightx = 0.20;
-        box.add(cbNuevoTipo, c);
-
-        c.gridx = 0; c.gridy = 1; c.weightx = 0;
-        box.add(new JLabel("Descripción:"), c);
-
-        c.gridx = 1; c.gridy = 1; c.gridwidth = 3; c.weightx = 1;
-        box.add(txtNuevaDesc, c);
-
-        c.gridx = 0; c.gridy = 2; c.gridwidth = 4; c.weightx = 1;
-        c.fill = java.awt.GridBagConstraints.NONE;
-        c.anchor = java.awt.GridBagConstraints.EAST;
-        box.add(btnCrearYAsignar, c);
-
+        JPanel box = new JPanel(new net.miginfocom.swing.MigLayout(
+                "insets 10 12 10 12, fillx, wrap 4, gapx 10, gapy 6",
+                "[][grow,fill][][grow,fill]"));
+        box.putClientProperty("FlatLaf.styleClass", "tarjeta");
+        JLabel titulo = new JLabel("Crear permiso y asignarlo al rol seleccionado");
+        titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD));
+        box.add(titulo, "span 4, gapbottom 2, wrap");
+        box.add(new JLabel("Nombre:"));
+        box.add(txtNuevoNombre, "growx, h 32!, wmin 0");
+        box.add(new JLabel("Tipo:"));
+        box.add(cbNuevoTipo, "growx, h 32!, wmin 0, wrap");
+        box.add(new JLabel("Descripción:"));
+        box.add(txtNuevaDesc, "span 3, growx, h 32!, wmin 0, wrap");
+        box.add(btnCrearYAsignar, "span 4, alignx right, h 34!, gaptop 2, wrap");
         return box;
     }
 
