@@ -43,6 +43,11 @@ public class Application extends javax.swing.JFrame {
 
     public Application() {
         initComponents();
+        setTitle("VetPRO - Sistema de Gestión Veterinaria");
+        java.net.URL logo = Application.class.getResource("/imagenes/logo_veterinaria.png");
+        if (logo != null) {
+            setIconImage(new javax.swing.ImageIcon(logo).getImage());
+        }
 
         runCriticalBootstrapOrFail();
 
