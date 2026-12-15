@@ -107,11 +107,12 @@ public class FormAuditoria extends javax.swing.JPanel {
         filtros.setOpaque(false);
         filtros.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         lbAccion.setText("Acción:");
+        javax.swing.JComponent selectorUsuario = binder.getSelectorUsuario();
         javax.swing.JComponent selectorAccion = binder.getSelectorAccion();
         javax.swing.JComponent selectorEntidad = binder.getSelectorEntidad();
         javax.swing.JLabel lbResultado = new javax.swing.JLabel("Resultado:");
         for (javax.swing.JComponent[] par : new javax.swing.JComponent[][]{
-                {lbDesde, jDateDesde}, {lbHasta, jDateHasta}, {lbUsuario, jcbUsuario},
+                {lbDesde, jDateDesde}, {lbHasta, jDateHasta}, {lbUsuario, selectorUsuario},
                 {lbAccion, selectorAccion}, {lbAccion1, selectorEntidad}, {lbResultado, binder.getFiltroResultado()}}) {
             javax.swing.JPanel campo = new javax.swing.JPanel(new java.awt.BorderLayout(0, 2));
             campo.setOpaque(false);
