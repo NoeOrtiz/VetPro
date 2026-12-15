@@ -134,12 +134,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         configurarVentaCompacta();
         configurarCobrosCuentaCorriente();
         configurarFacturaProveedor();
-        txtTotalFacturaCompra.addFocusListener(new java.awt.event.FocusAdapter() {
-            @Override
-            public void focusLost(java.awt.event.FocusEvent e) {
-                autocompletarMontoFacturaCompraDesdeTotal();
-            }
-        });        
+
         PermisoUI.aplicar(this);
         permisoCobrarCuenta = btnRegistrarCobro.isEnabled();
         actualizarAccionesCobro(false);
@@ -875,7 +870,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         resumen.setFont(resumen.getFont().deriveFont(java.awt.Font.BOLD));
         Runnable actualizar = () -> {
             BigDecimal total = BigDecimal.ZERO, pagado = BigDecimal.ZERO;
-            try { BigDecimal v = MoneyUtil.parse(txtTotalFacturaCompra.getText()); if(v!=null)total=v; }
+            try { BigDecimal v = leerImporteProveedor(txtTotalFacturaCompra.getText()); if(v!=null)total=v; }
             catch (RuntimeException ex) { /* El total se valida al guardar. */ }
             var modelo = tablePagosCompra.getModel();
             for(int i=0;i<modelo.getRowCount();i++){
@@ -944,12 +939,12 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             JOptionPane.showMessageDialog(this,"La recepción corresponde a otro número de factura.");return;
         }
         BigDecimal previo=totalRecepcionesFactura(), ingresado=null;
-        try{ingresado=MoneyUtil.parse(txtTotalFacturaCompra.getText());}catch(RuntimeException ex){}
+        try{ingresado=leerImporteProveedor(txtTotalFacturaCompra.getText());}catch(RuntimeException ex){}
         boolean sugerir=txtTotalFacturaCompra.getText().isBlank()||(!recepcionesFactura.isEmpty()&&previo!=null&&ingresado!=null&&previo.compareTo(ingresado)==0);
         recepcionesFactura.add(r);
         if(actual.isEmpty()&&!ref.isEmpty())txtNumeroFactura.setText(ref);
         BigDecimal total=totalRecepcionesFactura();
-        if(sugerir&&total!=null&&total.signum()>0)txtTotalFacturaCompra.setText(MoneyUtil.formatStandard(total));
+        if(sugerir&&total!=null&&total.signum()>0)txtTotalFacturaCompra.setText(MoneyUtil.format(total));
         else if(sugerir&&total==null)txtTotalFacturaCompra.setText("");
         String ids=recepcionesFactura.stream().map(x->"#"+x.getIdCompraRecepcion()+" / OC "+x.getOrden().getNumeroOrden()).collect(java.util.stream.Collectors.joining(", "));
         resumenRecepciones.setText(recepcionesFactura.size()==1?"Recepción #"+r.getIdCompraRecepcion()+" / OC "+r.getOrden().getNumeroOrden():recepcionesFactura.size()+" recepciones vinculadas");
@@ -1311,8 +1306,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         // Este campo acepta formato argentino (7.602,00); el filtro antiguo lo corrompía.
         configurarMontoVentaConFormatoAutomatico();
         aplicarFiltroMonetario(txtMontoPagoCC);
-        aplicarFiltroMonetario(txtTotalFacturaCompra);
-        aplicarFiltroMonetario(txtMontoFacturaCompra);
+        configurarImporteFactura(txtTotalFacturaCompra);
+        configurarImporteFactura(txtMontoFacturaCompra);
 
         // Alinear y separar visualmente todas las columnas de la venta.
         // El espacio interior evita que Descuento y Cantidad se vean unidos.
@@ -1360,8 +1355,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         configurarCampoInformativo(txtTotalVenta);
         normalizarEnFocusLost(txtIngresoCierreCaja);
         normalizarEnFocusLost(txtEgresosCierreCaja);
-        normalizarEnFocusLost(txtTotalFacturaCompra);
-        normalizarEnFocusLost(txtMontoFacturaCompra);
+
     }
 
     /**
@@ -1460,6 +1454,26 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         });
     }
 
+    /** Importe en pesos argentinos, con la misma agrupación que Ventas.
+     * El símbolo es decorativo: nunca forma parte del importe almacenado.
+     * Seleccionar todo al entrar permite reemplazar el importe con la primera tecla
+     * sin perder un valor precargado por el mero hecho de recorrer el formulario.
+     */
+    private void configurarImporteFactura(JTextField campo) {
+        campo.putClientProperty("JTextField.leadingComponent",new JLabel(" $ "));
+        agruparMilesAlEscribir(campo);
+        campo.addFocusListener(new java.awt.event.FocusAdapter(){
+            @Override public void focusGained(java.awt.event.FocusEvent e){
+                SwingUtilities.invokeLater(()->{if(campo.isFocusOwner())campo.selectAll();});
+            }
+            @Override public void focusLost(java.awt.event.FocusEvent e){
+                if(campo.getText().isBlank())return;
+                try{campo.setText(MoneyUtil.format(leerImporteProveedor(campo.getText())));}
+                catch(IllegalArgumentException ex){/* Validar antes de registrar. */}
+            }
+        });
+    }
+
     private void configurarMontoVentaConFormatoAutomatico() {
         agruparMilesAlEscribir(txtMontoFormaDePago);
         txtMontoFormaDePago.addFocusListener(new java.awt.event.FocusAdapter() {
@@ -1513,30 +1527,6 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             }
         });
     }
-
-    /**
-     * Compras: copia el Total de Factura al campo Monto Factura al salir del Total (por TAB o cambio de foco).
-     */
-    private void autocompletarMontoFacturaCompraDesdeTotal() {
-        if (txtTotalFacturaCompra == null || txtMontoFacturaCompra == null) {
-            return;
-        }
-        String raw = txtTotalFacturaCompra.getText();
-        if (raw == null) {
-            return;
-        }
-        raw = raw.trim();
-        if (raw.isEmpty()) {
-            return;
-        }
-        try {
-            java.math.BigDecimal total = veterinaria.util.MoneyUtil.parse(raw);
-            txtMontoFacturaCompra.setText(veterinaria.util.MoneyUtil.format(total));
-        } catch (Exception ex) {
-            // Si el total no es válido, no autocompletar.
-        }
-    }
-
 
     /**
      * DocumentFilter para permitir únicamente: - dígitos - un solo '.' decimal
@@ -3676,7 +3666,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         }
         BigDecimal monto;
         try {
-            monto = MoneyUtil.parse(txtMontoFacturaCompra.getText());
+            monto = leerImporteProveedor(txtMontoFacturaCompra.getText());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Monto inválido.");
             return;
@@ -3744,7 +3734,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         }
         BigDecimal totalFactura;
         try {
-            totalFactura = MoneyUtil.parse(txtTotalFacturaCompra.getText());
+            totalFactura = leerImporteProveedor(txtTotalFacturaCompra.getText());
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "Total de factura inválido.");
             return;
@@ -3824,7 +3814,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             Object[] opciones = {"Sí", "No"};
             SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
             String fechaStr = (fechaFactura != null) ? sdf.format(fechaFactura) : ""; 
-            String totalStr = MoneyUtil.formatStandard(totalFactura);
+            String totalStr = MoneyUtil.formatPesos(totalFactura);
             int confirm = JOptionPane.showOptionDialog(
                     this,
                     "¿Confirmar registro de compra?\n\n"
@@ -3904,12 +3894,12 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
             if(listadoFacturas!=null)listadoFacturas.cargar();
 
             if (montoCuentaCorriente.signum() > 0 && sumaPagos.signum() > 0) {
-                JOptionPane.showMessageDialog(this, "Compra registrada con pago parcial. Saldo pendiente con el proveedor: $" + MoneyUtil.formatStandard(montoCuentaCorriente));
+                JOptionPane.showMessageDialog(this, "Compra registrada con pago parcial. Saldo pendiente con el proveedor: $" + MoneyUtil.format(montoCuentaCorriente));
                 AuditoriaLogger.evento("COMPRA_PROVEEDOR_MIXTA",
                         "proveedorId=" + proveedor.getIdProveedor() + " factura=" + numeroFactura + " total=" + totalFactura + " cc=" + montoCuentaCorriente,
                         usuario);
             } else if (montoCuentaCorriente.signum() > 0) {
-                JOptionPane.showMessageDialog(this, "Compra registrada totalmente adeudada al proveedor. Saldo pendiente: $" + MoneyUtil.formatStandard(montoCuentaCorriente));
+                JOptionPane.showMessageDialog(this, "Compra registrada totalmente adeudada al proveedor. Saldo pendiente: $" + MoneyUtil.format(montoCuentaCorriente));
                 AuditoriaLogger.evento("COMPRA_PROVEEDOR_CC",
                         "proveedorId=" + proveedor.getIdProveedor() + " factura=" + numeroFactura + " total=" + totalFactura,
                         usuario);
@@ -3955,17 +3945,8 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
     private void btnLimpiarPagosComprasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarPagosComprasActionPerformed
         DefaultTableModel modelo = (DefaultTableModel) tablePagosCompra.getModel();
         modelo.setRowCount(0);
-        // Vuelve a sugerir el monto total como monto de pago
-        try {
-            BigDecimal total = MoneyUtil.parse(txtTotalFacturaCompra.getText());
-            if (total != null && total.compareTo(BigDecimal.ZERO) > 0) {
-                txtMontoFacturaCompra.setText(MoneyUtil.formatStandard(total));
-            } else {
-                txtMontoFacturaCompra.setText("");
-            }
-        } catch (Exception ignore) {
-            txtMontoFacturaCompra.setText("");
-        }
+        if(jcbMetodoDePagoCompra.getItemCount()>0)jcbMetodoDePagoCompra.setSelectedIndex(0);
+        txtMontoFacturaCompra.setText("");
     }//GEN-LAST:event_btnLimpiarPagosComprasActionPerformed
 
     private void limpiarCompra() {
@@ -4041,6 +4022,7 @@ public class FormCajaRegistradora extends javax.swing.JPanel implements veterina
         configurarCampoInformativo(saldo);
         configurarCampoInformativo(restante);
         importe.setHorizontalAlignment(JTextField.RIGHT);
+        configurarImporteFactura(importe);
         JPanel datos = new JPanel(new MigLayout("insets 12, fillx, wrap 2, gapy 12", "[pref]16[0:pref,grow,fill]"));
         datos.putClientProperty("FlatLaf.styleClass", "tarjeta");
         datos.add(new JLabel("Proveedor:"));
@@ -4549,14 +4531,7 @@ private BigDecimal obtenerPorcentajeGananciaProducto(Producto producto) {
         jcbMetodoDePagoCompra.setSelectedIndex(0);
         jcbMetodoDePagoCompra.setEnabled(jcbMetodoDePagoCompra.getItemCount() > 1);
 
-        // Autocompletar monto con el total de la factura
-        try {
-            BigDecimal total = MoneyUtil.parse(txtTotalFacturaCompra.getText());
-            if (total != null) {
-                txtMontoFacturaCompra.setText(MoneyUtil.formatStandard(total));
-            }
-        } catch (Exception ignore) {
-        }
+        // El pago es opcional: no sugerir ni registrar un importe automáticamente.
     }
 
     private boolean esMetodoCuentaCorriente(String nombre) {
