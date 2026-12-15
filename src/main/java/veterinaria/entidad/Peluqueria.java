@@ -46,6 +46,12 @@ public class Peluqueria implements Serializable {
 
     @Column(name = "hora")
     private LocalTime hora;
+    @Column(name="horaFinServicio") private LocalTime horaFinServicio;
+    @Column(name="responsableAtencion",length=255) private String responsableAtencion;
+    public LocalTime getHoraFinServicio(){return horaFinServicio;}
+    public void setHoraFinServicio(LocalTime v){horaFinServicio=v;}
+    public String getResponsableAtencion(){return responsableAtencion;}
+    public void setResponsableAtencion(String v){responsableAtencion=v;}
 
     @Column(name = "tipoDeCita") 
     private String tipoDeCita;
@@ -100,6 +106,7 @@ public class Peluqueria implements Serializable {
     }
 
     public String getUsuarioAtiende() {
+        if(responsableAtencion!=null&&!responsableAtencion.isBlank())return responsableAtencion;
         if (veterinario != null) {
             try {
                 if (veterinario.getPersona() != null) {

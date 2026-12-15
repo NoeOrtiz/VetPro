@@ -82,6 +82,10 @@ public class PeluqueriaControlador {
         }
     }
 
+    public boolean guardarTurnoServicio(Peluqueria turno, veterinaria.entidad.AgendaSlot horario){
+        return new veterinaria.servicio.AgendaPeluqueriaService().guardar(turno,horario);
+    }
+
     public List<Peluqueria> obtenerTodosLosTurnos() {
         return turnoDAO.buscarVisibles();
     }

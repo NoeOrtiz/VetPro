@@ -46,7 +46,7 @@ import veterinaria.servicio.AgendaSlotService;
 import veterinaria.util.PeluqueriaEstados;
 import veterinaria.vista.componentes.WhatsAppMensajeDialog;
 
-public class FormTurnosPeluqueria extends javax.swing.JPanel implements HistoriaEventoAbrible {
+public class FormTurnosPeluqueria extends javax.swing.JPanel implements HistoriaEventoAbrible, veterinaria.util.ui.ConfiguracionEditable {
 
     private final MascotaControlador operarMascota = new MascotaControlador();
     private final ClienteControlador clienteControlador = new ClienteControlador();
@@ -65,50 +65,98 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     private final AgendaSlotService slotService = new AgendaSlotService();
     private javax.swing.Timer relojTimer;
     private boolean actualizandoSeleccionTabla = false;
+    private final veterinaria.servicio.AgendaPeluqueriaService agendaServicio=new veterinaria.servicio.AgendaPeluqueriaService();
+    private AgendaSlot horarioServicio;
+    private final javax.swing.JTextField horarioVisible=new javax.swing.JTextField();
+    private final javax.swing.JButton elegirHorario=new javax.swing.JButton("Elegir horario");
+    private final javax.swing.JComboBox<String> filtroEstado=new javax.swing.JComboBox<>(new String[]{"Activos","Todos","Pendiente","Confirmado","Completado","Cancelado","Desactivado"});
+    private final javax.swing.JButton limpiarFiltro=new javax.swing.JButton("Limpiar");
+    private veterinaria.util.PaginacionTablas paginas;
+    private java.util.List<?> borradorInicial;
+    private boolean soloLectura;
+    private java.util.List<?> datosBorrador(){
+        Object tipo=jcbTipoDeCita.getSelectedItem();
+        return java.util.Arrays.asList(mascotaSeleccionada==null?null:mascotaSeleccionada.getIdMascota(),
+            tipo instanceof TipoCitaPeluqueria tc?tc.getDescripcion():null,
+            horarioServicio==null?null:horarioServicio.getFecha(),horarioServicio==null?null:horarioServicio.getHoraInicio(),txtPresupuesto.getText());
+    }
+    @Override public boolean confirmarSalidaBorrador(){
+        return !jpDatosTurno.isVisible()||soloLectura||borradorInicial==null||borradorInicial.equals(datosBorrador())
+            ||veterinaria.util.ui.ConfiguracionEditable.confirmar(this);
+    }
+    private boolean permiso(String accion){var s=Application.getSesionUsuario();return s!=null&&s.getUsuario()!=null&&s.puede("FormTurnosPeluqueria."+accion);}
 
     public FormTurnosPeluqueria() {
         initComponents();
         configurarPresentacion();
-        lbVeterinarioAsignado.setText("Veterinario: *");
         inicializarTiposCitaPeluqueria();
-        wireTurnoHoraLabel();
-        PermisoUI.aplicar(this);
-        configurarSelectorFecha();
-        wireComboTurnosRefresh();
         inicializarRelojYFechaBuscar();
         cargarCombosBoxs();
-        cargarComboVeterinarios();
-        wireValidacionesUX();
-        actualizarEstadoBotonGuardar();
+        construirVista();
+        PermisoUI.aplicar(this);
+        jcbPaciente.addActionListener(e->{enPacienteSeleccionado();actualizarEstadoBotonGuardar();});
+        jcbTipoDeCita.addActionListener(e->actualizarEstadoBotonGuardar());
         wireTablaSeleccion();
-        btnBuscar.addActionListener(e -> cargarTurnosSegunRol());
-
-        cargarTurnosSegunRol();
-        try {
-            tableTurnos.clearSelection();
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
-
-        btnAtenderTurno.setVisible(false);
-        btnConfirmarTurno.setVisible(false);
-        btnCancelarTurno.setVisible(false);
-
-        try {
-            javax.swing.SwingUtilities.invokeLater(() -> {
-                try {
-                    tableTurnos.clearSelection();
-                } catch (Exception ex) {
-                    veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-                }
-                actualizarEstadoBotonesAccion();
-            });
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
-
-        actualizarEstadoBotonesAccion();
-        jpDatosTurno.setVisible(false);
-        btnEditar.setVisible(false);
-        btnEliminar.setVisible(false);        
+        filtroEstado.addActionListener(e->cargarTurnosSegunRol());
+        jdcFechaBuscar.getDateEditor().addPropertyChangeListener("date",e->cargarTurnosSegunRol());
+        limpiarFiltro.addActionListener(e->{jdcFechaBuscar.setDate(new Date());filtroEstado.setSelectedIndex(0);cargarTurnosSegunRol();});
+        mostrarListado();
+    }
+    private javax.swing.JPanel campo(String etiqueta,javax.swing.JComponent componente){
+        var p=new javax.swing.JPanel(new java.awt.BorderLayout(0,4));p.setOpaque(false);p.add(new javax.swing.JLabel(etiqueta),java.awt.BorderLayout.NORTH);p.add(componente,java.awt.BorderLayout.CENTER);return p;
+    }
+    private javax.swing.JPanel tarjeta(String titulo,String columnas){
+        var p=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 13 16,fillx,gapx 10,gapy 6",columnas));
+        p.putClientProperty("FlatLaf.styleClass","tarjeta");var l=new javax.swing.JLabel(titulo);EstiloHibrido.tituloPrincipal(l);p.add(l,"span,wrap");return p;
+    }
+    private void construirVista(){
+        removeAll();setLayout(new java.awt.BorderLayout(0,10));setBorder(javax.swing.BorderFactory.createEmptyBorder(10,16,12,16));
+        panelHadear.removeAll();panelHadear.setLayout(new java.awt.BorderLayout());panelHadear.add(jLabel1,java.awt.BorderLayout.WEST);add(panelHadear,java.awt.BorderLayout.NORTH);
+        jpListaTurnos.removeAll();jpListaTurnos.setLayout(new java.awt.BorderLayout(0,8));
+        panelBotones.removeAll();panelBotones.setLayout(new net.miginfocom.swing.MigLayout("insets 0,fillx,wrap 1,gapy 6","[grow,fill]"));
+        var filtros=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 0,fillx,gapx 8","[][175!][][145!][][grow][]"));
+        filtros.add(new javax.swing.JLabel("Fecha del turno:"));filtros.add(jdcFechaBuscar,"h 34!");filtros.add(new javax.swing.JLabel("Estado:"));filtros.add(filtroEstado,"h 34!");filtros.add(limpiarFiltro,"h 34!");filtros.add(btnNuevo,"skip 1,h 34!");
+        panelBotones.add(filtros);
+        var acciones=new javax.swing.JPanel(new net.miginfocom.swing.MigLayout("insets 0,fillx,gapx 6","[grow][][][][][]"));
+        acciones.add(new javax.swing.JPanel(),"growx");
+        for(var b:new javax.swing.JButton[]{btnEditar,btnConfirmarTurno,btnAtenderTurno,btnCancelarTurno,btnEliminar})acciones.add(b,"h 34!");
+        panelBotones.add(acciones);jpListaTurnos.add(panelBotones,java.awt.BorderLayout.NORTH);
+        btnNuevo.setText("Nuevo turno");btnEditar.setText("Editar turno");btnAtenderTurno.setText("Registrar atención");btnConfirmarTurno.setText("Confirmar turno");btnCancelarTurno.setText("Cancelar turno");btnEliminar.setText("Desactivar");
+        EstiloHibrido.estilizarAccionOperacion(btnEditar,"editar_usuario.svg");EstiloHibrido.estilizarAccionOperacion(btnConfirmarTurno,"revisar_aprobacion.svg");EstiloHibrido.estilizarAccionOperacion(btnAtenderTurno,"registrar_ingreso.svg");EstiloHibrido.estilizarAccionOperacion(btnEliminar,"desactivar_usuario.svg");
+        EstiloHibrido.botonesSutiles(limpiarFiltro);EstiloHibrido.iconosBoton("limpiar_usuario.svg",limpiarFiltro);
+        tableTurnos.getColumnModel().getColumn(6).setHeaderValue("Atendido por");
+        tableTurnos.setMinimumSize(new java.awt.Dimension(0,0));tableTurnos.setPreferredSize(new java.awt.Dimension(0,0));tableTurnos.setRowHeight(32);
+        scroll.setMinimumSize(new java.awt.Dimension(0,0));scroll.setVerticalScrollBarPolicy(javax.swing.JScrollPane.VERTICAL_SCROLLBAR_NEVER);scroll.setHorizontalScrollBarPolicy(javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        EstiloHibrido.tablaClientes(tableTurnos,0);
+        for(int i=1;i<tableTurnos.getColumnCount();i++)tableTurnos.getColumnModel().getColumn(i).setCellRenderer(new veterinaria.vista.table.TableGradientCell(0));
+        jpListaTurnos.add(EstiloHibrido.tablaRedondeada(scroll),java.awt.BorderLayout.CENTER);
+        paginas=new veterinaria.util.PaginacionTablas(tableTurnos,new javax.swing.JTextField(),10,1,2,3,4,5,6,7,8);
+        paginas.preservarRenderizadoresPersonalizados();paginas.activarTamanoAdaptable();jpListaTurnos.add(paginas.getControles(),java.awt.BorderLayout.SOUTH);
+        jpDatosTurno.removeAll();jpDatosTurno.setLayout(new net.miginfocom.swing.MigLayout("insets 0,fillx,wrap 1,gapy 8","[grow,fill]"));
+        var paciente=tarjeta("Paciente","[grow,fill][grow,fill]");paciente.add(campo("Cliente: *",jcbClienteDueño),"growx");paciente.add(campo("Paciente: *",jcbPaciente),"growx,wrap");jpDatosTurno.add(paciente);
+        var servicio=tarjeta("Servicio","[grow,fill][grow,fill]");servicio.add(campo("Tipo de cita: *",jcbTipoDeCita),"growx");txtPresupuesto.setEditable(false);servicio.add(campo("Precio",txtPresupuesto),"growx,wrap");jpDatosTurno.add(servicio);
+        var agenda=tarjeta("Fecha y horario","[0:300:400,fill][][grow]");horarioVisible.setEditable(false);horarioVisible.putClientProperty("JTextField.placeholderText","Sin horario seleccionado");
+        agenda.add(campo("Turno: *",horarioVisible),"growx");agenda.add(elegirHorario,"aligny bottom,h 34!");jpDatosTurno.add(agenda);
+        EstiloHibrido.botonesPrimarios(elegirHorario);EstiloHibrido.iconosBoton("agendar_internacion.svg",elegirHorario);EstiloHibrido.alturaAcciones(elegirHorario);
+        elegirHorario.addActionListener(e->abrirAgendaServicio());
+        var botones=new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT,8,0));botones.setOpaque(false);
+        btnLimpiar.setText("Limpiar campos");btnCancelar.setText("Cancelar");btnGuardar.setText("Guardar");EstiloHibrido.iconosBoton("guardar_disquete.svg",btnGuardar);EstiloHibrido.iconosBoton("cancelar_usuario.svg",btnCancelar);
+        botones.add(btnLimpiar);botones.add(btnCancelar);botones.add(btnGuardar);jpDatosTurno.add(botones);
+        add(jpListaTurnos,java.awt.BorderLayout.CENTER);
+    }
+    private void mostrarListado(){
+        remove(jpDatosTurno);jpDatosTurno.setVisible(false);if(jpListaTurnos.getParent()!=this)add(jpListaTurnos,java.awt.BorderLayout.CENTER);jpListaTurnos.setVisible(true);borradorInicial=null;soloLectura=false;
+        jLabel1.setText("Turnos — estética y peluquería");cargarTurnosSegunRol();revalidate();repaint();
+    }
+    private void mostrarEditor(String titulo){
+        remove(jpListaTurnos);jpListaTurnos.setVisible(false);add(jpDatosTurno,java.awt.BorderLayout.CENTER);jpDatosTurno.setVisible(true);jLabel1.setText(titulo);revalidate();repaint();actualizarEstadoBotonGuardar();borradorInicial=datosBorrador();
+    }
+    private void abrirAgendaServicio(){
+        if(soloLectura)return;
+        Integer id=turno==null?null:turno.getIdTurno();
+        var seleccionado=veterinaria.vista.componentes.AgendaExtraccionDialog.elegirServicio(this,"Elegir turno de peluquería","Agenda de peluquería","Peluquería",
+            agendaServicio::habilitado,dia->agendaServicio.listarDisponibles(dia,id),s->id!=null&&turno.getFecha().equals(s.getFecha())&&turno.getHora().equals(s.getHoraInicio()),horarioServicio);
+        if(seleccionado!=null){horarioServicio=seleccionado;actualizarHoraLabel();actualizarEstadoBotonGuardar();}
     }
 
     /**
@@ -116,46 +164,10 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
      */
     @Override
     public void abrirDetallePorId(Integer refId) {
-        if (refId == null) return;
-
-        // Asegurar listado visible
-        jpListaTurnos.setVisible(true);
-        jpDatosTurno.setVisible(false);
-
-        Integer viewRow = buscarFilaPorId(refId);
-        if (viewRow == null) {
-            JOptionPane.showMessageDialog(this,
-                    "No se encontró el turno de peluquería #" + refId + " en la lista.",
-                    "No encontrado",
-                    JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-
-        try {
-            int modelRow = tableTurnos.convertRowIndexToModel(viewRow);
-            int colSel = getColSeleccionar();
-            if (colSel >= 0) {
-                tableTurnos.getModel().setValueAt(true, modelRow, colSel);
-            }
-            tableTurnos.setRowSelectionInterval(viewRow, viewRow);
-            tableTurnos.scrollRectToVisible(tableTurnos.getCellRect(viewRow, 0, true));
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
-
-        if (editarTurnoSeleccionado()) {
-            jpListaTurnos.setVisible(false);
-            jpDatosTurno.setVisible(true);
-
-            // Bloquear acciones de edición
-            btnGuardar.setEnabled(false);
-            btnEditar.setVisible(false);
-            btnEliminar.setVisible(false);
-            btnConfirmarTurno.setVisible(false);
-            btnCancelarTurno.setVisible(false);
-            btnAtenderTurno.setVisible(false);
-
-            bloquearLecturaFormulario();
-        }
+        if(refId==null)return;
+        var registro=operarTurno.buscarTurnoPorId(refId.longValue());if(registro==null){JOptionPane.showMessageDialog(this,"No se encontró el turno.");return;}
+        jdcFechaBuscar.setDate(Date.from(registro.getFecha().atStartOfDay(ZoneId.systemDefault()).toInstant()));filtroEstado.setSelectedItem("Todos");cargarTurnosSegunRol();
+        JOptionPane.showMessageDialog(this,"Paciente: "+registro.getMascota().getNombre()+"\nServicio: "+registro.getTipoDeCita()+"\nFecha: "+registro.getFecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))+" "+registro.getHora()+"\nEstado: "+registro.getEstado()+"\nAtendido por: "+registro.getUsuarioAtiende(),"Ficha del turno",JOptionPane.INFORMATION_MESSAGE);
     }
 
     private Integer buscarFilaPorId(Integer idTurno) {
@@ -186,19 +198,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     }
 
     private void inicializarRelojYFechaBuscar() {
-        try {
-            // Set fecha de hoy en el buscador
-            LocalDate hoy = LocalDate.now();
-            Date hoyDate = Date.from(hoy.atStartOfDay(ZoneId.systemDefault()).toInstant());
-            jdcFechaBuscar.setDate(hoyDate);
-
-            // Inicial y timer
-            actualizarLabelFechaHora();
-            relojTimer = new javax.swing.Timer(1000, e -> actualizarLabelFechaHora());
-            relojTimer.setRepeats(true);
-            relojTimer.start();
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
+        jdcFechaBuscar.setDate(new Date());
     }
 
     private void actualizarLabelFechaHora() {
@@ -215,36 +215,18 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
      */
     private void cargarTurnosSegunRol() {
         try {
-            final List<Peluqueria> turnos;
-
-            if (esAdministrador()) {
-                // Admin: lista completa del sistema (visibles)
-                turnos = operarTurno.obtenerTodosLosTurnos();
-            } else {
-                // Veterinario / Asistente: del día (por defecto hoy)
-                Date d = jdcFechaBuscar.getDate();
-                LocalDate fecha = (d == null)
-                        ? LocalDate.now()
-                        : d.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-
-                turnos = operarTurno.obtenerTurnosPorFechaYEstados(
-                        fecha,
-                        Arrays.asList(PeluqueriaEstados.PENDIENTE, PeluqueriaEstados.CONFIRMADO)
-                );
-            }
-
-            cargarTurnosEnTabla(tableTurnos, turnos);
-
-            try {
-                tableTurnos.clearSelection();
-            } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-            }
-            actualizarEstadoBotonesAccion();
-            btnEditar.setVisible(false);
-            btnEliminar.setVisible(false);
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "No se pudieron cargar los turnos del día.");
-        }
+            Date d=jdcFechaBuscar.getDate();LocalDate fecha=d==null?LocalDate.now():d.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+            String filtro=(String)filtroEstado.getSelectedItem();
+            List<Peluqueria> turnos=operarTurno.obtenerTodosLosTurnosSinFiltro().stream().filter(t->fecha.equals(t.getFecha())).filter(t->{
+                var e=t.getEstado();if(e==null)return false;
+                return switch(filtro==null?"Activos":filtro){
+                    case "Todos"->true;case "Activos"->e==EstadoPeluqueriaEnum.PENDIENTE||e==EstadoPeluqueriaEnum.CONFIRMADO;
+                    case "Desactivado"->e==EstadoPeluqueriaEnum.ELIMINADO;
+                    default->e.getLabel().equalsIgnoreCase(filtro)||e.name().equalsIgnoreCase(filtro);
+                };
+            }).sorted(java.util.Comparator.comparing(Peluqueria::getHora,java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))).toList();
+            cargarTurnosEnTabla(tableTurnos,turnos);if(paginas!=null)paginas.actualizar();tableTurnos.clearSelection();actualizarEstadoBotonesAccion();
+        }catch(Exception e){JOptionPane.showMessageDialog(this,"No se pudieron cargar los turnos del día.");}
     }
 
     // Compatibilidad: en varios flujos del formulario se usa el nombre histórico.
@@ -292,15 +274,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     }
 
     private void actualizarHoraLabel() {
-        AgendaSlot s = obtenerSlotSeleccionado();
-        if (s == null || s.getHoraInicio() == null) {
-            lbHora.setText("Peluqueria: *");
-            actualizarEstadoBotonGuardar();
-        } else {
-            String hi = s.getHoraInicio().format(HORA_FMT);
-            String hf = s.getHoraFin() != null ? s.getHoraFin().format(HORA_FMT) : "--:--";
-            lbHora.setText("Peluqueria: *  Hora: " + hi + " - " + hf);
-        }
+        horarioVisible.setText(horarioServicio==null?"":horarioServicio.getFecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))+" | "+horarioServicio.getHoraInicio().format(HORA_FMT)+" - "+horarioServicio.getHoraFin().format(HORA_FMT));
     }
 
     private void configurarPresentacion() {
@@ -738,35 +712,14 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         );
     }// </editor-fold>//GEN-END:initComponents
 
-    private void btnNuevoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNuevoActionPerformed
-        Application.actualizarEstadoUsuario("CreandoTurnoPeluqueria");
-        jpDatosTurno.setVisible(true);
-        jdcFecha.setDate(null);
-        limpiarTurnosCombo();
-        jpListaTurnos.setEnabled(false);
-        btnNuevo.setVisible(false);
-        btnEditar.setVisible(false);
-        btnEliminar.setVisible(false);
-        try {
-            jcbPaciente.setEnabled(true);
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
-    }//GEN-LAST:event_btnNuevoActionPerformed
-
-    private void btnEditarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEditarActionPerformed
-        Application.actualizarEstadoUsuario("EditandoTurnoPeluqueria");
-        jpDatosTurno.setVisible(true);
-        // Regla: el estado se muestra pero NO se puede modificar desde "Editar".
-        if (editarTurnoSeleccionado()) {
-            try {
-                jcbPaciente.setEnabled(false);
-            } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-            }
-            btnNuevo.setVisible(false);
-            btnEditar.setVisible(false);
-            btnEliminar.setVisible(false);
-        }
-    }//GEN-LAST:event_btnEditarActionPerformed
+    private void btnNuevoActionPerformed(java.awt.event.ActionEvent evt) {
+        if(!permiso("NUEVO")||!permiso("GUARDAR"))return;
+        soloLectura=false;turno=new Peluqueria();limpiarCamposFormulario();Application.actualizarEstadoUsuario("CreandoTurnoPeluqueria");mostrarEditor("Nuevo turno");
+    }
+    private void btnEditarActionPerformed(java.awt.event.ActionEvent evt) {
+        if(!permiso("EDITAR")||!permiso("GUARDAR"))return;
+        soloLectura=false;Application.actualizarEstadoUsuario("EditandoTurnoPeluqueria");if(editarTurnoSeleccionado())mostrarEditor("Editar turno");
+    }
 
     private void btnEliminarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEliminarActionPerformed
         Application.actualizarEstadoUsuario("BotonEliminandoTurno");
@@ -797,52 +750,23 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         }
     }//GEN-LAST:event_btnEliminarActionPerformed
 
-    private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
-        limpiarCamposFormulario();
-        jpDatosTurno.setVisible(false);
-        jpListaTurnos.setVisible(true);
-        try {
-            tableTurnos.clearSelection();
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
+    private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {
+        if(!confirmarSalidaBorrador())return;
+        limpiarCamposFormulario();mostrarListado();
+    }
+    private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {
+        if(!permiso("GUARDAR")||soloLectura||!validarDatosTurno())return;
+        String resumen="Paciente: "+mascotaSeleccionada.getNombre()+"\nServicio: "+((TipoCitaPeluqueria)jcbTipoDeCita.getSelectedItem()).getDescripcion()+"\nTurno: "+horarioVisible.getText()+"\nPrecio: "+txtPresupuesto.getText();
+        if(JOptionPane.showConfirmDialog(this,resumen+"\n\n¿Confirmás el turno?","Confirmar turno",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+        if(persistirTurno()){
+            borradorInicial=null;
+            try{mostrarDialogoWhatsAppFinalizarCarga(turno);}catch(Exception ex){veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class,"No se pudo preparar mensaje",ex);}
+            jdcFechaBuscar.setDate(Date.from(turno.getFecha().atStartOfDay(ZoneId.systemDefault()).toInstant()));limpiarCamposFormulario();mostrarListado();
         }
-        // Regla: sin selección, solo Nuevo habilitado
-        actualizarEstadoBotonesAccion();
-        // Asegurar que el paciente quede habilitado para una nueva acción
-        try {
-            jcbPaciente.setEnabled(true);
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
-    }//GEN-LAST:event_btnCancelarActionPerformed
-
-    private void btnGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnGuardarActionPerformed
-        int opcion = javax.swing.JOptionPane.showConfirmDialog(this, "¿Guardar el turno?", "Confirmación", javax.swing.JOptionPane.YES_NO_OPTION, javax.swing.JOptionPane.QUESTION_MESSAGE);
-        if (opcion != javax.swing.JOptionPane.YES_OPTION) {
-            return;
-        }
-        if (validarDatosTurno()) {
-            if (persistirTurno()) {
-                // Al finalizar la carga del turno, preparar mensaje para WhatsApp.
-                // (Funcionalidad que se usaba antes y se perdió con el rollback.)
-                try {
-                    mostrarDialogoWhatsAppFinalizarCarga(turno);
-                } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-                }
-                limpiarCamposFormulario();
-                jpDatosTurno.setVisible(false);
-                jpListaTurnos.setVisible(true);
-                try {
-                    tableTurnos.clearSelection();
-                } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-                }
-                actualizarEstadoBotonesAccion();
-                buscarTurnosDelDia();
-            }
-        }
-    }//GEN-LAST:event_btnGuardarActionPerformed
-
-    private void btnLimpiarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLimpiarActionPerformed
-        limpiarCamposFormulario();
-    }//GEN-LAST:event_btnLimpiarActionPerformed
+    }
+    private void btnLimpiarActionPerformed(java.awt.event.ActionEvent evt) {
+        if(soloLectura)return;limpiarCamposFormulario();actualizarEstadoBotonGuardar();
+    }
 
     private void jcbTurnoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jcbTurnoActionPerformed
         // TODO add your handling code here:
@@ -941,14 +865,9 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
             return;
         }
 
-        String motivo = "";
-        try {
-            String input = JOptionPane.showInputDialog(this, "Motivo (opcional):");
-            if (input != null) {
-                motivo = input.trim();
-            }
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
+        String motivo=JOptionPane.showInputDialog(this,"Motivo de cancelación: *");
+        if(motivo==null||motivo.isBlank())return;
+        motivo=motivo.strip();
 
         Integer idUsuario = (Application.getSesionUsuario() != null && Application.getSesionUsuario().getUsuario() != null)
                 ? Application.getSesionUsuario().getUsuario().getIdUsuario()
@@ -1369,7 +1288,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
         }
 
         for (Peluqueria turno : turnos) {
-            String fecha = (turno.getFecha() != null) ? turno.getFecha().toString() : "Fecha no disponible";
+            String fecha = (turno.getFecha() != null) ? turno.getFecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "Fecha no disponible";
             String hora = (turno.getHora() != null) ? turno.getHora().toString() : "Hora no disponible";
             String fechaHora = fecha + " a las " + hora;
 
@@ -1388,7 +1307,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
                 cliente,
                 turno.getTipoDeCita(),
                 turno.getUsuarioAtiende(),
-                turno.getPresupuesto(),
+                turno.getPrecioCerrado()==null?turno.getPresupuesto():moneda(turno.getPrecioCerrado()),
                 turno.getEstado()
             };
             modelo.addRow(fila);
@@ -1396,26 +1315,10 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     }
 
     private void limpiarCamposFormulario() {
-        if (clienteMascotaSelector != null) {
-            clienteMascotaSelector.reset();
-        } else {
-            jcbPaciente.removeAllItems();
-        }
-        jdcFecha.setDate(null);
-        limpiarTurnosCombo();
-        jcbTipoDeCita.setSelectedIndex(0);
-        txtPresupuesto.setText("");
-        mascotaSeleccionada = null;
-        mascota = null;
-        cargarCombosBoxs();
-        cargarComboVeterinarios();
-        wireValidacionesUX();
-        actualizarEstadoBotonGuardar();
-        try {
-            jcbPaciente.setEnabled(true);
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
-
+        if(clienteMascotaSelector!=null)clienteMascotaSelector.reset();
+        mascotaSeleccionada=null;mascota=null;horarioServicio=null;actualizarHoraLabel();
+        jcbClienteDueño.setEnabled(true);jcbPaciente.setEnabled(true);jcbTipoDeCita.setEnabled(true);
+        jcbTipoDeCita.setSelectedIndex(0);txtPresupuesto.setText("");elegirHorario.setEnabled(!soloLectura);actualizarEstadoBotonGuardar();
     }
 
     private Long obtenerIdTurnoSeleccionado() {
@@ -1457,48 +1360,14 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     }
 
     private boolean editarTurnoSeleccionado() {
-        boolean bRetorno = false;
-        int selectedRow = operarTabla.comprobarElementoSeleccionado(tableTurnos);
-
-        if (selectedRow != -1) {
-            Object idObj = tableTurnos.getValueAt(selectedRow, 1);
-            Long turnoSelec = (idObj instanceof Number) ? ((Number) idObj).longValue() : Long.valueOf(String.valueOf(idObj));
-            turno = operarTurno.buscarTurnoPorId(turnoSelec);
-            if (turno != null && (turno.getEstado() == EstadoPeluqueriaEnum.CANCELADO || turno.getEstado() == EstadoPeluqueriaEnum.ELIMINADO)) {
-                JOptionPane.showMessageDialog(this,
-                        "Los turnos Cancelados o Eliminados no pueden ser editados.",
-                        "No permitido",
-                        JOptionPane.WARNING_MESSAGE);
-                jpDatosTurno.setVisible(false);
-                jpListaTurnos.setVisible(true);
-                return false;
-            }
-            try {
-                Mascota m = turno.getMascota();
-                if (clienteMascotaSelector != null && m != null && m.getCliente() != null) {
-                    clienteMascotaSelector.seleccionarPorIds(m.getCliente().getIdCliente(), m.getIdMascota());
-                }
-            } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-            }
-
-            Date fecha = Date.from(turno.getFecha().atStartOfDay(ZoneId.systemDefault()).toInstant());
-            jdcFecha.setDate(fecha);
-            Usuario vet = turno.getVeterinario();
-            if (vet != null) {
-                seleccionarVeterinarioEnCombo(nombreCompletoUsuario(vet));
-                cargarTurnosComboParaEdicion(turno.getFecha(), vet, turno.getSlot() != null ? turno.getSlot().getIdSlot() : null);
-                seleccionarSlotEnCombo(turno.getSlot() != null ? turno.getSlot().getIdSlot() : null);
-            } else {
-                cargarTurnosComboParaFecha(turno.getFecha());
-            }
-            seleccionarTipoCitaEnCombo(turno.getTipoDeCita());
-            String presupuesto = (String) tableTurnos.getValueAt(selectedRow, 7);
-            txtPresupuesto.setText(presupuesto);
-            bRetorno = true;
-        } else {
-            JOptionPane.showMessageDialog(null, "¡Debe seleccionar un turno a editar!", "Advertencia", JOptionPane.WARNING_MESSAGE);
-        }
-        return bRetorno;
+        Long id=obtenerIdTurnoSeleccionado();if(id==null)return false;
+        turno=operarTurno.buscarTurnoPorId(id);if(turno==null)return false;
+        if(!soloLectura&&PeluqueriaEstados.esNoEditable(turno.getEstado()))return false;
+        var m=turno.getMascota();if(m!=null&&m.getCliente()!=null){clienteMascotaSelector.seleccionarPorIds(m.getCliente().getIdCliente(),m.getIdMascota());mascotaSeleccionada=m;mascota=m;}
+        seleccionarTipoCitaEnCombo(turno.getTipoDeCita());horarioServicio=agendaServicio.turnoActual(turno);actualizarHoraLabel();
+        txtPresupuesto.setText(turno.getPrecioCerrado()==null?java.util.Objects.toString(turno.getPresupuesto(),""):moneda(turno.getPrecioCerrado()));
+        jcbClienteDueño.setEnabled(!soloLectura);jcbPaciente.setEnabled(!soloLectura);jcbTipoDeCita.setEnabled(!soloLectura);elegirHorario.setEnabled(!soloLectura);btnLimpiar.setEnabled(!soloLectura);
+        return true;
     }
 
     private boolean eliminarTurnoSeleccionado() {
@@ -1571,89 +1440,23 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     }
 
     private boolean camposObligatoriosCompletos() {
-        try {
-            if (jcbPaciente.getSelectedIndex() == 0) {
-                return false;
-            }
-            if (jcbTipoDeCita.getSelectedIndex() == 0) {
-                return false;
-            }
-            if (jcbVeterinario.getSelectedIndex() == 0) {
-                return false;
-            }
-            if (mascota == null) {
-                return false;
-            }
-            if (jdcFecha.getDate() == null) {
-                return false;
-            }
-            if (jcbTurno.getSelectedIndex() <= 0) {
-                return false;
-            }
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+        return mascotaSeleccionada!=null&&mascotaSeleccionada.getIdMascota()!=null&&jcbTipoDeCita.getSelectedItem() instanceof TipoCitaPeluqueria&&horarioServicio!=null;
     }
-
     private void actualizarEstadoBotonGuardar() {
-        btnGuardar.setEnabled(camposObligatoriosCompletos());
+        btnGuardar.setEnabled(!soloLectura&&permiso("GUARDAR")&&camposObligatoriosCompletos());
+        elegirHorario.setEnabled(!soloLectura&&mascotaSeleccionada!=null&&jcbTipoDeCita.getSelectedItem() instanceof TipoCitaPeluqueria);
     }
-
     private void actualizarEstadoBotonesAccion() {
-        try {
-            if (jpDatosTurno != null && jpDatosTurno.isVisible()) {
-                return;
-            }
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
-
-        boolean haySeleccion = false;
-        try {
-            haySeleccion = tableTurnos != null && tableTurnos.getSelectedRow() != -1;
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
-
-        EstadoPeluqueriaEnum estadoSel = haySeleccion ? obtenerEstadoTurnoSeleccionadoEnTabla() : null;
-        boolean noEditable = PeluqueriaEstados.esNoEditable(estadoSel);
-        boolean confirmado = estadoSel == EstadoPeluqueriaEnum.CONFIRMADO;
-        boolean eliminado = estadoSel == EstadoPeluqueriaEnum.ELIMINADO;
-        boolean completado = estadoSel == EstadoPeluqueriaEnum.COMPLETADO;
-        btnNuevo.setVisible(false);
-        btnEditar.setVisible(false);
-        btnEliminar.setVisible(false);
-        btnConfirmarTurno.setVisible(false);
-        btnCancelarTurno.setVisible(false);
-        btnAtenderTurno.setVisible(false);
-
-        if (!haySeleccion) {
-            btnNuevo.setVisible(true);
-        } else {
-            if (!noEditable) {
-                btnEditar.setVisible(true);
-            }
-            btnEliminar.setVisible(true);
-
-            boolean pendiente = estadoSel == EstadoPeluqueriaEnum.PENDIENTE;
-            if (!noEditable && !confirmado && !completado && pendiente) {
-                btnConfirmarTurno.setVisible(true);
-            }
-
-            if (!eliminado && !completado) {
-                btnCancelarTurno.setVisible(true);
-            }
-
-            if (confirmado) {
-                btnAtenderTurno.setVisible(true);
-            }
-        }
-
-        try {
-            panelBotones.revalidate();
-            panelBotones.repaint();
-        } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-        }
-}
+        if(jpDatosTurno.isVisible())return;
+        var estado=obtenerEstadoTurnoSeleccionadoEnTabla();boolean activo=estado==EstadoPeluqueriaEnum.PENDIENTE||estado==EstadoPeluqueriaEnum.CONFIRMADO;
+        btnNuevo.setVisible(true);btnNuevo.setEnabled(permiso("NUEVO")&&permiso("GUARDAR"));
+        btnEditar.setVisible(true);btnEditar.setEnabled(activo&&permiso("EDITAR"));
+        btnConfirmarTurno.setVisible(true);btnConfirmarTurno.setEnabled(estado==EstadoPeluqueriaEnum.PENDIENTE&&permiso("GUARDAR"));
+        btnAtenderTurno.setVisible(true);btnAtenderTurno.setEnabled(estado==EstadoPeluqueriaEnum.CONFIRMADO&&permiso("GUARDAR"));
+        btnCancelarTurno.setVisible(true);btnCancelarTurno.setEnabled(activo&&permiso("GUARDAR"));
+        btnEliminar.setVisible(permiso("ELIMINAR"));btnEliminar.setEnabled(activo&&permiso("ELIMINAR"));
+        panelBotones.revalidate();tableTurnos.repaint();
+    }
 
     private void wireTablaSeleccion() {
         try {
@@ -1688,7 +1491,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
                     if (evt.getColumn() == colSel && evt.getFirstRow() >= 0) {
                         Object v = model.getValueAt(evt.getFirstRow(), colSel);
                         if (Boolean.TRUE.equals(v)) {
-                            marcarSoloFilaSeleccionada(evt.getFirstRow());
+                            int vista=tableTurnos.convertRowIndexToView(evt.getFirstRow());if(vista>=0)marcarSoloFilaSeleccionada(vista);
                         } else {
                             actualizarEstadoBotonesAccion();
                         }
@@ -1726,11 +1529,8 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
 
             actualizandoSeleccionTabla = true;
             try {
-                for (int i = 0; i < tableTurnos.getRowCount(); i++) {
-                    if (i != fila) {
-                        tableTurnos.setValueAt(Boolean.FALSE, i, colSel);
-                    }
-                }
+                int modeloFila=tableTurnos.convertRowIndexToModel(fila);
+                for(int i=0;i<tableTurnos.getModel().getRowCount();i++)if(i!=modeloFila)tableTurnos.getModel().setValueAt(Boolean.FALSE,i,colSel);
                 Object actual = tableTurnos.getValueAt(fila, colSel);
                 if (!Boolean.TRUE.equals(actual)) {
                     tableTurnos.setValueAt(Boolean.TRUE, fila, colSel);
@@ -1780,103 +1580,25 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
     }
 
     private boolean validarDatosTurno() {
-        if (jcbPaciente.getSelectedIndex() == 0) {
-            JOptionPane.showMessageDialog(this, "Debe seleccionar una mascota!");
-            return false;
-        }
-        if (jcbTipoDeCita.getSelectedIndex() == 0) {
-            JOptionPane.showMessageDialog(this, "Debe seleccionar un tipo de cita!");
-            return false;
-        }
-
-        if (jcbVeterinario.getSelectedIndex() == 0) {
-            JOptionPane.showMessageDialog(this, "Debe seleccionar un veterinario!");
-            return false;
-        }
-        if (mascotaSeleccionada == null || mascotaSeleccionada.getIdMascota() == null) {
-            JOptionPane.showMessageDialog(this, "Para guardar un turno debe estar asociado a una mascota existente!");
-            return false;
-        }
-        if (jdcFecha.getDate() == null) {
-            JOptionPane.showMessageDialog(this, "Debe seleccionar una fecha!");
-            return false;
-        }
-        if (jcbTurno.getSelectedIndex() <= 0) {
-            JOptionPane.showMessageDialog(this, "Debe seleccionar un turno (mañana o tarde)!");
-            return false;
-        }
-        return true;
+        if(!camposObligatoriosCompletos()){JOptionPane.showMessageDialog(this,"Completá paciente, tipo de cita y horario.");return false;}return true;
+    }
+    private boolean persistirTurno(){
+        var tipo=(TipoCitaPeluqueria)jcbTipoDeCita.getSelectedItem();
+        Peluqueria datos=new Peluqueria();
+        datos.setIdTurno(turno==null?null:turno.getIdTurno());datos.setMascota(mascotaSeleccionada);
+        datos.setTipoCitaPeluqueria(tipo);datos.setTipoDeCita(tipo.getDescripcion());
+        datos.setUsuarioGestion(Application.getNombreApellidoUsuarioLogeado());
+        try{
+            if(!operarTurno.guardarTurnoServicio(datos,horarioServicio))return false;
+            turno=operarTurno.buscarTurnoPorId(datos.getIdTurno().longValue());if(turno==null)turno=datos;
+            JOptionPane.showMessageDialog(this,"Turno guardado correctamente.");return true;
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"No se pudo guardar el turno",JOptionPane.WARNING_MESSAGE);return false;}
+    }
+    private static String moneda(BigDecimal precio){
+        if(precio==null)return "—";java.text.DecimalFormat f=new java.text.DecimalFormat("#,##0.00",java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("es-AR")));return "$ "+f.format(precio);
     }
 
-    private boolean persistirTurno() {
-        boolean retornar = false;
-        if ("CreandoTurnoPeluqueria".equals(Application.consultarEstadoUsuario())) {
-            turno = new Peluqueria();
-        }
-        turno.setUsuarioGestion(Application.getNombreApellidoUsuarioLogeado());
-        Usuario vetSel = obtenerVeterinarioSeleccionado();
-        if (vetSel != null) {
-            turno.setVeterinario(vetSel);
-        }
-
-        turno.setMascota(mascotaSeleccionada);
-        LocalDate fecha = jdcFecha.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-        turno.setFecha(fecha);
-
-        AgendaSlot slotSel = obtenerSlotSeleccionado();
-        turno.setSlot(slotSel);
-        if (slotSel != null) {
-            try {
-                turno.setHora(slotSel.getHoraInicio());
-            } catch (Exception ex) { veterinaria.util.AppLog.warn(FormTurnosPeluqueria.class, "Excepción no fatal en UI", ex);
-            }
-        }
-
-        Object selTipo = jcbTipoDeCita.getSelectedItem();
-        if (selTipo instanceof TipoCitaPeluqueria) {
-            TipoCitaPeluqueria tc = (TipoCitaPeluqueria) selTipo;
-            turno.setTipoDeCita(tc.getDescripcion());
-            turno.setTipoCitaPeluqueria(tc);
-            turno.setPrecioCerrado(tc.getPrecio());
-        } else if (selTipo != null) {
-            turno.setTipoDeCita(selTipo.toString());
-        }
-
-        if ("CreandoTurnoPeluqueria".equals(Application.consultarEstadoUsuario())) {
-            turno.setEstado(EstadoPeluqueriaEnum.fromLabel(EstadoPeluqueriaEnum.PENDIENTE.getLabel()));
-        }
-        turno.setPresupuesto(txtPresupuesto.getText());
-
-        if ("CreandoTurnoPeluqueria".equals(Application.consultarEstadoUsuario())) {
-            try {                // Estado en alta fijo a PENDIENTE (validación innecesaria).
-                if (operarTurno.crearTurnoMascota(turno)) {
-                    JOptionPane.showMessageDialog(this, "Peluqueria guardado exitosamente.");
-                    retornar = true;
-                } 
-            } catch (Exception ex) {
-                Logger.getLogger(FormTurnosPeluqueria.class.getName()).log(Level.SEVERE, null, ex);
-            }
-        }
-        if ("EditandoTurnoPeluqueria".equals(Application.consultarEstadoUsuario())) {
-            try {
-                if (turno != null && (turno.getEstado() == EstadoPeluqueriaEnum.CANCELADO || turno.getEstado() == EstadoPeluqueriaEnum.ELIMINADO)) {
-                    JOptionPane.showMessageDialog(this, "Los turnos Cancelados o Eliminados no pueden ser editados.");
-                    return false;
-                }
-
-                operarTurno.actualizarTurno(turno);
-                JOptionPane.showMessageDialog(this, "Peluqueria editado exitosamente.");
-                retornar = true;
-            } catch (Exception ex) {
-                Logger.getLogger(FormTurnosPeluqueria.class.getName()).log(Level.SEVERE, null, ex);
-            }
-        }
-        return retornar;
-    }
-
-
-    
-    // Variables declaration - do not modify//GEN-BEGIN:variables
+        // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnAtenderTurno;
     private javax.swing.JButton btnBuscar;
     private javax.swing.JButton btnCancelar;
@@ -2109,7 +1831,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
                     } else if (value instanceof TipoCitaPeluqueria) {
                         TipoCitaPeluqueria t = (TipoCitaPeluqueria) value;
                         BigDecimal p = (t.getPrecio() == null) ? BigDecimal.ZERO : t.getPrecio();
-                        txt = t.getDescripcion() + " — $" + p.setScale(2, BigDecimal.ROUND_HALF_UP).toPlainString();
+                        txt = t.getDescripcion() + " — " + moneda(p);
                     } else {
                         txt = value.toString();
                     }
@@ -2134,7 +1856,7 @@ public class FormTurnosPeluqueria extends javax.swing.JPanel implements Historia
                 }
                 TipoCitaPeluqueria t = (TipoCitaPeluqueria) sel;
                 BigDecimal p = (t.getPrecio() == null) ? BigDecimal.ZERO : t.getPrecio();
-                txtPresupuesto.setText(p.setScale(2, BigDecimal.ROUND_HALF_UP).toPlainString());
+                txtPresupuesto.setText(moneda(p));
             } catch (Exception ex) {
                 // No interrumpir la UI
             }

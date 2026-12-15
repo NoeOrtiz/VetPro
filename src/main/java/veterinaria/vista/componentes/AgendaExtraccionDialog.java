@@ -44,7 +44,7 @@ public final class AgendaExtraccionDialog {
         cuerpo.add(navegacion);
         JPanel dias = new JPanel(new GridLayout(1, 7, 6, 0));
         cuerpo.add(dias);
-        DefaultTableModel modelo = new DefaultTableModel(new String[]{"Horario", "Laboratorio".equals(nombreServicio)?"Servicio":"Veterinario", "Disponibilidad"}, 0) {
+        DefaultTableModel modelo = new DefaultTableModel(new String[]{"Horario", "Laboratorio".equals(nombreServicio)||"Peluquería".equals(nombreServicio)?"Servicio":"Veterinario", "Disponibilidad"}, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         JTable tabla = new JTable(modelo);

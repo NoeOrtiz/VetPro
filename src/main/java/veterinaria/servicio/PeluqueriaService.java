@@ -236,6 +236,11 @@ public class PeluqueriaService {
                 return false;
             }
 
+            Usuario responsable = (idUsuario != null) ? em.find(Usuario.class, idUsuario) : null;
+            if(responsable!=null){
+                String nombre=responsable.getPersona()==null?responsable.getNombreUsuario():responsable.getPersona().getNombre()+" "+responsable.getPersona().getApellido();
+                managed.setResponsableAtencion(nombre);
+            }
             managed.setEstado(EstadoPeluqueriaEnum.COMPLETADO);
             em.merge(managed);
 

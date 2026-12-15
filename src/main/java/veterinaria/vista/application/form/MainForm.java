@@ -357,6 +357,9 @@ public class MainForm extends JLayeredPane {
                 }
                 return;
             }
+            if(!confirmarSalidaActual()){action.cancel();return;}
+            salidaConfirmadaEnMenu=formularioActual;
+            try{
             switch (index) {
                 case 0: //Home
                     Application.showForm(new FormBienvenida());
@@ -407,6 +410,7 @@ public class MainForm extends JLayeredPane {
                     action.cancel();
                     break;
             }
+            }finally{salidaConfirmadaEnMenu=null;}
         });
     }
 
@@ -442,7 +446,8 @@ public class MainForm extends JLayeredPane {
                 || component instanceof FormCajaRegistradora
                 || component instanceof FormOrdenesCompra
                 || component instanceof FormHospitalizaciones
-                || component instanceof FormStockProducto) {
+                || component instanceof FormStockProducto
+                || component instanceof FormTurnosPeluqueria) {
             panelBody.add(component, BorderLayout.CENTER);
             panelBody.revalidate();
             panelBody.repaint();
@@ -508,6 +513,10 @@ public class MainForm extends JLayeredPane {
     private Menu menu;
     private JPanel panelBody;
     private Component formularioActual;
+    private Component salidaConfirmadaEnMenu;
+    public boolean confirmarSalidaActual(){
+        return formularioActual==salidaConfirmadaEnMenu || !(formularioActual instanceof veterinaria.util.ui.ConfiguracionEditable editable) || editable.confirmarSalidaBorrador();
+    }
     private JButton menuButton;
     private NotificationBell notificationBell;
     private JLabel avatarPerfil;

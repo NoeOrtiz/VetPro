@@ -62,7 +62,8 @@ public class Application extends javax.swing.JFrame {
 
             @Override
             public void windowClosing(WindowEvent e) {
-                JPAUtil.close();
+                if(getContentPane()==mainForm&&mainForm!=null&&!mainForm.confirmarSalidaActual())return;
+                JPAUtil.close();dispose();
             }
         });
         //setSize(new Dimension(1366, 768));
@@ -121,6 +122,7 @@ public class Application extends javax.swing.JFrame {
             app.setContentPane(app.mainForm);
             SwingUtilities.updateComponentTreeUI(app.mainForm);
         }
+        if(!app.mainForm.confirmarSalidaActual())return;
         component.applyComponentOrientation(app.getComponentOrientation());
 
         // Auditoría centralizada de ACCESO a formularios (post-login)
@@ -156,6 +158,7 @@ public class Application extends javax.swing.JFrame {
     }
 
     public static void logout() {
+        if(app==null||app.mainForm!=null&&!app.mainForm.confirmarSalidaActual())return;
         FlatAnimatedLafChange.showSnapshot();
         app.loginForm.clearFields();  // Limpiar los campos de inicio de sesión
         app.setContentPane(app.loginForm);
@@ -189,7 +192,7 @@ public class Application extends javax.swing.JFrame {
                 || sesionUsuario.getUsuario() == null
                 || !sesionUsuario.puede(component.getClass().getSimpleName())) return;
         showForm(component);
-        app.mainForm.getMenu().marcarSeleccion(index, subIndex);
+        if(component.isShowing())app.mainForm.getMenu().marcarSeleccion(index, subIndex);
     }
 
     private static void configurarTextosDialogosEnEspañol() {
@@ -265,7 +268,7 @@ public class Application extends javax.swing.JFrame {
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
-        setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
