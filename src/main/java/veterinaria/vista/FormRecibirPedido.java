@@ -600,8 +600,19 @@ public class FormRecibirPedido extends JPanel implements veterinaria.util.ui.Con
         CompraRecepcion r=recepcionElegida();
         if(r==null||r.getEstado()!=CompraRecepcionEstado.CONFIRMADA)return;
         try{
-            if(new veterinaria.persistencia.CompraProveedorDAO().recepcionFacturada(r.getIdCompraRecepcion())){
+            var dao=new veterinaria.persistencia.CompraProveedorDAO();
+            if(dao.recepcionFacturada(r.getIdCompraRecepcion())){
                 JOptionPane.showMessageDialog(this,"Esta recepción ya está vinculada a una factura activa.");return;
+            }
+            Long existente=dao.facturaActivaPorNumero(r.getOrden().getProveedor().getIdProveedor(),r.getNumeroFactura());
+            if(existente!=null){
+                if(JOptionPane.showConfirmDialog(this,"La factura "+r.getNumeroFactura()+" ya está registrada. ¿Vincular esta entrega sin generar otra deuda ni modificar stock?",
+                        "Vincular factura",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION){
+                    dao.vincularRecepcionExistente(existente,r.getIdCompraRecepcion());
+                    cargarHistorial();
+                    JOptionPane.showMessageDialog(this,"Recepción vinculada correctamente.");
+                }
+                return;
             }
             FormCajaRegistradora form=new FormCajaRegistradora(true);
             form.prepararFacturaDesdeRecepcion(r);
