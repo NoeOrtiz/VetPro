@@ -114,6 +114,13 @@ public class AuditoriaService {
     }
 
     public List<Auditoria> buscar(Date desde, Date hasta, Integer usuarioId, String accion, String entidad, String resultado) {
+        return buscarCodigos(desde,hasta,usuarioId,
+                accion==null || accion.isBlank() ? List.of() : List.of(accion.trim()),
+                entidad==null || entidad.isBlank() ? List.of() : List.of(entidad.trim()),resultado);
+    }
+
+    public List<Auditoria> buscarCodigos(Date desde, Date hasta, Integer usuarioId,
+            List<String> acciones, List<String> entidades, String resultado) {
         java.time.LocalDateTime desdeLDT = null;
         java.time.LocalDateTime hastaLDT = null;
 
@@ -131,7 +138,7 @@ public class AuditoriaService {
                     .atTime(java.time.LocalTime.MAX);
         }
 
-        return auditoriaDAO.buscar(desdeLDT, hastaLDT, usuarioId, accion, entidad, resultado);
+        return auditoriaDAO.buscarCodigos(desdeLDT, hastaLDT, usuarioId, acciones, entidades, resultado);
     }
 
     public Auditoria obtenerPorId(Long id) {
