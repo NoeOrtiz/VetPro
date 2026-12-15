@@ -88,13 +88,33 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         table.getColumnModel().getColumn(4).setPreferredWidth(80);
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(800, 430));
-        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setWheelScrollingEnabled(false);
         JPanel tableArea = new JPanel(new BorderLayout());
-        tableArea.add(scroll, BorderLayout.NORTH);
+        tableArea.add(EstiloHibrido.tablaRedondeada(scroll), BorderLayout.CENTER);
         JPanel content = new JPanel(new BorderLayout(8, 8));
         content.add(tableArea, BorderLayout.CENTER);
         content.add(top, BorderLayout.SOUTH);
-        add(content, BorderLayout.NORTH);
+        add(content, BorderLayout.CENTER);
+        javax.swing.JLabel titulo = new javax.swing.JLabel("Tipos de cita de peluquería");
+        EstiloHibrido.tituloPrincipal(titulo);
+        JPanel cabecera = new JPanel(new BorderLayout(0,6));
+        cabecera.add(titulo,BorderLayout.NORTH);
+        javax.swing.JTextField buscar = new javax.swing.JTextField();
+        buscar.putClientProperty("JTextField.placeholderText","Buscar");
+        buscar.setPreferredSize(new java.awt.Dimension(240,34));
+        veterinaria.util.PaginacionTablas paginas = new veterinaria.util.PaginacionTablas(table,buscar,10,new int[]{1,2,3},new int[]{1,2,3});
+        paginas.activarBusquedaPorPrefijo();
+        paginas.preservarRenderizadoresPersonalizados();
+        paginas.activarTamanoAdaptable();
+        buscar.setLayout(new BorderLayout());
+        buscar.add(paginas.getBotonLimpiar(),BorderLayout.EAST);
+        cabecera.add(buscar,BorderLayout.CENTER);
+        content.add(cabecera,BorderLayout.NORTH);
+        tableArea.add(paginas.getControles(),BorderLayout.SOUTH);
+        table.setFillsViewportHeight(true);
+        table.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
 
         btnNuevo.addActionListener(e -> onNuevo());
         btnEditar.addActionListener(e -> onEditar());
@@ -146,6 +166,7 @@ public class PanelTiposCitaPeluqueria extends JPanel {
 
     private void onEditar() {
         int row = table.getSelectedRow();
+        if(row>=0) row=table.convertRowIndexToModel(row);
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro para editar.");
             return;
@@ -243,12 +264,13 @@ public class PanelTiposCitaPeluqueria extends JPanel {
 
     private void onSetActivo(boolean activo) {
         int row = table.getSelectedRow();
+        if(row>=0) row=table.convertRowIndexToModel(row);
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro.");
             return;
         }
         Integer id = (Integer) model.getValueAt(row, 0);
-        String desc = String.valueOf(model.getValueAt(row, 1));
+        String desc = String.valueOf(model.getValueAt(row, 2));
         int ok = JOptionPane.showConfirmDialog(this,
                 (activo ? "¿Activar" : "¿Desactivar") + " '" + desc + "'?",
                 "Confirmación",
@@ -286,6 +308,7 @@ public class PanelTiposCitaPeluqueria extends JPanel {
 
     private void onSubir() {
         int row = table.getSelectedRow();
+        if(row>=0) row=table.convertRowIndexToModel(row);
         if (row <= 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro (que no sea el primero) para subir.");
             return;
@@ -295,7 +318,7 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         try {
             if (service.swapOrden(idActual, idArriba)) {
                 cargarTabla();
-                table.setRowSelectionInterval(row - 1, row - 1);
+                seleccionarFilaModelo(row - 1);
             }
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo reordenar. Detalle: " + ex.getMessage());
@@ -304,6 +327,7 @@ public class PanelTiposCitaPeluqueria extends JPanel {
 
     private void onBajar() {
         int row = table.getSelectedRow();
+        if(row>=0) row=table.convertRowIndexToModel(row);
         if (row < 0 || row >= model.getRowCount() - 1) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro (que no sea el último) para bajar.");
             return;
@@ -313,15 +337,23 @@ public class PanelTiposCitaPeluqueria extends JPanel {
         try {
             if (service.swapOrden(idActual, idAbajo)) {
                 cargarTabla();
-                table.setRowSelectionInterval(row + 1, row + 1);
+                seleccionarFilaModelo(row + 1);
             }
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo reordenar. Detalle: " + ex.getMessage());
         }
     }
 
+    private void seleccionarFilaModelo(int fila){
+        if(fila<0 || fila>=model.getRowCount())return;
+        int vista=table.convertRowIndexToView(fila);
+        if(vista>=0)table.setRowSelectionInterval(vista,vista);
+        else table.clearSelection();
+    }
+
     private void onOrdenManual() {
         int row = table.getSelectedRow();
+        if(row>=0) row=table.convertRowIndexToModel(row);
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Seleccione un registro para asignar orden.");
             return;
@@ -353,7 +385,7 @@ public class PanelTiposCitaPeluqueria extends JPanel {
                 for (int i = 0; i < model.getRowCount(); i++) {
                     Integer rid = (Integer) model.getValueAt(i, 0);
                     if (rid != null && rid.equals(id)) {
-                        table.setRowSelectionInterval(i, i);
+                        seleccionarFilaModelo(i);
                         break;
                     }
                 }
