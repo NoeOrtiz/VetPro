@@ -55,7 +55,7 @@ public class PanelMetodosPago extends JPanel {
     }
 
     private final JButton btnNuevo = new JButton("Agregar");
-    private final JButton btnEditar = new JButton("Modificar");
+    private final JButton btnEditar = new JButton("Editar");
     private final JButton btnEliminar = new JButton("Eliminar");
     private final JButton btnRefrescar = new JButton("Actualizar");
 
@@ -66,11 +66,11 @@ public class PanelMetodosPago extends JPanel {
         JLabel titulo = new JLabel("Configuración - Métodos de Pago");
         EstiloHibrido.tituloPrincipal(titulo);
         EstiloHibrido.botonesPrimarios(btnNuevo);
-        EstiloHibrido.botonesSecundarios(btnEditar, btnRefrescar);
+        EstiloHibrido.estilizarAccionOperacion(btnEditar, "editar_usuario.svg");
+        EstiloHibrido.estilizarAccionOperacion(btnRefrescar, "actualizar.svg");
         EstiloHibrido.botonesPeligro(btnEliminar);
         EstiloHibrido.iconosBoton("nuevo_usuario.svg", btnNuevo);
-        EstiloHibrido.iconosBoton("editar_usuario.svg", btnEditar);
-        EstiloHibrido.iconosBoton("actualizar.svg", btnRefrescar);
+        EstiloHibrido.iconosBoton("desactivar_usuario.svg", btnEliminar);
         EstiloHibrido.alturaAcciones(btnNuevo);
         EstiloHibrido.alturaAcciones(btnEditar, btnRefrescar);
         EstiloHibrido.alturaAcciones(btnEliminar);
@@ -136,7 +136,7 @@ public class PanelMetodosPago extends JPanel {
         cabecera.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         table.getTableHeader().setPreferredSize(new Dimension(0, 34));
         // Evitar que las descripciones largas parezcan datos cortados sin explicación.
-        table.setToolTipText("Seleccione un método y presione Modificar para configurar porcentajes.");
+        table.setToolTipText("Seleccione un método y presione Editar para configurar porcentajes.");
 
         javax.swing.JTextField buscar = new javax.swing.JTextField();
         buscar.putClientProperty("JTextField.placeholderText","Buscar método de pago");
