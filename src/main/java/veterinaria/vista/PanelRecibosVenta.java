@@ -163,9 +163,11 @@ public class PanelRecibosVenta extends JPanel {
         var altoCliente = EstiloHibrido.envolverColumna(tabla, 3);
         var altoMedios = EstiloHibrido.envolverColumna(tabla, 5);
         JPanel listado = new JPanel(new BorderLayout(0, 6));
-        listado.add(new JScrollPane(tabla,
+        JScrollPane scrollTabla = new JScrollPane(tabla,
                 JScrollPane.VERTICAL_SCROLLBAR_NEVER,
-                JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED), BorderLayout.CENTER);
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollTabla.setWheelScrollingEnabled(false);
+        listado.add(scrollTabla, BorderLayout.CENTER);
         paginacion = new PaginacionTablas(tabla, new JTextField(), 15);
         paginacion.activarTamanoAdaptable();
         paginacion.preservarRenderizadoresPersonalizados();
