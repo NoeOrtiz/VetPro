@@ -62,9 +62,10 @@ public class FormHistorialTurnos extends JPanel {
         filtros.add(limpiar,"h 34!");filtros.add(btnBuscar,"h 34!");
         superior.add(filtros);
         jcbEstado.setModel(new DefaultComboBoxModel<>(new Object[]{HISTORICOS,"Todos",EstadoPeluqueriaEnum.COMPLETADO,EstadoPeluqueriaEnum.CANCELADO,EstadoPeluqueriaEnum.ELIMINADO,EstadoPeluqueriaEnum.PENDIENTE,EstadoPeluqueriaEnum.CONFIRMADO}));
-        JPanel fechas=new JPanel(new MigLayout("insets 0,fillx,gapx 8,hidemode 3","[][][135!][][135!][grow]"));
-        fechas.setOpaque(false);fechas.add(filtrarFecha);fechas.add(lbDesde);fechas.add(jdcFechaDesde,"h 34!");fechas.add(lbHasta);fechas.add(jdcFechaHasta,"h 34!");
+        JPanel fechas=new JPanel(new MigLayout("insets 0,fillx,gapx 8,hidemode 3","[][][175!][][175!][grow]"));
+        fechas.setOpaque(false);fechas.add(filtrarFecha);fechas.add(lbDesde);fechas.add(jdcFechaDesde,"w 175!,h 34!");fechas.add(lbHasta);fechas.add(jdcFechaHasta,"w 175!,h 34!");
         jdcFechaDesde.setDateFormatString("dd/MM/yyyy");jdcFechaHasta.setDateFormatString("dd/MM/yyyy");
+        veterinaria.util.ui.DateChooserThemeSupport.calendarioVet(jdcFechaDesde);veterinaria.util.ui.DateChooserThemeSupport.calendarioVet(jdcFechaHasta);
         Runnable visibilidad=()->{boolean visible=filtrarFecha.isSelected();for(JComponent c:new JComponent[]{lbDesde,jdcFechaDesde,lbHasta,jdcFechaHasta})c.setVisible(visible);fechas.revalidate();fechas.repaint();};
         filtrarFecha.addActionListener(e->visibilidad.run());visibilidad.run();superior.add(fechas);
         JPanel acciones=new JPanel(new MigLayout("insets 0,fillx,gapx 8","[grow][][]"));
@@ -92,12 +93,13 @@ public class FormHistorialTurnos extends JPanel {
             if(idx==4||idx==6||idx==9||idx==10)tableTurnos.removeColumn(tableTurnos.getColumnModel().getColumn(i));
         }
         String[] nombres={"Seleccionar","N.º","Fecha del turno","Paciente","Servicio","Precio","Estado"};
-        int[] anchos={80,48,155,180,220,115,115};
-        int[] minimos={76,42,128,105,120,96,105};
+        int anchoSeleccion=Math.max(105,tableTurnos.getTableHeader().getFontMetrics(tableTurnos.getTableHeader().getFont()).stringWidth("Seleccionar")+24);
+        int[] anchos={anchoSeleccion,48,155,180,220,115,115};
+        int[] minimos={anchoSeleccion,42,140,105,120,96,105};
         EstiloHibrido.tablaClientes(tableTurnos,-1);
         for(int i=0;i<tableTurnos.getColumnCount();i++){
             TableColumn col=tableTurnos.getColumnModel().getColumn(i);col.setHeaderValue(nombres[i]);col.setMinWidth(minimos[i]);col.setPreferredWidth(anchos[i]);
-            if(i==0||i==1)col.setMaxWidth(anchos[i]+8);
+            if(i==0)col.setMaxWidth(anchoSeleccion);else if(i==1)col.setMaxWidth(anchos[i]+8);
             col.setCellRenderer(i==0?new TableGradientCheckBoxRenderer():i==6?new EstadoRenderer():new TableGradientCell(0){
                 @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean s,boolean f,int r,int c){
                     super.getTableCellRendererComponent(t,v,s,f,r,c);setBorder(BorderFactory.createEmptyBorder(0,8,0,8));setToolTipText(v==null?null:v.toString());

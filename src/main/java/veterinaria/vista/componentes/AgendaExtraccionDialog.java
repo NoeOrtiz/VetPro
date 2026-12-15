@@ -30,6 +30,12 @@ public final class AgendaExtraccionDialog {
     public static AgendaSlot elegirServicio(Component padre, String tituloDialogo, String tituloAgenda, String nombreServicio,
             java.util.function.Predicate<LocalDate> habilitado, java.util.function.Function<LocalDate,List<AgendaSlot>> disponibles,
             java.util.function.Predicate<AgendaSlot> turnoActual, AgendaSlot preseleccionado) {
+        return elegirServicio(padre,tituloDialogo,tituloAgenda,nombreServicio,habilitado,disponibles,turnoActual,preseleccionado,dia->false);
+    }
+
+    public static AgendaSlot elegirServicio(Component padre, String tituloDialogo, String tituloAgenda, String nombreServicio,
+            java.util.function.Predicate<LocalDate> habilitado, java.util.function.Function<LocalDate,List<AgendaSlot>> disponibles,
+            java.util.function.Predicate<AgendaSlot> turnoActual, AgendaSlot preseleccionado, java.util.function.Predicate<LocalDate> sinHorarios) {
         JDialog d = new JDialog(SwingUtilities.getWindowAncestor(padre), tituloDialogo, Dialog.ModalityType.APPLICATION_MODAL);
         JPanel cuerpo = new JPanel(new MigLayout("insets 16, fill, wrap 1, gapy 10", "[grow,fill]", "[][][][grow,fill][][]"));
         JLabel titulo = new JLabel(tituloAgenda);
@@ -127,6 +133,7 @@ public final class AgendaExtraccionDialog {
                     if (version != revision[0] || !d.isDisplayable()) return;
                     try {
                         opciones.addAll(get());
+                        if("Peluquería".equals(nombreServicio)){LocalDateTime ahora=LocalDateTime.now();opciones.removeIf(s->s.getFecha().atTime(s.getHoraInicio()).isBefore(ahora));}
                         for (AgendaSlot s : opciones) modelo.addRow(new Object[]{s.getHoraInicio().format(HORA)+" - "+s.getHoraFin().format(HORA),
                                 nombreServicio, turnoActual.test(s) ? "Turno actual" : "Libre"});
                         paginas.actualizar();
@@ -142,10 +149,11 @@ public final class AgendaExtraccionDialog {
             anterior.setEnabled(lunes[0].isAfter(inicioHoy));
             for (int i=0;i<7;i++) {
                 LocalDate dia = lunes[0].plusDays(i);
-                boolean pasado = dia.isBefore(LocalDate.now()), atiende = habilitado.test(dia);
-                JButton boton = new JButton("<html><center>"+dia.format(DIA)+"<br>"+(pasado?"Pasado":atiende?"Consultar":"Sin atención")+"</center></html>");
-                if (dia.equals(fecha[0])) EstiloHibrido.botonesPrimarios(boton); else EstiloHibrido.botonesSecundarios(boton);
-                boton.setEnabled(!pasado && atiende);
+                boolean pasado = dia.isBefore(LocalDate.now()), atiende = !pasado && habilitado.test(dia);
+                boolean agotado=atiende&&sinHorarios.test(dia);
+                JButton boton = new JButton("<html><center>"+dia.format(DIA)+"<br>"+(pasado?"Pasado":!atiende?"Sin atención":agotado?"Sin horarios":"Consultar")+"</center></html>");
+                if (dia.equals(fecha[0])&&!pasado&&atiende&&!agotado) EstiloHibrido.botonesPrimarios(boton); else EstiloHibrido.botonesSecundarios(boton);
+                boton.setEnabled(!pasado && atiende && !agotado);
                 boton.setPreferredSize(new Dimension(98, 48));
                 boton.addActionListener(e -> { fecha[0]=dia; for(Component comp:dias.getComponents()) if(comp instanceof JButton b) EstiloHibrido.botonesSecundarios(b); EstiloHibrido.botonesPrimarios(boton); cargar.run(); });
                 dias.add(boton);
@@ -156,7 +164,7 @@ public final class AgendaExtraccionDialog {
         siguiente.addActionListener(e -> { lunes[0]=lunes[0].plusWeeks(1); fecha[0]=lunes[0]; dibujar.run(); });
         hoy.addActionListener(e -> { fecha[0]=LocalDate.now(); lunes[0]=fecha[0].minusDays(fecha[0].getDayOfWeek().getValue()-1); dibujar.run(); });
         tabla.getSelectionModel().addListSelectionListener(e -> usar.setEnabled(tabla.getSelectedRow()>=0));
-        usar.addActionListener(e -> { int fila=tabla.getSelectedRow(); if(fila>=0) { int m=tabla.convertRowIndexToModel(fila); if(m<opciones.size()) { resultado[0]=opciones.get(m); d.dispose(); } } });
+        usar.addActionListener(e -> { int fila=tabla.getSelectedRow(); if(fila>=0) { int m=tabla.convertRowIndexToModel(fila); if(m<opciones.size()) { AgendaSlot elegido=opciones.get(m);if("Peluquería".equals(nombreServicio)&&elegido.getFecha().atTime(elegido.getHoraInicio()).isBefore(LocalDateTime.now())){dibujar.run();return;} resultado[0]=elegido; d.dispose(); } } });
         cancelar.addActionListener(e -> d.dispose());
         d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         d.setContentPane(cuerpo); d.pack();

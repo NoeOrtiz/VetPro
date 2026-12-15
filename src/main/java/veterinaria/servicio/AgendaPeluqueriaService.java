@@ -20,15 +20,19 @@ public final class AgendaPeluqueriaService {
         return Arrays.stream(m.getOrDefault(PREFIX+"DIAS_HABILITADOS","1,2,3,4,5").split(",")).map(String::trim).anyMatch(String.valueOf(dia.getDayOfWeek().getValue())::equals);
     }
     public boolean habilitado(LocalDate dia){var em=JPAUtil.getEntityManager();try{return habilitado(config(em),dia);}finally{em.close();}}
+    static boolean horarioVigente(LocalDate dia,LocalTime hora,LocalDateTime ahora){
+        return dia!=null&&hora!=null&&!dia.atTime(hora).isBefore(ahora);
+    }
     private static List<AgendaSlot> franjas(Map<String,String> m,LocalDate dia){
-        List<AgendaSlot> res=new ArrayList<>();if(dia.isBefore(LocalDate.now())||!habilitado(m,dia))return res;
+        LocalDateTime ahora=LocalDateTime.now();
+        List<AgendaSlot> res=new ArrayList<>();if(dia.isBefore(ahora.toLocalDate())||!habilitado(m,dia))return res;
         int minutos=dur(m);
         for(String[] f:new String[][]{{"MANANA","09:00","11:00"},{"TARDE","17:00","20:00"}}){
             LocalTime ini=LocalTime.parse(m.getOrDefault(PREFIX+"HORARIO_"+f[0]+"_DESDE",f[1]));
             LocalTime fin=LocalTime.parse(m.getOrDefault(PREFIX+"HORARIO_"+f[0]+"_HASTA",f[2]));
             for(int n=ini.toSecondOfDay()/60;n+minutos<=fin.toSecondOfDay()/60;n+=minutos){
                 LocalTime h=LocalTime.ofSecondOfDay(n*60L);
-                if(!dia.equals(LocalDate.now())||!h.isBefore(LocalTime.now()))res.add(new AgendaSlot(dia,h,h.plusMinutes(minutos),null,AgendaSlot.EstadoSlot.LIBRE));
+                if(horarioVigente(dia,h,ahora))res.add(new AgendaSlot(dia,h,h.plusMinutes(minutos),null,AgendaSlot.EstadoSlot.LIBRE));
             }
         }return res;
     }
@@ -52,7 +56,7 @@ public final class AgendaPeluqueriaService {
         var em=JPAUtil.getEntityManager();try{
             var m=config(em);var turnos=turnos(em,dia);int dur=dur(m);List<AgendaSlot> res=new ArrayList<>();
             for(var f:franjas(m,dia))if(libre(turnos,f,dur,excluir))res.add(f);
-            if(excluir!=null)for(var p:turnos)if(excluir.equals(p.getIdTurno())&&ocupa(p)&&p.getHora()!=null&&res.stream().noneMatch(f->f.getHoraInicio().equals(p.getHora())))res.add(actual(p,dur));
+            if(excluir!=null)for(var p:turnos)if(excluir.equals(p.getIdTurno())&&ocupa(p)&&horarioVigente(dia,p.getHora(),LocalDateTime.now())&&res.stream().noneMatch(f->f.getHoraInicio().equals(p.getHora())))res.add(actual(p,dur));
             res.sort(Comparator.comparing(AgendaSlot::getHoraInicio));return res;
         }finally{em.close();}
     }
