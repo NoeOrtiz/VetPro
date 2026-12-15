@@ -39,7 +39,7 @@ public class Menu extends JPanel {
         {"CUENTA CORRENTE", "Gestión de Cuenta Corriente", "Movimientos Cuenta Corriente"}, // 4
         {"CAJA", "Caja Ventas y Cobros", "Informes Movimiento Caja"}, // 5
         {"PRODUCTO", "Gestión de Producto", "Stock de Productos"}, // 6
-        {"PROVEEDORES", "Gestión de Proveedores", "Órdenes de Compras", "Recepcionar Pedidos"}, // 7
+        {"PROVEEDORES", "Gestión de Proveedores", "Órdenes de Compras", "Recepcionar Pedidos", "Facturas de proveedores"}, // 7
         {"LABORATORIO", "Gestión de Pedidos"}, // 8
         {"HOSPITALIZACION", "Hospitalización", "Prodecimientos"}, // 9
         {"TURNOS DE PELUQUERIA", "Gestionar Turnos", "Historial de Turnos"}, // 10
@@ -250,6 +250,9 @@ public class Menu extends JPanel {
                 }
                 if (subIndex == 3) {
                     return "FormRecibirPedido";
+                }
+                if (subIndex == 4) {
+                    return "FormCajaRegistradora";
                 }
                 return null;
             case 8:
