@@ -46,7 +46,11 @@ public class FormAuditoria extends javax.swing.JPanel {
             jDateHasta.setDateFormatString("dd/MM/yyyy");
             organizarEncabezado(binder);
             lbAuditoriaDeEventos.setText("Auditoría de eventos");
-            lbBuscarEvento.setText("Buscar");
+            lbBuscarEvento.setText("Buscar en resultados:");
+            btnVer.setText("Ver evento");
+            btnImprimir.setText("Imprimir evento");
+            btnImprimirLista.setText("Imprimir listado");
+            btnLimpiar.setText("Limpiar filtros");
             lbListaServicios.setText("Eventos auditados");
             EstiloHibrido.tituloPrincipal(lbAuditoriaDeEventos);
             EstiloHibrido.titulos(lbListaServicios);
@@ -94,42 +98,50 @@ public class FormAuditoria extends javax.swing.JPanel {
         javax.swing.JPanel contenido = new javax.swing.JPanel();
         contenido.setOpaque(false);
         contenido.setLayout(new javax.swing.BoxLayout(contenido, javax.swing.BoxLayout.Y_AXIS));
-        javax.swing.JPanel busqueda = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 7, 2));
+        javax.swing.JPanel busqueda = new javax.swing.JPanel(new java.awt.BorderLayout(8, 0));
         busqueda.setOpaque(false);
-        txtBusqueda.setPreferredSize(new java.awt.Dimension(240, 28));
-        busqueda.add(lbBuscarEvento);
-        busqueda.add(lbBuscar);
-        busqueda.add(txtBusqueda);
-        // Misma X interna que Clientes y Usuarios; sin segundo listener.
+        javax.swing.JPanel etiquetaBusqueda = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 5, 0));
+        etiquetaBusqueda.setOpaque(false);
+        etiquetaBusqueda.add(lbBuscar);
+        etiquetaBusqueda.add(lbBuscarEvento);
+        busqueda.add(etiquetaBusqueda, java.awt.BorderLayout.WEST);
+        txtBusqueda.setPreferredSize(new java.awt.Dimension(320, 34));
+        busqueda.add(txtBusqueda, java.awt.BorderLayout.CENTER);
         txtBusqueda.setLayout(new java.awt.BorderLayout());
         txtBusqueda.add(binder.getBotonLimpiarBusqueda(), java.awt.BorderLayout.EAST);
+        busqueda.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 36));
+        busqueda.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         contenido.add(busqueda);
-        javax.swing.JPanel filtros = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 4));
+        contenido.add(javax.swing.Box.createVerticalStrut(8));
+        lbUsuario1.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        contenido.add(lbUsuario1);
+        javax.swing.JPanel filtros = new javax.swing.JPanel(new java.awt.GridLayout(2, 3, 10, 6));
         filtros.setOpaque(false);
-        filtros.add(lbUsuario1);
+        filtros.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        lbAccion.setText("Acción:");
+        javax.swing.JComponent selectorAccion = binder.getSelectorAccion();
+        javax.swing.JComponent selectorEntidad = binder.getSelectorEntidad();
+        javax.swing.JLabel lbResultado = new javax.swing.JLabel("Resultado:");
         for (javax.swing.JComponent[] par : new javax.swing.JComponent[][]{
-                {lbUsuario, jcbUsuario}, {lbDesde, jDateDesde}, {lbHasta, jDateHasta},
-                {lbAccion, jcbAccion}, {lbAccion1, jcbEntidad}}) {
+                {lbDesde, jDateDesde}, {lbHasta, jDateHasta}, {lbUsuario, jcbUsuario},
+                {lbAccion, selectorAccion}, {lbAccion1, selectorEntidad}, {lbResultado, binder.getFiltroResultado()}}) {
             javax.swing.JPanel campo = new javax.swing.JPanel(new java.awt.BorderLayout(0, 4));
             campo.setOpaque(false);
             campo.add(par[0], java.awt.BorderLayout.NORTH);
             campo.add(par[1], java.awt.BorderLayout.CENTER);
-            int ancho = (par[1] == jDateDesde || par[1] == jDateHasta) ? 140 : 150;
-            campo.setPreferredSize(new java.awt.Dimension(ancho, 51));
+            par[1].setPreferredSize(new java.awt.Dimension(200, 34));
             filtros.add(campo);
         }
-        // Alinear ambos botones con la línea inferior de los campos de filtro.
-        javax.swing.JPanel botonesFiltros = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
+        filtros.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 112));
+        contenido.add(filtros);
+        javax.swing.JPanel botonesFiltros = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 3));
         botonesFiltros.setOpaque(false);
+        botonesFiltros.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         botonesFiltros.add(btnBuscar);
         botonesFiltros.add(btnLimpiar);
-        javax.swing.JPanel espacioBotones = new javax.swing.JPanel(new java.awt.BorderLayout());
-        espacioBotones.setOpaque(false);
-        espacioBotones.setPreferredSize(new java.awt.Dimension(165, 51));
-        espacioBotones.add(botonesFiltros, java.awt.BorderLayout.SOUTH);
-        filtros.add(espacioBotones);
-        contenido.add(filtros);
+        contenido.add(botonesFiltros);
         jpHeader.add(contenido, java.awt.BorderLayout.CENTER);
+        javax.swing.SwingUtilities.invokeLater(txtBusqueda::requestFocusInWindow);
 
         // Ver e Imprimir corresponden al evento seleccionado, junto a la lista.
         javax.swing.JPanel acciones = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
